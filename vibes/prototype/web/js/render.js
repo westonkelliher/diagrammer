@@ -79,6 +79,13 @@ function arrowHead(tip, d, len, wid, color) {
   const bx = tip.x - d.x * len, by = tip.y - d.y * len;
   return `<polygon points="${f(tip.x)},${f(tip.y)} ${f(bx + n.x * wid / 2)},${f(by + n.y * wid / 2)} ${f(bx - n.x * wid / 2)},${f(by - n.y * wid / 2)}" fill="${color}"/>`;
 }
+/** white edge around an arrow head: HALO wide along its sides and base, closing to nothing over the last third so the
+ *  tip still touches what it points at */
+function headHalo(tip, d, len, wid) {
+  const n = { x: -d.y, y: d.x }, k = wid / 2 / len, e = HALO * Math.hypot(1, k);
+  const at = (s, side) => `${f(tip.x - d.x * s + n.x * (k * s + e) * side)},${f(tip.y - d.y * s + n.y * (k * s + e) * side)}`;
+  return `<polygon class="halo-fill" points="${f(tip.x)},${f(tip.y)} ${at(len / 3, 1)} ${at(len + HALO, 1)} ${at(len + HALO, -1)} ${at(len / 3, -1)}"/>`;
+}
 export function lineGeom(el) {
   const tab = arcTable(el);
   const L = tab[tab.length - 1];
@@ -88,14 +95,15 @@ export function lineGeom(el) {
 function renderLine(el) {
   const { tab, L, headLen, d } = lineGeom(el);
   const w = el.width, c = el.color;
-  const trimS = 8, trimE = headLen + 6;
+  const trimS = 8, trimE = headLen;
+  const dir = bezTangent(el, 1);
   let out = '';
-  if (L > trimS + trimE) // white edge along the length only, not at the endpoints
+  if (L > trimS + trimE) // white edge along the length up to the head (headHalo takes over there), not at the start point
     out += `<path class="halo" d="${d}" stroke-width="${w + HALO * 2}" stroke-dasharray="0 ${f(trimS)} ${f(L - trimS - trimE)} ${f(L + 10)}"/>`;
+  if (L > 1) out += headHalo(el.p3, dir, headLen, headLen * 0.8);
   const dash = el.dashed ? `stroke-dasharray="${w * 4} ${w * 3}"` : `stroke-dasharray="${f(Math.max(0, L - headLen * 0.6))} ${f(L + 10)}"`;
   out += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${dash}/>`
     + `<circle cx="${f(el.p0.x)}" cy="${f(el.p0.y)}" r="${f(w / 2)}" fill="${c}"/>`; // round start cap (a linecap would round every dash too)
-  const dir = bezTangent(el, 1);
   if (L > 1) out += arrowHead(el.p3, dir, headLen, headLen * 0.8, c);
   if (el.kickback && L > headLen + 30) {
     const kw = Math.max(1.5, w * 0.75), off = 7 + w * 1.5, kLen = Math.min(34, L * 0.4);
@@ -106,7 +114,7 @@ function renderLine(el) {
     const A = { x: a.x + nn.x * off, y: a.y + nn.y * off }, B = { x: b.x + nn.x * off, y: b.y + nn.y * off };
     const kd = { x: B.x - A.x, y: B.y - A.y }, kn = Math.hypot(kd.x, kd.y) || 1;
     const u = { x: kd.x / kn, y: kd.y / kn }, hl = 5 + kw * 2;
-    out += `<path class="halo" d="M${pt(A)}L${pt(B)}" stroke-width="${kw + HALO * 2}"/>`
+    out += `<path class="halo" d="M${pt(A)}L${pt(B)}" stroke-width="${kw + HALO * 2}"/>` + headHalo(B, u, hl, hl * 0.8)
       + `<path d="M${pt(A)}L${f(B.x - u.x * hl * 0.6)} ${f(B.y - u.y * hl * 0.6)}" stroke="${c}" stroke-width="${kw}" fill="none"/>`
       + arrowHead(B, u, hl, hl * 0.8, c);
   }
