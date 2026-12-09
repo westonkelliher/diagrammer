@@ -1,0 +1,22 @@
+{
+ "format": "diagrammer",
+ "version": 2,
+ "page": {
+  "w": 1600,
+  "h": 900
+ },
+ "palette": [
+  "#000000",
+  "#ffffff"
+ ],
+ "current": 0,
+ "snap_counter": 1,
+ "next_id": 1,
+ "snapshots": [
+  {
+   "id": 0,
+   "name": "snapshot_0",
+   "elements": []
+  }
+ ]
+}

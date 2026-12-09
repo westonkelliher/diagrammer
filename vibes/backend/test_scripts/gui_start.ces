@@ -1,0 +1,24 @@
+# Gui: startup, page_load, and the vsj of a new diagram
+
+# startup starts a new diagram; page_load brings the vsj up to it without a diff to send
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {"file": {"name": null, "path": null, "dirty": false},
+> "history": {"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""},
+> "snapshots": {"order": [0], "current": 0, "by_id": {"0": {"name": "snapshot_0", "svg": *}}},
+> "palette": {"colors": ["#000000", "#ffffff"], "current": "#000000"},
+> "tools": {"tool": "move"},
+> "canvas": {"w": 1600, "h": 900, "order": [], "selected": []},
+> "notif": {"n": 0}}
+
+# a reload of the page loses nothing: after some work, page_load shows it all and again stashes no diff
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.take_tool {"tool": "brush"}
+Gui.get_pending_diff
+> [...]
+Gui.page_load
+Gui.get_full_vsj
+> {"file": {"dirty": true}, "history": {"can_undo": true}, "tools": {"tool": "brush"}, "canvas": {"order": [1], "selected": []}}

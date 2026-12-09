@@ -1,0 +1,1028 @@
+# History keeps 200 entries, the one a reset began with counted. (the 800 lines of calls were written by a loop)
+
+# a reset and 199 records are 200 entries: all 199 can be undone, back to the reset's state
+History.reset {"state": 0}
+History.record {"state": 1, "label": "s1"}
+History.record {"state": 2, "label": "s2"}
+History.record {"state": 3, "label": "s3"}
+History.record {"state": 4, "label": "s4"}
+History.record {"state": 5, "label": "s5"}
+History.record {"state": 6, "label": "s6"}
+History.record {"state": 7, "label": "s7"}
+History.record {"state": 8, "label": "s8"}
+History.record {"state": 9, "label": "s9"}
+History.record {"state": 10, "label": "s10"}
+History.record {"state": 11, "label": "s11"}
+History.record {"state": 12, "label": "s12"}
+History.record {"state": 13, "label": "s13"}
+History.record {"state": 14, "label": "s14"}
+History.record {"state": 15, "label": "s15"}
+History.record {"state": 16, "label": "s16"}
+History.record {"state": 17, "label": "s17"}
+History.record {"state": 18, "label": "s18"}
+History.record {"state": 19, "label": "s19"}
+History.record {"state": 20, "label": "s20"}
+History.record {"state": 21, "label": "s21"}
+History.record {"state": 22, "label": "s22"}
+History.record {"state": 23, "label": "s23"}
+History.record {"state": 24, "label": "s24"}
+History.record {"state": 25, "label": "s25"}
+History.record {"state": 26, "label": "s26"}
+History.record {"state": 27, "label": "s27"}
+History.record {"state": 28, "label": "s28"}
+History.record {"state": 29, "label": "s29"}
+History.record {"state": 30, "label": "s30"}
+History.record {"state": 31, "label": "s31"}
+History.record {"state": 32, "label": "s32"}
+History.record {"state": 33, "label": "s33"}
+History.record {"state": 34, "label": "s34"}
+History.record {"state": 35, "label": "s35"}
+History.record {"state": 36, "label": "s36"}
+History.record {"state": 37, "label": "s37"}
+History.record {"state": 38, "label": "s38"}
+History.record {"state": 39, "label": "s39"}
+History.record {"state": 40, "label": "s40"}
+History.record {"state": 41, "label": "s41"}
+History.record {"state": 42, "label": "s42"}
+History.record {"state": 43, "label": "s43"}
+History.record {"state": 44, "label": "s44"}
+History.record {"state": 45, "label": "s45"}
+History.record {"state": 46, "label": "s46"}
+History.record {"state": 47, "label": "s47"}
+History.record {"state": 48, "label": "s48"}
+History.record {"state": 49, "label": "s49"}
+History.record {"state": 50, "label": "s50"}
+History.record {"state": 51, "label": "s51"}
+History.record {"state": 52, "label": "s52"}
+History.record {"state": 53, "label": "s53"}
+History.record {"state": 54, "label": "s54"}
+History.record {"state": 55, "label": "s55"}
+History.record {"state": 56, "label": "s56"}
+History.record {"state": 57, "label": "s57"}
+History.record {"state": 58, "label": "s58"}
+History.record {"state": 59, "label": "s59"}
+History.record {"state": 60, "label": "s60"}
+History.record {"state": 61, "label": "s61"}
+History.record {"state": 62, "label": "s62"}
+History.record {"state": 63, "label": "s63"}
+History.record {"state": 64, "label": "s64"}
+History.record {"state": 65, "label": "s65"}
+History.record {"state": 66, "label": "s66"}
+History.record {"state": 67, "label": "s67"}
+History.record {"state": 68, "label": "s68"}
+History.record {"state": 69, "label": "s69"}
+History.record {"state": 70, "label": "s70"}
+History.record {"state": 71, "label": "s71"}
+History.record {"state": 72, "label": "s72"}
+History.record {"state": 73, "label": "s73"}
+History.record {"state": 74, "label": "s74"}
+History.record {"state": 75, "label": "s75"}
+History.record {"state": 76, "label": "s76"}
+History.record {"state": 77, "label": "s77"}
+History.record {"state": 78, "label": "s78"}
+History.record {"state": 79, "label": "s79"}
+History.record {"state": 80, "label": "s80"}
+History.record {"state": 81, "label": "s81"}
+History.record {"state": 82, "label": "s82"}
+History.record {"state": 83, "label": "s83"}
+History.record {"state": 84, "label": "s84"}
+History.record {"state": 85, "label": "s85"}
+History.record {"state": 86, "label": "s86"}
+History.record {"state": 87, "label": "s87"}
+History.record {"state": 88, "label": "s88"}
+History.record {"state": 89, "label": "s89"}
+History.record {"state": 90, "label": "s90"}
+History.record {"state": 91, "label": "s91"}
+History.record {"state": 92, "label": "s92"}
+History.record {"state": 93, "label": "s93"}
+History.record {"state": 94, "label": "s94"}
+History.record {"state": 95, "label": "s95"}
+History.record {"state": 96, "label": "s96"}
+History.record {"state": 97, "label": "s97"}
+History.record {"state": 98, "label": "s98"}
+History.record {"state": 99, "label": "s99"}
+History.record {"state": 100, "label": "s100"}
+History.record {"state": 101, "label": "s101"}
+History.record {"state": 102, "label": "s102"}
+History.record {"state": 103, "label": "s103"}
+History.record {"state": 104, "label": "s104"}
+History.record {"state": 105, "label": "s105"}
+History.record {"state": 106, "label": "s106"}
+History.record {"state": 107, "label": "s107"}
+History.record {"state": 108, "label": "s108"}
+History.record {"state": 109, "label": "s109"}
+History.record {"state": 110, "label": "s110"}
+History.record {"state": 111, "label": "s111"}
+History.record {"state": 112, "label": "s112"}
+History.record {"state": 113, "label": "s113"}
+History.record {"state": 114, "label": "s114"}
+History.record {"state": 115, "label": "s115"}
+History.record {"state": 116, "label": "s116"}
+History.record {"state": 117, "label": "s117"}
+History.record {"state": 118, "label": "s118"}
+History.record {"state": 119, "label": "s119"}
+History.record {"state": 120, "label": "s120"}
+History.record {"state": 121, "label": "s121"}
+History.record {"state": 122, "label": "s122"}
+History.record {"state": 123, "label": "s123"}
+History.record {"state": 124, "label": "s124"}
+History.record {"state": 125, "label": "s125"}
+History.record {"state": 126, "label": "s126"}
+History.record {"state": 127, "label": "s127"}
+History.record {"state": 128, "label": "s128"}
+History.record {"state": 129, "label": "s129"}
+History.record {"state": 130, "label": "s130"}
+History.record {"state": 131, "label": "s131"}
+History.record {"state": 132, "label": "s132"}
+History.record {"state": 133, "label": "s133"}
+History.record {"state": 134, "label": "s134"}
+History.record {"state": 135, "label": "s135"}
+History.record {"state": 136, "label": "s136"}
+History.record {"state": 137, "label": "s137"}
+History.record {"state": 138, "label": "s138"}
+History.record {"state": 139, "label": "s139"}
+History.record {"state": 140, "label": "s140"}
+History.record {"state": 141, "label": "s141"}
+History.record {"state": 142, "label": "s142"}
+History.record {"state": 143, "label": "s143"}
+History.record {"state": 144, "label": "s144"}
+History.record {"state": 145, "label": "s145"}
+History.record {"state": 146, "label": "s146"}
+History.record {"state": 147, "label": "s147"}
+History.record {"state": 148, "label": "s148"}
+History.record {"state": 149, "label": "s149"}
+History.record {"state": 150, "label": "s150"}
+History.record {"state": 151, "label": "s151"}
+History.record {"state": 152, "label": "s152"}
+History.record {"state": 153, "label": "s153"}
+History.record {"state": 154, "label": "s154"}
+History.record {"state": 155, "label": "s155"}
+History.record {"state": 156, "label": "s156"}
+History.record {"state": 157, "label": "s157"}
+History.record {"state": 158, "label": "s158"}
+History.record {"state": 159, "label": "s159"}
+History.record {"state": 160, "label": "s160"}
+History.record {"state": 161, "label": "s161"}
+History.record {"state": 162, "label": "s162"}
+History.record {"state": 163, "label": "s163"}
+History.record {"state": 164, "label": "s164"}
+History.record {"state": 165, "label": "s165"}
+History.record {"state": 166, "label": "s166"}
+History.record {"state": 167, "label": "s167"}
+History.record {"state": 168, "label": "s168"}
+History.record {"state": 169, "label": "s169"}
+History.record {"state": 170, "label": "s170"}
+History.record {"state": 171, "label": "s171"}
+History.record {"state": 172, "label": "s172"}
+History.record {"state": 173, "label": "s173"}
+History.record {"state": 174, "label": "s174"}
+History.record {"state": 175, "label": "s175"}
+History.record {"state": 176, "label": "s176"}
+History.record {"state": 177, "label": "s177"}
+History.record {"state": 178, "label": "s178"}
+History.record {"state": 179, "label": "s179"}
+History.record {"state": 180, "label": "s180"}
+History.record {"state": 181, "label": "s181"}
+History.record {"state": 182, "label": "s182"}
+History.record {"state": 183, "label": "s183"}
+History.record {"state": 184, "label": "s184"}
+History.record {"state": 185, "label": "s185"}
+History.record {"state": 186, "label": "s186"}
+History.record {"state": 187, "label": "s187"}
+History.record {"state": 188, "label": "s188"}
+History.record {"state": 189, "label": "s189"}
+History.record {"state": 190, "label": "s190"}
+History.record {"state": 191, "label": "s191"}
+History.record {"state": 192, "label": "s192"}
+History.record {"state": 193, "label": "s193"}
+History.record {"state": 194, "label": "s194"}
+History.record {"state": 195, "label": "s195"}
+History.record {"state": 196, "label": "s196"}
+History.record {"state": 197, "label": "s197"}
+History.record {"state": 198, "label": "s198"}
+History.record {"state": 199, "label": "s199"}
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.present
+> 0
+History.can_undo
+> false
+
+# forward again to the newest
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.present
+> 199
+
+# one more record is the 201st entry: the oldest, the reset's, is dropped
+History.record {"state": 200, "label": "s200"}
+History.present
+> 200
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.back
+History.present
+> 1
+History.undo_label
+> ""
+History.can_undo
+> false
+History.back
+! *
+
+# nothing else was lost: the newest is still there
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.forward
+History.present
+> 200
+History.undo_label
+> "s200"
+History.can_redo
+> false

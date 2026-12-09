@@ -1,0 +1,45 @@
+# Bezier: the math of one cubic curve. Every number here is exact in binary, so the answers are too.
+# (the length of a real curve is a sum of 128 square roots: a script cannot pin it, only that it answers)
+
+# t 0 is p0 and t 1 is p3
+Bezier.point_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}}, "t": 0}
+> {"x": 0, "y": 0}
+Bezier.point_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}}, "t": 1}
+> {"x": 300, "y": 150}
+
+# the middle of a straight curve is the middle of its ends; the middle of an arch is below its control points
+Bezier.point_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}}, "t": 0.5}
+> {"x": 150, "y": 75}
+Bezier.point_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}, "t": 0.5}
+> {"x": 80, "y": 60}
+
+# the tangent is a unit direction
+Bezier.tangent_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}}, "t": 0.5}
+> {"x": 1, "y": 0}
+Bezier.tangent_at {"curve": {"p0": {"x": 300, "y": 0}, "c1": {"x": 200, "y": 0}, "c2": {"x": 100, "y": 0}, "p3": {"x": 0, "y": 0}}, "t": 0.5}
+> {"x": -1, "y": 0}
+
+# where the derivative vanishes the direction is from p0 to p3; where that vanishes too it is (1, 0)
+Bezier.tangent_at {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 0}, "c2": {"x": 0, "y": 100}, "p3": {"x": 0, "y": 100}}, "t": 0}
+> {"x": 0, "y": 1}
+Bezier.tangent_at {"curve": {"p0": {"x": 7, "y": 7}, "c1": {"x": 7, "y": 7}, "c2": {"x": 7, "y": 7}, "p3": {"x": 7, "y": 7}}, "t": 0.5}
+> {"x": 1, "y": 0}
+
+# a curve that is one point has no length; any other answers with a number
+Bezier.length {"curve": {"p0": {"x": 7, "y": 7}, "c1": {"x": 7, "y": 7}, "c2": {"x": 7, "y": 7}, "p3": {"x": 7, "y": 7}}}
+> 0
+Bezier.length {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}}
+
+# t_at_length: 0 at or below 0, 1 at or beyond the whole length
+Bezier.t_at_length {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}, "s": 0}
+> 0
+Bezier.t_at_length {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}, "s": -5}
+> 0
+Bezier.t_at_length {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}, "s": 1000000}
+> 1
+
+# bounds holds the points of the curve, not its control points: the arch is 60 high, its control points are at 80
+Bezier.bounds {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}}}
+> {"x": 0, "y": 0, "w": 300, "h": 150}
+Bezier.bounds {"curve": {"p0": {"x": 0, "y": 0}, "c1": {"x": 0, "y": 80}, "c2": {"x": 160, "y": 80}, "p3": {"x": 160, "y": 0}}}
+> {"x": 0, "y": 0, "w": 160, "h": 60}

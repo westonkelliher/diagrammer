@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- created: 2026-12-09, last_edited: 2026-12-09, author: claude. not reviewed by weston. The page of diagrammer v2: its parts are filled by draw(vsj, guiState) of src/draw.ts -->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
+  <title>diagrammer</title>
+  <!-- the mono font of chips, paths and key caps; DM Sans is served from vibes/fonts (app.css) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header id="header" class="header"></header>
+
+  <div id="snapstrip" class="snapstrip"></div>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div id="palette" class="panel palette"></div>
+      <div id="tools" class="panel tools"></div>
+    </aside>
+    <div class="work">
+      <div id="stage" class="stage inset">
+        <svg id="canvas" preserveAspectRatio="xMidYMid meet"></svg>
+        <textarea id="text-editor" class="text-editor" spellcheck="false" hidden></textarea>
+      </div>
+    </div>
+  </div>
+
+  <footer id="status" class="status"></footer>
+
+  <div id="dialog-back" class="backdrop" hidden><div id="dialog" class="panel dialog"></div></div>
+  <div id="keybinds" class="panel keybinds" hidden></div>
+  <div id="toasts" class="toasts"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

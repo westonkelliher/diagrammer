@@ -1,0 +1,36 @@
+# Selection: a set of ids kept in the order they were selected
+
+# nothing is selected at the start
+Selection.selected
+> []
+
+# set: in the order given, an id given twice counted once at its first place
+Selection.set {"ids": [3, 1, 3]}
+Selection.selected
+> [3, 1]
+
+# add: only those not yet selected, put last in the order given
+Selection.add {"ids": [2, 1, 7]}
+Selection.selected
+> [3, 1, 2, 7]
+
+# subtract: those that are selected; an id that is not selected is no error
+Selection.subtract {"ids": [1, 9]}
+Selection.selected
+> [3, 2, 7]
+
+# toggle: off when it was on, on (last) when it was off
+Selection.toggle {"id": 2}
+Selection.selected
+> [3, 7]
+Selection.toggle {"id": 5}
+Selection.selected
+> [3, 7, 5]
+
+# set replaces everything; set [] deselects
+Selection.set {"ids": [8]}
+Selection.selected
+> [8]
+Selection.set {"ids": []}
+Selection.selected
+> []

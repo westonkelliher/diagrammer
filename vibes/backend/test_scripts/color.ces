@@ -1,0 +1,33 @@
+# Color: what is a Hex, and its alpha
+
+# "#" and 6 or 8 lowercase hex digits
+Color.is_hex {"text": "#aabbcc"}
+> true
+Color.is_hex {"text": "#aabbcc80"}
+> true
+Color.is_hex {"text": "#abc"}
+> false
+Color.is_hex {"text": "#aabbccd"}
+> false
+Color.is_hex {"text": "aabbcc"}
+> false
+Color.is_hex {"text": "#aabbcg"}
+> false
+Color.is_hex {"text": "#AABBCC"}
+> false
+Color.is_hex {"text": ""}
+> false
+
+# no alpha byte is alpha 1; ff is 1 and 00 is 0; the hex comes back without the byte
+Color.split_alpha {"hex": "#112233"}
+> {"hex": "#112233", "alpha": 1}
+Color.split_alpha {"hex": "#112233ff"}
+> {"hex": "#112233", "alpha": 1}
+Color.split_alpha {"hex": "#11223300"}
+> {"hex": "#112233", "alpha": 0}
+Color.split_alpha {"hex": "#11223380"}
+> {"hex": "#112233", "alpha": *}
+
+# what is not a Hex is refused
+Color.split_alpha {"hex": "red"}
+! *

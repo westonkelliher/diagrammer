@@ -1,0 +1,2590 @@
+#!/usr/bin/env python3
+# gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for the core of diagrammer v2.
+# The hashes and the exact file texts in the scripts come from the fixtures written here, so they cannot drift apart.
+import json, hashlib, os, shutil, sys
+
+B = "/home/weston/dev/diagrammer/vibes/backend"
+FX, TS = B + "/fixtures", B + "/test_scripts"
+os.makedirs(FX, exist_ok=True); os.makedirs(TS, exist_ok=True)
+
+def c(v): return json.dumps(v, separators=(", ", ": "))          # compact JSON for a script line
+def text_of(file_value): return json.dumps(file_value, indent=1) + "\n"   # = JSON.stringify(v, null, 1) + "\n"
+def sha(path): return hashlib.sha256(open(path, "rb").read()).hexdigest()
+def write(path, text):
+    with open(path, "w") as f: f.write(text)
+
+# ---------------------------------------------------------------- element makers (the order of keys is specs/elements.ts)
+def box(id, x, y, w, h, color="#000000", width=6, fill="none", radius=6, dashed=False):
+    return {"id": id, "type": "box", "x": x, "y": y, "w": w, "h": h, "color": color, "width": width, "fill": fill, "radius": radius, "dashed": dashed}
+def text(id, x, y, t, color="#000000", size=38, bold=True):
+    return {"id": id, "type": "text", "x": x, "y": y, "text": t, "color": color, "size": size, "bold": bold}
+def P(x, y): return {"x": x, "y": y}
+def line(id, p0, c1, c2, p3, color="#000000", width=6, kickback=False, dashed=False, label="", label_off=None):
+    return {"id": id, "type": "line", "p0": P(*p0), "c1": P(*c1), "c2": P(*c2), "p3": P(*p3), "color": color, "width": width, "kickback": kickback, "dashed": dashed, "label": label, "label_off": label_off}
+def brush(id, points, color="#000000", width=6):
+    return {"id": id, "type": "brush", "points": points, "color": color, "width": width}
+def R(x, y, w, h): return {"x": x, "y": y, "w": w, "h": h}
+
+def file_of(state):   # DocState -> the value of a version 2 file
+    row, els = state["snapshots"], state["elements"]
+    return {"format": "diagrammer", "version": 2, "page": state["page"], "palette": state["palette"], "current": row["current"],
+            "snap_counter": row["counter"], "next_id": els["next_id"],
+            "snapshots": [{"id": i, "name": row["names"][str(i)], "elements": els["by_snapshot"][str(i)]} for i in row["order"]]}
+
+PAGE = {"w": 1600, "h": 900}
+NEW_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+             "elements": {"by_snapshot": {"0": []}, "next_id": 1}}
+
+# ---------------------------------------------------------------- fixtures
+# two_snapshots: one of each element type, a labelled line, a color with alpha; the second snapshot is shown
+B1 = box(1, 100, 100, 200, 100)
+B2 = box(2, 500, 100, 200, 100, color="#11223380", width=4, fill="tint", radius=0, dashed=True)
+L3 = line(3, (300, 150), (360, 150), (440, 150), (500, 150), kickback=True, label="calls", label_off=P(0, -30))
+T4 = text(4, 120, 300, "hello\nworld")
+S5 = brush(5, [[800, 400], [820, 410], [840, 400]], color="#ffffff")
+B1b = box(1, 100, 400, 200, 100)
+TWO_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff", "#11223380"],
+             "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "after"}, "current": 1, "counter": 2},
+             "elements": {"by_snapshot": {"0": [B1, B2, L3, T4, S5], "1": [B1b, T4]}, "next_id": 6}}
+TWO_TEXT = text_of(file_of(TWO_STATE))
+NEW_TEXT = text_of(file_of(NEW_STATE))
+write(FX + "/two_snapshots.json", TWO_TEXT)
+write(FX + "/empty_v2.json", NEW_TEXT)
+
+# v1_minimal: version 1 by hand: no palette, no snapCounter, no nextId, fields missing, a line in two curves, stale from_box / to_box
+V1_MIN = {"format": "diagrammer", "version": 1, "current": 1, "snapshots": [
+    {"name": "first", "elements": [
+        {"type": "box", "id": 1, "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233"},
+        {"type": "line", "id": 2, "p0": P(0, 0), "c1": P(10, 5), "c2": P(30, 10), "m": P(50, 25), "c3": P(70, 35), "c4": P(90, 40), "p3": P(100, 50),
+         "color": "#000000", "width": 4, "label": "calls", "labelOff": P(5, -7), "from_box": 1, "to_box": None}]},
+    {"name": "second", "elements": [
+        {"type": "box", "id": 1, "x": 10, "y": 220, "w": 100, "h": 50, "color": "#112233"},
+        {"type": "text", "id": 3, "x": 5, "y": 6, "text": "hi", "color": "#000000"}]}]}
+write(FX + "/v1_minimal.json", text_of(V1_MIN))
+V1_MIN_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
+                "snapshots": {"order": [0, 1], "names": {"0": "first", "1": "second"}, "current": 1, "counter": 2},
+                "elements": {"by_snapshot": {
+                    "0": [box(1, 10, 20, 100, 50, color="#112233"), line(2, (0, 0), (20, 10), (80, 30), (100, 50), width=4, label="calls", label_off=P(5, -7))],
+                    "1": [box(1, 10, 220, 100, 50, color="#112233"), text(3, 5, 6, "hi")]}, "next_id": 4}}
+V1_MIN_AS_V2 = text_of(file_of(V1_MIN_STATE))
+
+# weston's real version 1 file, copied byte for byte
+shutil.copyfile("/home/weston/dev/diagrammer/diagrams/egstagram.json", FX + "/v1_egstagram.json")
+EG = json.load(open(FX + "/v1_egstagram.json"))
+
+write(FX + "/not_a_diagram.json", text_of({"hello": 1}))
+V3 = {"format": "diagrammer", "version": 3, "snapshots": []}
+write(FX + "/version_3.json", text_of(V3))
+BROKEN = file_of(TWO_STATE); BROKEN = json.loads(json.dumps(BROKEN))
+BROKEN["snapshots"][1]["elements"] = [B1b, T4, {k: v for k, v in box(6, 1, 2, 3, 4).items() if k != "w"}]
+BROKEN["next_id"] = 7
+write(FX + "/broken_element.json", text_of(BROKEN))
+write(FX + "/not_json.txt", "this is not JSON\n")
+
+H = {n: sha(FX + "/" + n) for n in os.listdir(FX)}
+def fx(name): return c({"diagram_fixture": "fixtures/" + name, "hash": H[name]})
+ZERO = "0" * 64
+
+scripts = {}
+def script(name, body): scripts[name] = body.strip("\n") + "\n"
+
+# ================================================================ Bezier
+C = c({"p0": P(0, 0), "c1": P(100, 50), "c2": P(200, 100), "p3": P(300, 150)})       # straight, control points at the thirds
+BENT = c({"p0": P(0, 0), "c1": P(0, 80), "c2": P(160, 80), "p3": P(160, 0)})         # an arch
+HOR = c({"p0": P(0, 0), "c1": P(100, 0), "c2": P(200, 0), "p3": P(300, 0)})
+BACK = c({"p0": P(300, 0), "c1": P(200, 0), "c2": P(100, 0), "p3": P(0, 0)})
+DOWN = c({"p0": P(0, 0), "c1": P(0, 0), "c2": P(0, 100), "p3": P(0, 100)})           # c1 on p0: the derivative vanishes at t 0
+DOT = c({"p0": P(7, 7), "c1": P(7, 7), "c2": P(7, 7), "p3": P(7, 7)})
+script("bezier", f'''
+# Bezier: the math of one cubic curve. Every number here is exact in binary, so the answers are too.
+# (the length of a real curve is a sum of 128 square roots: a script cannot pin it, only that it answers)
+
+# t 0 is p0 and t 1 is p3
+Bezier.point_at {{"curve": {C}, "t": 0}}
+> {{"x": 0, "y": 0}}
+Bezier.point_at {{"curve": {C}, "t": 1}}
+> {{"x": 300, "y": 150}}
+
+# the middle of a straight curve is the middle of its ends; the middle of an arch is below its control points
+Bezier.point_at {{"curve": {C}, "t": 0.5}}
+> {{"x": 150, "y": 75}}
+Bezier.point_at {{"curve": {BENT}, "t": 0.5}}
+> {{"x": 80, "y": 60}}
+
+# the tangent is a unit direction
+Bezier.tangent_at {{"curve": {HOR}, "t": 0.5}}
+> {{"x": 1, "y": 0}}
+Bezier.tangent_at {{"curve": {BACK}, "t": 0.5}}
+> {{"x": -1, "y": 0}}
+
+# where the derivative vanishes the direction is from p0 to p3; where that vanishes too it is (1, 0)
+Bezier.tangent_at {{"curve": {DOWN}, "t": 0}}
+> {{"x": 0, "y": 1}}
+Bezier.tangent_at {{"curve": {DOT}, "t": 0.5}}
+> {{"x": 1, "y": 0}}
+
+# a curve that is one point has no length; any other answers with a number
+Bezier.length {{"curve": {DOT}}}
+> 0
+Bezier.length {{"curve": {BENT}}}
+
+# t_at_length: 0 at or below 0, 1 at or beyond the whole length
+Bezier.t_at_length {{"curve": {BENT}, "s": 0}}
+> 0
+Bezier.t_at_length {{"curve": {BENT}, "s": -5}}
+> 0
+Bezier.t_at_length {{"curve": {BENT}, "s": 1000000}}
+> 1
+
+# bounds holds the points of the curve, not its control points: the arch is 60 high, its control points are at 80
+Bezier.bounds {{"curve": {C}}}
+> {{"x": 0, "y": 0, "w": 300, "h": 150}}
+Bezier.bounds {{"curve": {BENT}}}
+> {{"x": 0, "y": 0, "w": 160, "h": 60}}
+''')
+
+# ================================================================ Color
+script("color", '''
+# Color: what is a Hex, and its alpha
+
+# "#" and 6 or 8 lowercase hex digits
+Color.is_hex {"text": "#aabbcc"}
+> true
+Color.is_hex {"text": "#aabbcc80"}
+> true
+Color.is_hex {"text": "#abc"}
+> false
+Color.is_hex {"text": "#aabbccd"}
+> false
+Color.is_hex {"text": "aabbcc"}
+> false
+Color.is_hex {"text": "#aabbcg"}
+> false
+Color.is_hex {"text": "#AABBCC"}
+> false
+Color.is_hex {"text": ""}
+> false
+
+# no alpha byte is alpha 1; ff is 1 and 00 is 0; the hex comes back without the byte
+Color.split_alpha {"hex": "#112233"}
+> {"hex": "#112233", "alpha": 1}
+Color.split_alpha {"hex": "#112233ff"}
+> {"hex": "#112233", "alpha": 1}
+Color.split_alpha {"hex": "#11223300"}
+> {"hex": "#112233", "alpha": 0}
+Color.split_alpha {"hex": "#11223380"}
+> {"hex": "#112233", "alpha": *}
+
+# what is not a Hex is refused
+Color.split_alpha {"hex": "red"}
+! *
+''')
+
+# ================================================================ TextMetrics
+script("text_metrics", '''
+# TextMetrics: widths come from a table the implementor generates from the font, so a script cannot know them.
+# What it can pin: no text is no width, the height of a block, and what is refused.
+
+# no characters, no width
+TextMetrics.width {"text": "", "size": 38, "bold": true}
+> 0
+# a width is for one line
+TextMetrics.width {"text": "a\\nb", "size": 38, "bold": true}
+! *
+# every character answers, in both weights, one the table cannot have included
+TextMetrics.width {"text": "hello world", "size": 38, "bold": true}
+TextMetrics.width {"text": "hello world", "size": 21, "bold": false}
+TextMetrics.width {"text": "\\u4e2d", "size": 38, "bold": false}
+
+# a block is lines x size x 1.25 high
+TextMetrics.block {"text": "hello", "size": 38, "bold": true}
+> {"w": *, "h": 47.5}
+TextMetrics.block {"text": "a\\nb", "size": 20, "bold": false}
+> {"w": *, "h": 50}
+# an empty line is still a line
+TextMetrics.block {"text": "a\\n\\nb", "size": 20, "bold": false}
+> {"w": *, "h": 75}
+TextMetrics.block {"text": "", "size": 20, "bold": false}
+> {"w": *, "h": 25}
+''')
+
+# ================================================================ Selection
+script("selection", '''
+# Selection: a set of ids kept in the order they were selected
+
+# nothing is selected at the start
+Selection.selected
+> []
+
+# set: in the order given, an id given twice counted once at its first place
+Selection.set {"ids": [3, 1, 3]}
+Selection.selected
+> [3, 1]
+
+# add: only those not yet selected, put last in the order given
+Selection.add {"ids": [2, 1, 7]}
+Selection.selected
+> [3, 1, 2, 7]
+
+# subtract: those that are selected; an id that is not selected is no error
+Selection.subtract {"ids": [1, 9]}
+Selection.selected
+> [3, 2, 7]
+
+# toggle: off when it was on, on (last) when it was off
+Selection.toggle {"id": 2}
+Selection.selected
+> [3, 7]
+Selection.toggle {"id": 5}
+Selection.selected
+> [3, 7, 5]
+
+# set replaces everything; set [] deselects
+Selection.set {"ids": [8]}
+Selection.selected
+> [8]
+Selection.set {"ids": []}
+Selection.selected
+> []
+''')
+
+# ================================================================ Tools
+script("tools", '''
+# Tools: the tool and the color in hand
+
+# it starts with the move tool and black
+Tools.tool
+> "move"
+Tools.color
+> "#000000"
+
+# every tool can be taken
+Tools.take {"tool": "box"}
+Tools.tool
+> "box"
+Tools.take {"tool": "text"}
+Tools.take {"tool": "line"}
+Tools.take {"tool": "brush"}
+Tools.tool
+> "brush"
+Tools.take {"tool": "move"}
+Tools.tool
+> "move"
+
+# what is not a Tool is refused, and the tool in hand stays
+Tools.take {"tool": "lasso"}
+! *
+Tools.tool
+> "move"
+
+# the color in hand does not change the tool
+Tools.use_color {"hex": "#437162"}
+Tools.color
+> "#437162"
+Tools.tool
+> "move"
+''')
+
+# ================================================================ Palette
+script("palette", '''
+# Palette: the colors of a diagram, in order, never empty
+
+# black and white at the start
+Palette.colors
+> ["#000000", "#ffffff"]
+
+# set_all replaces them, order kept, alpha allowed
+Palette.set_all {"colors": ["#437162", "#00193999", "#000000"]}
+Palette.colors
+> ["#437162", "#00193999", "#000000"]
+
+# an empty palette is refused, and so is anything that is not a Hex
+Palette.set_all {"colors": []}
+! *
+Palette.set_all {"colors": ["#437162", "green"]}
+! *
+Palette.set_all {"colors": ["#FFFFFF"]}
+! *
+Palette.colors
+> ["#437162", "#00193999", "#000000"]
+''')
+
+# ================================================================ Snapshots
+script("snapshots", '''
+# Snapshots: the row, the names, and which one is current
+
+# a new diagram has one snapshot, and it is current
+Snapshots.list
+> [{"id": 0, "name": "snapshot_0"}]
+Snapshots.current
+> 0
+Snapshots.has {"id": 0}
+> true
+Snapshots.has {"id": 1}
+> false
+Snapshots.get_all
+> {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}
+
+# add: last in the row, named by the counter, and current
+Snapshots.add
+Snapshots.add
+Snapshots.list
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}, {"id": 2, "name": "snapshot_2"}]
+Snapshots.current
+> 2
+Snapshots.get_all
+> {"order": [0, 1, 2], "current": 2, "counter": 3}
+
+# select: another becomes current; one that is not there is refused
+Snapshots.select {"id": 0}
+Snapshots.current
+> 0
+Snapshots.select {"id": 7}
+! *
+Snapshots.current
+> 0
+''')
+script("snapshots_set_all", '''
+# Snapshots.set_all: a whole row, checked
+
+# a good row is taken as it is: any order, any names, ids need not be 0..n
+Snapshots.set_all {"row": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}}
+Snapshots.get_all
+> {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}
+Snapshots.list
+> [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}]
+Snapshots.current
+> 1
+
+# the next one added takes the counter's id
+Snapshots.add
+Snapshots.list
+> [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}, {"id": 5, "name": "snapshot_5"}]
+
+# refused: no snapshot at all
+Snapshots.set_all {"row": {"order": [], "names": {}, "current": 0, "counter": 1}}
+! *
+# refused: an id twice
+Snapshots.set_all {"row": {"order": [0, 0], "names": {"0": "a"}, "current": 0, "counter": 1}}
+! *
+# refused: a name too few, a name too many
+Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a"}, "current": 0, "counter": 2}}
+! *
+Snapshots.set_all {"row": {"order": [0], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 2}}
+! *
+# refused: a current that is not in the row
+Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 2, "counter": 3}}
+! *
+# refused: an id that is not below the counter
+Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 1}}
+! *
+''')
+
+# ================================================================ Elements
+EB = box(1, 10, 20, 100, 50, color="#112233")
+ET = text(2, 5, 6, "hi", color="#437162")
+EL = line(3, (0, 0), (10, 0), (20, 0), (30, 0))
+ES = brush(4, [[1, 2], [3, 4]], color="#ffffff")
+script("elements_add", f'''
+# Elements: adding, and what a new element starts with
+
+# a new diagram has one snapshot, 0, with nothing in it
+Elements.of {{"snapshot": 0}}
+> []
+Elements.last_added
+> []
+Elements.get_all
+> {{"by_snapshot": {{"0": []}}, "next_id": 1}}
+
+# a box: width 6, radius 6, no fill, not dashed; ids start at 1
+Elements.add_box {{"snapshot": 0, "rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
+Elements.last_added
+> [1]
+Elements.get {{"snapshot": 0, "id": 1}}
+> {c(EB)}
+
+# a text: size 38, bold, its top left where it was put
+Elements.add_text {{"snapshot": 0, "at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
+Elements.get {{"snapshot": 0, "id": 2}}
+> {c(ET)}
+
+# a line: width 6, no kickback, not dashed, no label
+Elements.add_line {{"snapshot": 0, "p0": {c(P(0, 0))}, "c1": {c(P(10, 0))}, "c2": {c(P(20, 0))}, "p3": {c(P(30, 0))}, "color": "#000000"}}
+Elements.get {{"snapshot": 0, "id": 3}}
+> {c(EL)}
+
+# a brush stroke: width 6, its points as given
+Elements.add_brush {{"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}}
+Elements.get {{"snapshot": 0, "id": 4}}
+> {c(ES)}
+Elements.last_added
+> [4]
+
+# they are kept in the order added, and the counter is one past the last id
+Elements.of {{"snapshot": 0}}
+> [{c(EB)}, {c(ET)}, {c(EL)}, {c(ES)}]
+Elements.get_all
+> {{"next_id": 5}}
+Elements.has {{"snapshot": 0, "id": 4}}
+> true
+Elements.has {{"snapshot": 0, "id": 5}}
+> false
+Elements.has {{"snapshot": 9, "id": 1}}
+> false
+
+# a box of no size and a line of no length are taken (the page does not send them)
+Elements.add_box {{"snapshot": 0, "rect": {c(R(7, 7, 0, 0))}, "color": "#000000"}}
+Elements.add_line {{"snapshot": 0, "p0": {c(P(9, 9))}, "c1": {c(P(9, 9))}, "c2": {c(P(9, 9))}, "p3": {c(P(9, 9))}, "color": "#000000"}}
+Elements.last_added
+> [6]
+''')
+script("elements_refusals", f'''
+# Elements: what add_*, get and of refuse. Nothing refused uses up an id.
+
+Elements.add_box {{"snapshot": 9, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+! *
+Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, -1, 5))}, "color": "#000000"}}
+! *
+Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 5, -1))}, "color": "#000000"}}
+! *
+Elements.add_text {{"snapshot": 0, "at": {c(P(0, 0))}, "text": "", "color": "#000000"}}
+! *
+Elements.add_text {{"snapshot": 0, "at": {c(P(0, 0))}, "text": "  \\n ", "color": "#000000"}}
+! *
+Elements.add_text {{"snapshot": 9, "at": {c(P(0, 0))}, "text": "x", "color": "#000000"}}
+! *
+Elements.add_line {{"snapshot": 9, "p0": {c(P(0, 0))}, "c1": {c(P(1, 0))}, "c2": {c(P(2, 0))}, "p3": {c(P(3, 0))}, "color": "#000000"}}
+! *
+Elements.add_brush {{"snapshot": 0, "points": [], "color": "#000000"}}
+! *
+Elements.add_brush {{"snapshot": 9, "points": [[0, 0]], "color": "#000000"}}
+! *
+Elements.of {{"snapshot": 9}}
+! *
+Elements.get {{"snapshot": 0, "id": 1}}
+! *
+
+# after all that the first element still gets id 1
+Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Elements.last_added
+> [1]
+''')
+EB_moved = dict(EB, x=11, color="#ffffff")
+script("elements_change", f'''
+# Elements: replace, remove, copy_snapshot
+
+Elements.add_box {{"snapshot": 0, "rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
+Elements.add_text {{"snapshot": 0, "at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
+Elements.add_brush {{"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}}
+
+# replace: the element with that id is the new one, and it keeps its place in the order
+Elements.replace {{"snapshot": 0, "elements": [{c(EB_moved)}]}}
+Elements.of {{"snapshot": 0}}
+> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
+
+# replace refuses an id that is not there, another type than it had, and half an element
+Elements.replace {{"snapshot": 0, "elements": [{c(dict(EB, id=9))}]}}
+! *
+Elements.replace {{"snapshot": 0, "elements": [{c(dict(ET, id=1))}]}}
+! *
+Elements.replace {{"snapshot": 0, "elements": [{c({"id": 1, "type": "box", "x": 1, "y": 2})}]}}
+! *
+Elements.replace {{"snapshot": 9, "elements": []}}
+! *
+
+# copy_snapshot: every element, ids and order kept
+Elements.copy_snapshot {{"from": 0, "to": 1}}
+Elements.of {{"snapshot": 1}}
+> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
+# it is a copy: a change of one is not a change of the other
+Elements.replace {{"snapshot": 1, "elements": [{c(EB)}]}}
+Elements.get {{"snapshot": 0, "id": 1}}
+> {c(EB_moved)}
+Elements.get {{"snapshot": 1, "id": 1}}
+> {c(EB)}
+# copy_snapshot refuses a source that is not there and a target that is
+Elements.copy_snapshot {{"from": 7, "to": 2}}
+! *
+Elements.copy_snapshot {{"from": 0, "to": 1}}
+! *
+
+# remove: only from the snapshot named; an id is never used again
+Elements.remove {{"snapshot": 0, "ids": [1, 3]}}
+Elements.of {{"snapshot": 0}}
+> [{{"id": 2, "type": "text"}}]
+Elements.of {{"snapshot": 1}}
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
+Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Elements.last_added
+> [4]
+# remove refuses an id that is not in that snapshot, and a snapshot that is not there
+Elements.remove {{"snapshot": 0, "ids": [1]}}
+! *
+Elements.remove {{"snapshot": 9, "ids": [2]}}
+! *
+''')
+ALL_OK = {"by_snapshot": {"0": [EB, ET], "3": [EB, ES]}, "next_id": 9}
+script("elements_set_all", f'''
+# Elements.set_all: the elements of every snapshot at once, checked
+
+Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+
+# a good value is taken as it is; last_added is forgotten
+Elements.set_all {{"all": {c(ALL_OK)}}}
+Elements.get_all
+> {c(ALL_OK)}
+Elements.last_added
+> []
+Elements.of {{"snapshot": 3}}
+> [{c(EB)}, {c(ES)}]
+# the next id is the one given
+Elements.add_box {{"snapshot": 3, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Elements.last_added
+> [9]
+
+# refused: an id twice in one snapshot (the same id in two snapshots is how a copied snapshot is)
+Elements.set_all {{"all": {c({"by_snapshot": {"0": [EB, dict(ET, id=1)]}, "next_id": 9})}}}
+! *
+# refused: an id that is not below next_id
+Elements.set_all {{"all": {c({"by_snapshot": {"0": [EB, ET]}, "next_id": 2})}}}
+! *
+# refused: half an element, and an unknown type
+Elements.set_all {{"all": {c({"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 0, "y": 0}]}, "next_id": 2})}}}
+! *
+Elements.set_all {{"all": {c({"by_snapshot": {"0": [{"id": 1, "type": "circle", "x": 0, "y": 0}]}, "next_id": 2})}}}
+! *
+''')
+
+# ================================================================ History
+script("history", '''
+# History: a row of whole states and a place in it. The states here are numbers: History never looks inside.
+
+# before the first reset there is nothing to do and nothing to read
+History.can_undo
+> false
+History.can_redo
+> false
+History.undo_label
+> ""
+History.redo_label
+> ""
+History.present
+! *
+History.record {"state": 1, "label": "one"}
+! *
+History.back
+! *
+History.forward
+! *
+
+# reset: one entry, the present, with nothing to undo into
+History.reset {"state": 0}
+History.present
+> 0
+History.can_undo
+> false
+History.can_redo
+> false
+History.undo_label
+> ""
+
+# record: the new state is the present, and its label is what undo would take back
+History.record {"state": 1, "label": "one"}
+History.record {"state": 2, "label": "two"}
+History.present
+> 2
+History.can_undo
+> true
+History.can_redo
+> false
+History.undo_label
+> "two"
+History.redo_label
+> ""
+
+# back: the present is the state before; the label of the step taken back is what redo would make again
+History.back
+History.present
+> 1
+History.undo_label
+> "one"
+History.redo_label
+> "two"
+History.can_redo
+> true
+
+# forward: back where it was
+History.forward
+History.present
+> 2
+History.redo_label
+> ""
+History.forward
+! *
+
+# back to the first entry, and no further
+History.back
+History.back
+History.present
+> 0
+History.can_undo
+> false
+History.undo_label
+> ""
+History.redo_label
+> "one"
+History.back
+! *
+
+# record forgets the entries after the place
+History.record {"state": 7, "label": "seven"}
+History.present
+> 7
+History.can_redo
+> false
+History.forward
+! *
+History.back
+History.present
+> 0
+
+# a state can be any JSON
+History.record {"state": {"doc": [1, 2], "selection": []}, "label": "shape"}
+History.present
+> {"doc": [1, 2], "selection": []}
+
+# reset forgets everything
+History.reset {"state": 9}
+History.present
+> 9
+History.can_undo
+> false
+History.can_redo
+> false
+''')
+cap = ['# History keeps 200 entries, the one a reset began with counted. (the 800 lines of calls were written by a loop)', '',
+       '# a reset and 199 records are 200 entries: all 199 can be undone, back to the reset\'s state', 'History.reset {"state": 0}']
+cap += [f'History.record {{"state": {i}, "label": "s{i}"}}' for i in range(1, 200)]
+cap += ['History.back'] * 199
+cap += ['History.present', '> 0', 'History.can_undo', '> false', '', '# forward again to the newest']
+cap += ['History.forward'] * 199
+cap += ['History.present', '> 199', '', '# one more record is the 201st entry: the oldest, the reset\'s, is dropped',
+        'History.record {"state": 200, "label": "s200"}', 'History.present', '> 200']
+cap += ['History.back'] * 199
+cap += ['History.present', '> 1', 'History.undo_label', '> ""', 'History.can_undo', '> false', 'History.back', '! *',
+        '', '# nothing else was lost: the newest is still there', ]
+cap += ['History.forward'] * 199
+cap += ['History.present', '> 200', 'History.undo_label', '> "s200"', 'History.can_redo', '> false']
+script("history_cap", "\n".join(cap))
+
+# ================================================================ Shapes
+LN = line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls", label_off=P(5, -7))
+LN_moved = line(1, (10, 20), (110, 70), (210, 120), (310, 170), label="calls", label_off=P(5, -7))
+script("shapes_move", f'''
+# Shapes: straight, moved, with_point, rect_of
+
+# a straight curve has its control points a third and two thirds of the way
+Shapes.straight {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}}}
+> {{"p0": {c(P(0, 0))}, "c1": {c(P(100, 50))}, "c2": {c(P(200, 100))}, "p3": {c(P(300, 150))}}}
+
+# moved shifts a box and a text by their corner, and leaves everything else of them alone
+Shapes.moved {{"element": {c(box(1, 10, 20, 100, 50, color="#112233", fill="tint"))}, "dx": 5, "dy": -3}}
+> {c(box(1, 15, 17, 100, 50, color="#112233", fill="tint"))}
+Shapes.moved {{"element": {c(text(2, 5, 6, "hi"))}, "dx": 5, "dy": -3}}
+> {c(text(2, 10, 3, "hi"))}
+# every point of a brush stroke
+Shapes.moved {{"element": {c(brush(3, [[1, 2], [3, 4]]))}, "dx": 10, "dy": 20}}
+> {c(brush(3, [[11, 22], [13, 24]]))}
+# all four points of a line; its label keeps its offset from the line
+Shapes.moved {{"element": {c(LN)}, "dx": 10, "dy": 20}}
+> {c(LN_moved)}
+
+# with_point: an end takes its control point along by the same shift
+Shapes.with_point {{"line": {c(LN)}, "point": "p0", "to": {c(P(30, 60))}}}
+> {{"p0": {c(P(30, 60))}, "c1": {c(P(130, 110))}, "c2": {c(P(200, 100))}, "p3": {c(P(300, 150))}, "id": 1, "label": "calls"}}
+Shapes.with_point {{"line": {c(LN)}, "point": "p3", "to": {c(P(310, 140))}}}
+> {{"p0": {c(P(0, 0))}, "c1": {c(P(100, 50))}, "c2": {c(P(210, 90))}, "p3": {c(P(310, 140))}}}
+# a control point moves alone
+Shapes.with_point {{"line": {c(LN)}, "point": "c1", "to": {c(P(5, 5))}}}
+> {{"p0": {c(P(0, 0))}, "c1": {c(P(5, 5))}, "c2": {c(P(200, 100))}, "p3": {c(P(300, 150))}}}
+Shapes.with_point {{"line": {c(LN)}, "point": "c2", "to": {c(P(5, 5))}}}
+> {{"p0": {c(P(0, 0))}, "c1": {c(P(100, 50))}, "c2": {c(P(5, 5))}, "p3": {c(P(300, 150))}}}
+
+# rect_of: any two opposite corners, never a negative size
+Shapes.rect_of {{"a": {c(P(10, 50))}, "b": {c(P(4, 60))}}}
+> {c(R(4, 50, 6, 10))}
+Shapes.rect_of {{"a": {c(P(4, 60))}, "b": {c(P(10, 50))}}}
+> {c(R(4, 50, 6, 10))}
+Shapes.rect_of {{"a": {c(P(3, 3))}, "b": {c(P(3, 3))}}}
+> {c(R(3, 3, 0, 0))}
+''')
+BX = box(1, 100, 100, 200, 100)
+BR = brush(2, [[800, 400], [820, 410], [840, 400]])
+LS = line(3, (0, 0), (100, 50), (200, 100), (300, 150))
+TX = text(4, 120, 300, "hello")
+def touch(el, r, want, why):
+    return f'# {why}\nShapes.touches {{"element": {c(el)}, "rect": {c(R(*r))}}}\n> {"true" if want else "false"}'
+script("shapes_touches", "\n".join([
+    "# Shapes: bbox, simplified, and what a marquee selects (touches)", "",
+    "# a box's bbox is its own rect; a brush stroke's holds its points; a line's holds its curve",
+    f'Shapes.bbox {{"element": {c(BX)}}}', f'> {c(R(100, 100, 200, 100))}',
+    f'Shapes.bbox {{"element": {c(brush(2, [[1, 2], [5, 9], [3, 4]]))}}}', f'> {c(R(1, 2, 4, 7))}',
+    f'Shapes.bbox {{"element": {c(LS)}}}', f'> {c(R(0, 0, 300, 150))}',
+    "# a text's bbox starts at its top left and is lines x size x 1.25 high (its width is the font's)",
+    f'Shapes.bbox {{"element": {c(TX)}}}', '> {"x": 120, "y": 300, "w": *, "h": 47.5}',
+    f'Shapes.bbox {{"element": {c(text(4, 120, 300, "hello\nworld"))}}}', '> {"x": 120, "y": 300, "w": *, "h": 95}', "",
+    "# simplified: a point closer than 1.5 to the one kept before it goes; the first and the last stay",
+    'Shapes.simplified {"points": [[0, 0], [1, 0], [2, 0], [10, 0]]}', '> [[0, 0], [2, 0], [10, 0]]',
+    "# the last stays even when it is close",
+    'Shapes.simplified {"points": [[0, 0], [5, 0], [5.5, 0]]}', '> [[0, 0], [5, 0], [5.5, 0]]',
+    "# one point is a stroke",
+    'Shapes.simplified {"points": [[3, 3]]}', '> [[3, 3]]',
+    "# coordinates are rounded to one decimal",
+    'Shapes.simplified {"points": [[0.04, 0.06], [10.26, 3.14]]}', '> [[0, 0.1], [10.3, 3.1]]', "",
+    touch(BX, (90, 90, 50, 50), True, "a marquee across a box's edge selects it"),
+    touch(BX, (50, 50, 400, 300), True, "so does one all round it"),
+    touch(BX, (150, 120, 20, 20), False, "one wholly inside the box does not: what is in a box can be selected without the box"),
+    touch(BX, (400, 400, 10, 10), False, "nor does one away from it"),
+    touch(BR, (810, 402, 5, 5), True, "for anything but a box, overlapping its bbox is enough: inside a stroke's bbox"),
+    touch(BR, (700, 300, 50, 50), False, "away from a stroke"),
+    touch(LS, (250, 10, 20, 20), True, "a line counts by the bbox of its curve, even where the curve itself is not"),
+    touch(LS, (400, 0, 20, 20), False, "away from a line"),
+    touch(TX, (121, 301, 2, 2), True, "a text counts by its block"),
+    touch(TX, (120, 200, 50, 50), False, "above a text"),
+]))
+GEOM = '{"d": *, "length": *, "head": [*, *, *], "head_len": %s, "kickback": %s, "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}'
+script("shapes_line_geom", f'''
+# Shapes.line_geom: everything needed to draw a line. Its numbers are v1's and mostly not exact in binary,
+# so this pins the parts that are stated: which parts there are, the head's length, when there is a kickback arrow.
+
+# a plain line: a head of three points, 9 + width x 2.5 long; no kickback arrow; a label box 31 high
+Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))}}}
+> {GEOM % ("24", "[]")}
+Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2))}}}
+> {GEOM % ("14", "[]")}
+
+# kickback on a long line: a small arrow of two points, tail then tip
+Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True))}}}
+> {GEOM % ("24", "[*, *]")}
+
+# kickback on a line shorter than head_len + 30 (here 40 against 54): none
+Shapes.line_geom {{"line": {c(line(1, (0, 0), (10, 0), (30, 0), (40, 0), kickback=True))}}}
+> {GEOM % ("24", "[]")}
+
+# a labelled line, with and without an offset of its own, answers too
+Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls"))}}}
+> {GEOM % ("24", "[]")}
+Shapes.line_geom {{"line": {c(LN)}}}
+> {GEOM % ("24", "[]")}
+
+# a line of no length still answers
+Shapes.line_geom {{"line": {c(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True))}}}
+> {GEOM % ("24", "[]")}
+''')
+
+# ================================================================ Render
+ALL_EL = [B1, B2, L3, T4, S5]
+script("render", f'''
+# Render: elements to SVG markup. A script can compare a string only whole, and the markup is a port of v1
+# that the spec does not give character by character: so these prove only that every kind of element and
+# every option draws without a bug. The structure (layers, data-id groups) needs a test that can read markup.
+
+# an empty page, with and without click targets, paper from css and written in
+Render.page_svg {{"elements": [], "targets": false, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": [], "targets": true, "paper": "#ffffff", "hide": null, "hide_label": null}}
+
+# every element type at once: a dashed tinted box with alpha, a labelled line with kickback, a text of two lines, a stroke
+Render.page_svg {{"elements": {c(ALL_EL)}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c(ALL_EL)}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c(ALL_EL)}, "targets": false, "paper": "#101010", "hide": null, "hide_label": null}}
+
+# an element left out, a label left out
+Render.page_svg {{"elements": {c(ALL_EL)}, "targets": true, "paper": null, "hide": 4, "hide_label": null}}
+Render.page_svg {{"elements": {c(ALL_EL)}, "targets": true, "paper": null, "hide": null, "hide_label": 3}}
+
+# boxes of every fill; a box of no size; a line of no length
+Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60, 0, 50, 50, fill="tint", radius=60), box(3, 7, 7, 0, 0), line(4, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True, label="x")])}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
+''')
+
+# ================================================================ Format
+EMPTY_FILE = file_of(NEW_STATE)
+script("format_problem", f'''
+# Format.problem: why a value is not a diagram, in words for the user; null when it is one
+
+# a new diagram as this version writes it, and a version 1 file
+Format.problem {{"file": {c(EMPTY_FILE)}}}
+> null
+Format.problem {{"file": {c(file_of(TWO_STATE))}}}
+> null
+Format.problem {{"file": {c(V1_MIN)}}}
+> null
+
+# not a diagrammer file: not an object, no format, another format, no version, a version that is no number from 1 up
+Format.problem {{"file": {c({"hello": 1})}}}
+> "not a diagrammer file"
+Format.problem {{"file": [1, 2, 3]}}
+> "not a diagrammer file"
+Format.problem {{"file": 7}}
+> "not a diagrammer file"
+Format.problem {{"file": "diagrammer"}}
+> "not a diagrammer file"
+Format.problem {{"file": null}}
+> "not a diagrammer file"
+Format.problem {{"file": {c(dict(EMPTY_FILE, format="sketch"))}}}
+> "not a diagrammer file"
+Format.problem {{"file": {c({k: v for k, v in EMPTY_FILE.items() if k != "version"})}}}
+> "not a diagrammer file"
+Format.problem {{"file": {c(dict(EMPTY_FILE, version=0))}}}
+> "not a diagrammer file"
+Format.problem {{"file": {c(dict(EMPTY_FILE, version="2"))}}}
+> "not a diagrammer file"
+
+# a newer version says which; that comes before a look at its snapshots
+Format.problem {{"file": {c(V3)}}}
+> "version 3 is newer than this diagrammer"
+Format.problem {{"file": {c(dict(EMPTY_FILE, version=12))}}}
+> "version 12 is newer than this diagrammer"
+
+# no snapshots: missing, not a list, empty
+Format.problem {{"file": {c(dict(EMPTY_FILE, snapshots=[]))}}}
+> "no snapshots"
+Format.problem {{"file": {c({k: v for k, v in EMPTY_FILE.items() if k != "snapshots"})}}}
+> "no snapshots"
+Format.problem {{"file": {c(dict(EMPTY_FILE, snapshots={"0": []}))}}}
+> "no snapshots"
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": []})}}}
+> "no snapshots"
+
+# an element without something it must have: which snapshot, which element (places from 0), which type, which field
+Format.problem {{"file": {c(BROKEN)}}}
+> "snapshot 1, element 2: a box without w"
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "line", "id": 1, "p0": P(0, 0), "c1": P(1, 1), "c2": P(2, 2), "color": "#000000"}]}]})}}}
+> "snapshot 0, element 0: a line without p3"
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "text", "id": 1, "x": 0, "y": 0, "text": "a"}, {"type": "text", "id": 2, "x": 0, "y": 0}]}]})}}}
+> "snapshot 0, element 1: a text without text"
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "brush", "id": 1, "color": "#000000"}]}]})}}}
+> "snapshot 0, element 0: a brush without points"
+# the id comes first
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "box", "y": 0, "h": 5}]}]})}}}
+> "snapshot 0, element 0: a box without id"
+# the first element that is wrong is the one named
+Format.problem {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": []}, {"name": "b", "elements": [{"type": "box", "id": 1, "x": 0, "y": 0, "w": 1}, {"type": "box", "id": 2}]}]})}}}
+> "snapshot 1, element 0: a box without h"
+''')
+V1_COUNT = {"format": "diagrammer", "version": 1, "snapCounter": 7, "nextId": 40, "palette": ["#437162"], "current": 5, "snapshots": [
+    {"name": "only", "elements": [{"type": "brush", "id": 12, "points": [[1, 2]], "color": "#437162", "width": 3}]}]}
+script("format_decode", f'''
+# Format.decode: a file's value to a document
+
+# version 2 is read as it is
+Format.decode {{"file": {c(EMPTY_FILE)}}}
+> {c(NEW_STATE)}
+Format.decode {{"file": {c(file_of(TWO_STATE))}}}
+> {c(TWO_STATE)}
+
+# version 1 (fixtures/v1_minimal.json, here in line). What it proves, in order:
+#   ids of snapshots are their places and current is that place; the page is 1600 x 900;
+#   a missing palette is black and white; a missing snapCounter is the number of snapshots;
+#   a missing nextId is one more than the largest id (3);
+#   a box without width, fill, radius, dashed gets 6, "none", 6, false; a text without size, bold gets 38, true;
+#   a line without kickback, dashed gets false, false; labelOff is label_off;
+#   a line in two curves is one: c1 = p0 + 2 x (c1 - p0) = (20, 10), c2 = p3 + 2 x (c4 - p3) = (80, 30)
+Format.decode {{"file": {c(V1_MIN)}}}
+> {c(V1_MIN_STATE)}
+
+# version 1 that has its counters and palette keeps them; a current past the last snapshot is the last
+Format.decode {{"file": {c(V1_COUNT)}}}
+> {{"palette": ["#437162"], "snapshots": {{"order": [0], "names": {{"0": "only"}}, "current": 0, "counter": 7}},
+> "elements": {{"by_snapshot": {{"0": [{c(brush(12, [[1, 2]], color="#437162", width=3))}]}}, "next_id": 40}}}}
+# no elements at all: ids start at 1; no current: the first
+Format.decode {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": []}, {"name": "b", "elements": []}]})}}}
+> {{"snapshots": {{"order": [0, 1], "current": 0, "counter": 2}}, "elements": {{"by_snapshot": {{"0": [], "1": []}}, "next_id": 1}}}}
+
+# what is not a diagram is refused
+Format.decode {{"file": {c({"hello": 1})}}}
+! *
+Format.decode {{"file": {c(V3)}}}
+! *
+Format.decode {{"file": {c(BROKEN)}}}
+! *
+''')
+script("format_encode", f'''
+# Format.encode: the exact text of a version 2 file: JSON indented by one space, the keys in their order, a line break at the end
+
+# a new diagram (this text is fixtures/empty_v2.json)
+Format.encode {{"state": {c(NEW_STATE)}}}
+> {json.dumps(NEW_TEXT)}
+
+# snapshots in row order with their ids and names, elements in the order added with the keys of their type,
+# current, snap_counter and next_id from the document (this text is fixtures/two_snapshots.json)
+Format.encode {{"state": {c(TWO_STATE)}}}
+> {json.dumps(TWO_TEXT)}
+
+# the row order decides, not the ids: a row of 4 then 1
+Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}})}}}
+> {json.dumps(text_of({"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 1, "snap_counter": 5, "next_id": 1, "snapshots": [{"id": 4, "name": "after", "elements": []}, {"id": 1, "name": "before", "elements": []}]}))}
+''')
+
+# ================================================================ Fixture
+script("fixture", f'''
+# Fixture: a JSON file read as though it were an argument, pinned by the hash of its content.
+# Run from backend/: the paths are relative to the working directory.
+
+# the right hash: the value in the file, and the same again
+Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
+> {{"hello": 1}}
+Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
+> {{"hello": 1}}
+Fixture.read {{"path": "fixtures/empty_v2.json", "hash": "{H["empty_v2.json"]}"}}
+> {c(EMPTY_FILE)}
+
+# the hash of another content: the wrong fixture, and the message shows the first 12 characters of both
+Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{ZERO}"}}
+! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected 000000000000*
+Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["empty_v2.json"]}"}}
+! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected {H["empty_v2.json"][:12]}*
+
+# no such file
+Fixture.read {{"path": "fixtures/no_such_file.json", "hash": "{ZERO}"}}
+! *fixture fixtures/no_such_file.json: no such file*
+
+# the right hash of a file that is not JSON
+Fixture.read {{"path": "fixtures/not_json.txt", "hash": "{H["not_json.txt"]}"}}
+! *fixture fixtures/not_json.txt: not JSON*
+
+# "~" is not expanded: this is a path that does not exist
+Fixture.read {{"path": "~/fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
+! *no such file*
+''')
+
+# ================================================================ Doc
+DL = line(2, (0, 0), (100, 50), (200, 100), (300, 150))
+script("doc_elements", f'''
+# Doc: the verbs on the elements of the current snapshot
+
+# add_box, with what Elements gives a new box
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.elements
+> [{c(box(1, 100, 100, 200, 100))}]
+Doc.last_added
+> [1]
+
+# add_line is straight: its control points at the thirds
+Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
+Doc.elements
+> [{{"id": 1}}, {c(DL)}]
+
+# add_text; add_brush simplifies the stroke
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#437162"}}
+Doc.add_brush {{"points": [[0, 0], [1, 0], [2, 0], [10, 0]], "color": "#ffffff"}}
+Doc.elements
+> [{{"id": 1}}, {{"id": 2}}, {c(text(3, 120, 300, "hello", color="#437162"))}, {c(brush(4, [[0, 0], [2, 0], [10, 0]], color="#ffffff"))}]
+Doc.last_added
+> [4]
+Doc.type_of {{"id": 1}}
+> "box"
+Doc.type_of {{"id": 2}}
+> "line"
+Doc.type_of {{"id": 3}}
+> "text"
+Doc.type_of {{"id": 4}}
+> "brush"
+Doc.has_element {{"id": 4}}
+> true
+Doc.has_element {{"id": 5}}
+> false
+
+# move shifts every one named, and only those
+Doc.move {{"ids": [1, 2], "dx": 10, "dy": -5}}
+Doc.elements
+> [{c(box(1, 110, 95, 200, 100))}, {c(line(2, (10, -5), (110, 45), (210, 95), (310, 145)))}, {{"id": 3, "x": 120, "y": 300}}, {{"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}}]
+
+# resize_box gives the box a rect
+Doc.resize_box {{"id": 1, "rect": {c(R(0, 0, 50, 60))}}}
+Doc.elements
+> [{c(box(1, 0, 0, 50, 60))}, ...]
+
+# set_line_point: an end carries its control point, a control point moves alone
+Doc.set_line_point {{"id": 2, "point": "p0", "to": {c(P(0, 0))}}}
+Doc.set_line_point {{"id": 2, "point": "c2", "to": {c(P(7, 8))}}}
+Doc.elements
+> [*, {c(line(2, (0, 0), (100, 50), (7, 8), (310, 145)))}, ...]
+
+# set_text changes the text
+Doc.set_text {{"id": 3, "text": "world"}}
+Doc.elements
+> [*, *, {{"id": 3, "type": "text", "text": "world", "x": 120, "y": 300}}, *]
+
+# remove takes them out; the others keep their order
+Doc.remove {{"ids": [1, 4]}}
+Doc.elements
+> [{{"id": 2}}, {{"id": 3}}]
+
+# set_text with nothing in it removes the text
+Doc.set_text {{"id": 3, "text": "  "}}
+Doc.elements
+> [{{"id": 2}}]
+Doc.has_element {{"id": 3}}
+> false
+''')
+script("doc_refusals", f'''
+# Doc: what the verbs refuse
+
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+
+# adding: what Elements refuses
+Doc.add_box {{"rect": {c(R(0, 0, -5, 5))}, "color": "#000000"}}
+! *
+Doc.add_text {{"at": {c(P(0, 0))}, "text": " ", "color": "#000000"}}
+! *
+Doc.add_brush {{"points": [], "color": "#000000"}}
+! *
+
+# move and remove: an id that is not in the current snapshot, and no ids at all
+Doc.move {{"ids": [1, 9], "dx": 1, "dy": 1}}
+! *
+Doc.move {{"ids": [], "dx": 1, "dy": 1}}
+! *
+Doc.remove {{"ids": [9]}}
+! *
+Doc.remove {{"ids": []}}
+! *
+
+# each verb for one type refuses the others
+Doc.resize_box {{"id": 2, "rect": {c(R(0, 0, 5, 5))}}}
+! *
+Doc.resize_box {{"id": 9, "rect": {c(R(0, 0, 5, 5))}}}
+! *
+Doc.resize_box {{"id": 1, "rect": {c(R(0, 0, -5, 5))}}}
+! *
+Doc.set_line_point {{"id": 1, "point": "p0", "to": {c(P(0, 0))}}}
+! *
+Doc.set_line_point {{"id": 9, "point": "p0", "to": {c(P(0, 0))}}}
+! *
+Doc.set_text {{"id": 1, "text": "x"}}
+! *
+Doc.set_text {{"id": 9, "text": "x"}}
+! *
+Doc.type_of {{"id": 9}}
+! *
+Doc.select_snapshot {{"id": 9}}
+! *
+Doc.elements_of {{"snapshot": 9}}
+! *
+
+# a box may be resized to no size
+Doc.resize_box {{"id": 1, "rect": {c(R(5, 5, 0, 0))}}}
+Doc.elements
+> [{c(box(1, 5, 5, 0, 0))}, {{"id": 2}}, {{"id": 3}}]
+''')
+script("doc_snapshots", f'''
+# Doc: snapshots hold their own elements
+
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+Doc.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+Doc.current_snapshot
+> 0
+
+# new_snapshot: last in the row, current, with a copy of the elements, ids kept
+Doc.new_snapshot
+Doc.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 1, "name": "snapshot_1"}}]
+Doc.current_snapshot
+> 1
+Doc.has_snapshot {{"id": 1}}
+> true
+Doc.has_snapshot {{"id": 2}}
+> false
+Doc.elements
+> [{c(box(1, 100, 100, 200, 100))}, {c(text(2, 120, 300, "hello"))}]
+
+# a verb works on the current snapshot only
+Doc.move {{"ids": [1], "dx": 0, "dy": 300}}
+Doc.remove {{"ids": [2]}}
+Doc.add_box {{"rect": {c(R(0, 0, 10, 10))}, "color": "#000000"}}
+Doc.elements
+> [{c(box(1, 100, 400, 200, 100))}, {c(box(3, 0, 0, 10, 10))}]
+Doc.elements_of {{"snapshot": 0}}
+> [{c(box(1, 100, 100, 200, 100))}, {c(text(2, 120, 300, "hello"))}]
+
+# select_snapshot: the other one is the current one, as it was left
+Doc.select_snapshot {{"id": 0}}
+Doc.current_snapshot
+> 0
+Doc.elements
+> [{c(box(1, 100, 100, 200, 100))}, {c(text(2, 120, 300, "hello"))}]
+Doc.has_element {{"id": 3}}
+> false
+Doc.elements_of {{"snapshot": 1}}
+> [{{"id": 1, "y": 400}}, {{"id": 3}}]
+
+# a snapshot made from this one copies this one, and ids go on from the diagram's counter
+Doc.new_snapshot
+Doc.current_snapshot
+> 2
+Doc.elements
+> [{{"id": 1, "y": 100}}, {{"id": 2}}]
+Doc.add_box {{"rect": {c(R(0, 0, 10, 10))}, "color": "#000000"}}
+Doc.last_added
+> [4]
+''')
+BAD_STATE = json.loads(json.dumps(TWO_STATE)); BAD_STATE["elements"]["by_snapshot"]["2"] = []
+BAD_STATE2 = json.loads(json.dumps(TWO_STATE)); del BAD_STATE2["elements"]["by_snapshot"]["1"]
+script("doc_state", f'''
+# Doc: the whole document as one value, which is what undo restores and a file holds
+
+# a new document: one empty snapshot, black and white, a 1600 x 900 page, ids from 1
+Doc.get_state
+> {c(NEW_STATE)}
+Doc.page
+> {c(PAGE)}
+Doc.palette
+> ["#000000", "#ffffff"]
+
+# set_state: the document is exactly that, and get_state gives it back
+Doc.set_state {{"state": {c(TWO_STATE)}}}
+Doc.get_state
+> {c(TWO_STATE)}
+Doc.current_snapshot
+> 1
+Doc.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 1, "name": "after"}}]
+Doc.palette
+> ["#000000", "#ffffff", "#11223380"]
+Doc.elements
+> [{c(B1b)}, {c(T4)}]
+Doc.elements_of {{"snapshot": 0}}
+> [{c(B1)}, {c(B2)}, {c(L3)}, {c(T4)}, {c(S5)}]
+
+# what is added next takes the document's counters
+Doc.add_box {{"rect": {c(R(0, 0, 10, 10))}, "color": "#000000"}}
+Doc.last_added
+> [6]
+Doc.new_snapshot
+Doc.snapshots
+> [*, *, {{"id": 2, "name": "snapshot_2"}}]
+
+# set_state refuses elements for a snapshot the row does not have, and a row's snapshot without elements
+Doc.set_state {{"state": {c(BAD_STATE)}}}
+! *
+Doc.set_state {{"state": {c(BAD_STATE2)}}}
+! *
+
+# reset: a new document again
+Doc.reset
+Doc.get_state
+> {c(NEW_STATE)}
+Doc.add_box {{"rect": {c(R(0, 0, 10, 10))}, "color": "#000000"}}
+Doc.last_added
+> [1]
+''')
+script("doc_marquee", f'''
+# Doc.ids_touching: what a marquee selects in the current snapshot, in the order added
+
+Doc.set_state {{"state": {c(dict(TWO_STATE, snapshots=dict(TWO_STATE["snapshots"], current=0)))}}}
+
+# all round everything
+Doc.ids_touching {{"rect": {c(R(0, 0, 1600, 900))}}}
+> [1, 2, 3, 4, 5]
+# across the edge of the first box only
+Doc.ids_touching {{"rect": {c(R(90, 90, 50, 50))}}}
+> [1]
+# wholly inside the first box: not the box
+Doc.ids_touching {{"rect": {c(R(150, 120, 20, 20))}}}
+> []
+# over the line between the boxes and into the second box's edge
+Doc.ids_touching {{"rect": {c(R(400, 140, 110, 20))}}}
+> [2, 3]
+# on empty paper
+Doc.ids_touching {{"rect": {c(R(1000, 700, 50, 50))}}}
+> []
+# only the current snapshot counts: the other one has the first box lower down
+Doc.select_snapshot {{"id": 1}}
+Doc.ids_touching {{"rect": {c(R(90, 90, 50, 50))}}}
+> []
+Doc.ids_touching {{"rect": {c(R(90, 420, 30, 30))}}}
+> [1]
+# the text of two lines above it is 95 high: a marquee over the gap between them takes both
+Doc.ids_touching {{"rect": {c(R(90, 390, 50, 50))}}}
+> [1, 4]
+''')
+
+# ================================================================ Vsj
+VB = box(1, 100, 100, 200, 100)
+script("vsj_standard", f'''
+# Vsj: the standard protos: a base and a working copy, and the patch between them
+
+# nothing has changed yet
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {{"file": {{"name": null, "path": null, "dirty": false}}, "history": {{"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""}},
+> "snapshots": {{"order": [], "current": 0, "by_id": {{}}}}, "palette": {{"colors": [], "current": "#000000"}}, "tools": {{"tool": "move"}},
+> "canvas": {{"w": 1600, "h": 900, "order": [], "elements": {{}}, "selected": []}}, "diagrams": {{"dir": "", "files": []}}, "notif": {{"n": 0, "text": "", "kind": "info"}}}}
+
+# is_event_allowed: an event that is in an _events array, and one that is in none.
+# (no event of the core is ever switched off, so this is the only place the proto can be seen to say no)
+Vsj.is_event_allowed {{"event_name": "undo"}}
+> true
+Vsj.is_event_allowed {{"event_name": "add_box"}}
+> true
+Vsj.is_event_allowed {{"event_name": "load_diagram"}}
+> true
+Vsj.is_event_allowed {{"event_name": "select_snapshot"}}
+> true
+Vsj.is_event_allowed {{"event_name": "take_tool"}}
+> true
+Vsj.is_event_allowed {{"event_name": "pick_color"}}
+> true
+Vsj.is_event_allowed {{"event_name": "launch_rocket"}}
+> false
+Vsj.is_event_allowed {{"event_name": ""}}
+> false
+Vsj.is_event_allowed {{"event_name": "_events"}}
+> false
+
+# a change shows in the working copy and in the diff, until it is settled
+Vsj.show_tool {{"tool": "box"}}
+Vsj.get_full_vsj
+> {{"tools": {{"tool": "box"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/tools/tool", "value": "box"}}]
+Vsj.get_diff
+> [{{"op": "replace", "path": "/tools/tool", "value": "box"}}]
+Vsj.settle_diff
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {{"tools": {{"tool": "box"}}}}
+
+# discard_diff: the working copy is the base again
+Vsj.show_tool {{"tool": "line"}}
+Vsj.notify {{"text": "gone", "kind": "danger"}}
+Vsj.discard_diff
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {{"tools": {{"tool": "box"}}, "notif": {{"n": 0, "text": "", "kind": "info"}}}}
+
+# a change back to what the base has is no change
+Vsj.show_tool {{"tool": "line"}}
+Vsj.show_tool {{"tool": "box"}}
+Vsj.get_diff
+> []
+''')
+script("vsj_show", f'''
+# Vsj: what each show_* sets, and the patch it makes (settled after each block)
+
+# show_file: the name is the last part of the path without ".json"
+Vsj.show_file {{"path": "/home/me/diagrams/my diagram.json", "dirty": true}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/file/name", "value": "my diagram"}}, {{"op": "replace", "path": "/file/path", "value": "/home/me/diagrams/my diagram.json"}}, {{"op": "replace", "path": "/file/dirty", "value": true}}]
+Vsj.settle_diff
+Vsj.show_file {{"path": null, "dirty": false}}
+Vsj.get_full_vsj
+> {{"file": {{"name": null, "path": null, "dirty": false}}}}
+Vsj.settle_diff
+
+# show_history: its four members
+Vsj.show_history {{"can_undo": true, "can_redo": false, "undo_label": "add box", "redo_label": ""}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/history/can_undo", "value": true}}, {{"op": "replace", "path": "/history/undo_label", "value": "add box"}}]
+Vsj.settle_diff
+
+# show_snapshots: order, current, and name and picture of each by its id
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}}, {{"op": "replace", "path": "/snapshots/current", "value": 1}},
+> {{"op": "add", "path": "/snapshots/by_id/0", "value": {{"name": "a", "svg": "<g/>"}}}}, {{"op": "add", "path": "/snapshots/by_id/1", "value": {{"name": "b", "svg": "<path/>"}}}}]
+Vsj.settle_diff
+# one picture changes: one small patch
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/by_id/1/svg", "value": "<rect/>"}}]
+Vsj.settle_diff
+# only the ids of the order are kept
+Vsj.show_snapshots {{"order": [1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/order", "value": [1]}}, {{"op": "remove", "path": "/snapshots/by_id/0"}}]
+Vsj.settle_diff
+# a name or a picture that is missing for an id of the order is refused
+Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b"}}, "svgs": {{"1": "<g/>", "2": "<g/>"}}}}
+! *
+Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b", "2": "c"}}, "svgs": {{"1": "<g/>"}}}}
+! *
+Vsj.discard_diff
+
+# show_palette
+Vsj.show_palette {{"colors": ["#000000", "#ffffff"], "current": "#ffffff"}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/palette/colors", "value": ["#000000", "#ffffff"]}}, {{"op": "replace", "path": "/palette/current", "value": "#ffffff"}}]
+Vsj.settle_diff
+
+# show_canvas: the order as ids, the elements by id, the selection
+Vsj.show_canvas {{"w": 1600, "h": 900, "elements": [{c(VB)}, {c(text(2, 5, 6, "hi"))}], "selected": [2]}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/canvas/order", "value": [1, 2]}}, {{"op": "add", "path": "/canvas/elements/1", "value": {c(VB)}}},
+> {{"op": "add", "path": "/canvas/elements/2", "value": {c(text(2, 5, 6, "hi"))}}}, {{"op": "replace", "path": "/canvas/selected", "value": [2]}}]
+Vsj.settle_diff
+# one element moved: a patch of one number. An array (the selection) is replaced whole
+Vsj.show_canvas {{"w": 1600, "h": 900, "elements": [{c(dict(VB, x=130))}, {c(text(2, 5, 6, "hi"))}], "selected": [2, 1]}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/canvas/elements/1/x", "value": 130}}, {{"op": "replace", "path": "/canvas/selected", "value": [2, 1]}}]
+Vsj.settle_diff
+# an element gone, and the page another size
+Vsj.show_canvas {{"w": 800, "h": 600, "elements": [{c(text(2, 5, 6, "hi"))}], "selected": []}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/canvas/w", "value": 800}}, {{"op": "replace", "path": "/canvas/h", "value": 600}}, {{"op": "replace", "path": "/canvas/order", "value": [2]}},
+> {{"op": "remove", "path": "/canvas/elements/1"}}, {{"op": "replace", "path": "/canvas/selected", "value": []}}]
+Vsj.settle_diff
+
+# show_diagrams
+Vsj.show_diagrams {{"dir": "/home/me/diagrams", "files": [{{"name": "b", "mtime": 2000}}, {{"name": "a", "mtime": 1000}}]}}
+Vsj.get_full_vsj
+> {{"diagrams": {{"dir": "/home/me/diagrams", "files": [{{"name": "b", "mtime": 2000}}, {{"name": "a", "mtime": 1000}}]}}}}
+Vsj.settle_diff
+
+# notify: the count goes up each time, so the same text twice is still a change
+Vsj.notify {{"text": "saved", "kind": "done"}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 1}}, {{"op": "replace", "path": "/notif/text", "value": "saved"}}, {{"op": "replace", "path": "/notif/kind", "value": "done"}}]
+Vsj.settle_diff
+Vsj.notify {{"text": "saved", "kind": "done"}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 2}}]
+Vsj.get_full_vsj
+> {{"notif": {{"n": 2, "text": "saved", "kind": "done"}}}}
+''')
+
+# ================================================================ Diagram
+DB1 = box(1, 100, 100, 200, 100)
+DB2 = box(2, 500, 100, 200, 100)
+ADD1 = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}'
+ADD2 = f'Diagram.add_box {{"rect": {c(R(500, 100, 200, 100))}, "color": "#000000"}}'
+script("diagram_start", f'''
+# Diagram: before there is a diagram, and what a new one is
+
+# nothing can be done before new_diagram or load_diagram
+Diagram.is_started
+> false
+{ADD1}
+! *no diagram yet*
+Diagram.select {{"ids": [], "mode": "set"}}
+! *no diagram yet*
+Diagram.new_snapshot
+! *no diagram yet*
+Diagram.undo
+! *
+Diagram.redo
+! *
+
+# a new diagram: started, clean, no file, nothing to undo, nothing selected, one empty snapshot
+Diagram.new_diagram
+Diagram.is_started
+> true
+Diagram.is_dirty
+> false
+Diagram.file_path
+> null
+Diagram.can_undo
+> false
+Diagram.can_redo
+> false
+Diagram.undo_label
+> ""
+Diagram.selected
+> []
+Diagram.elements
+> []
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+Diagram.current_snapshot
+> 0
+Diagram.palette
+> ["#000000", "#ffffff"]
+Diagram.page
+> {c(PAGE)}
+
+# its file text is that of an empty version 2 file
+Diagram.file_text
+> {json.dumps(NEW_TEXT)}
+
+# a picture of a snapshot answers; of one that is not there, not
+Diagram.snapshot_svg {{"id": 0}}
+Diagram.snapshot_svg {{"id": 9}}
+! *
+
+# new_diagram over work: everything is new again, the history too
+{ADD1}
+Diagram.mark_saved {{"path": "/tmp/some.json"}}
+{ADD2}
+Diagram.new_diagram
+Diagram.elements
+> []
+Diagram.selected
+> []
+Diagram.can_undo
+> false
+Diagram.is_dirty
+> false
+Diagram.file_path
+> null
+# ids start again
+{ADD1}
+Diagram.last_added
+> [1]
+''')
+script("diagram_steps", f'''
+# Diagram: every verb that changes the document is exactly one undo step, with its label
+
+Diagram.new_diagram
+
+# add_box: one step; undo takes exactly it back, redo makes it again
+{ADD1}
+Diagram.elements
+> [{c(DB1)}]
+Diagram.can_undo
+> true
+Diagram.undo_label
+> "add box"
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.elements
+> []
+Diagram.can_undo
+> false
+Diagram.can_redo
+> true
+Diagram.redo_label
+> "add box"
+Diagram.redo
+Diagram.elements
+> [{c(DB1)}]
+Diagram.can_redo
+> false
+Diagram.undo_label
+> "add box"
+
+# each of the other verbs: its label, and one undo for one verb
+Diagram.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+Diagram.undo_label
+> "add text"
+Diagram.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
+Diagram.undo_label
+> "add line"
+Diagram.add_brush {{"points": [[0, 0], [10, 0], [20, 5]], "color": "#000000"}}
+Diagram.undo_label
+> "brush stroke"
+Diagram.resize_box {{"id": 1, "rect": {c(R(100, 100, 300, 150))}}}
+Diagram.undo_label
+> "resize box"
+Diagram.set_line_point {{"id": 3, "point": "c1", "to": {c(P(50, 80))}}}
+Diagram.undo_label
+> "bend line"
+Diagram.set_text {{"id": 2, "text": "world"}}
+Diagram.undo_label
+> "edit text"
+Diagram.elements
+> [{c(box(1, 100, 100, 300, 150))}, {{"id": 2, "text": "world"}}, {{"id": 3, "c1": {c(P(50, 80))}}}, {{"id": 4, "type": "brush"}}]
+
+# undo goes back through them one at a time, newest first
+Diagram.undo
+Diagram.elements
+> [*, {{"id": 2, "text": "hello"}}, *, *]
+Diagram.redo_label
+> "edit text"
+Diagram.undo_label
+> "bend line"
+Diagram.undo
+Diagram.elements
+> [*, *, {c(line(3, (0, 0), (100, 50), (200, 100), (300, 150)))}, *]
+Diagram.undo
+Diagram.elements
+> [{c(DB1)}, *, *, *]
+Diagram.undo
+Diagram.elements
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
+Diagram.undo
+Diagram.undo
+Diagram.elements
+> [{c(DB1)}]
+Diagram.undo_label
+> "add box"
+
+# a new step forgets what could be redone
+Diagram.can_redo
+> true
+{ADD2}
+Diagram.can_redo
+> false
+Diagram.redo
+! *
+# the id counter is part of the document, so undo brought it back: the new box gets the id of the text that was undone
+Diagram.last_added
+> [2]
+
+# a label counts what it names
+Diagram.move {{"ids": [1], "dx": 10, "dy": 0}}
+Diagram.undo_label
+> "move 1 element"
+Diagram.move {{"ids": [1, 2], "dx": 0, "dy": 10}}
+Diagram.undo_label
+> "move 2 elements"
+Diagram.elements
+> [{c(box(1, 110, 110, 200, 100))}, {c(box(2, 500, 110, 200, 100))}]
+Diagram.remove {{"ids": [2]}}
+Diagram.undo_label
+> "delete 1 element"
+Diagram.undo
+Diagram.remove {{"ids": [1, 2]}}
+Diagram.undo_label
+> "delete 2 elements"
+Diagram.elements
+> []
+Diagram.undo
+Diagram.elements
+> [{c(box(1, 110, 110, 200, 100))}, {c(box(2, 500, 110, 200, 100))}]
+
+# a verb that changes nothing is no step: a move by nothing, a resize to the same rect
+Diagram.move {{"ids": [1], "dx": 0, "dy": 0}}
+Diagram.resize_box {{"id": 1, "rect": {c(R(110, 110, 200, 100))}}}
+Diagram.undo_label
+> "move 2 elements"
+Diagram.can_redo
+> true
+
+# what Doc refuses is refused here, and is no step
+Diagram.move {{"ids": [9], "dx": 1, "dy": 1}}
+! *
+Diagram.remove {{"ids": []}}
+! *
+Diagram.resize_box {{"id": 9, "rect": {c(R(0, 0, 1, 1))}}}
+! *
+Diagram.set_text {{"id": 1, "text": "x"}}
+! *
+Diagram.add_brush {{"points": [], "color": "#000000"}}
+! *
+Diagram.undo_label
+> "move 2 elements"
+''')
+script("diagram_selection", f'''
+# Diagram: the selection is recorded with every step, and selecting is a step of its own
+
+Diagram.new_diagram
+
+# what a verb does to the selection: an added box, line or text is selected alone
+{ADD1}
+Diagram.selected
+> [1]
+{ADD2}
+Diagram.selected
+> [2]
+Diagram.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
+Diagram.selected
+> [3]
+Diagram.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+Diagram.selected
+> [4]
+# a brush stroke is not selected, and nothing else stays selected
+Diagram.add_brush {{"points": [[0, 0], [10, 0], [20, 5]], "color": "#000000"}}
+Diagram.selected
+> []
+# undoing the stroke brings the selection back with the document
+Diagram.undo
+Diagram.selected
+> [4]
+Diagram.redo
+Diagram.selected
+> []
+
+# select by each mode
+Diagram.select {{"ids": [1, 2], "mode": "set"}}
+Diagram.selected
+> [1, 2]
+Diagram.select {{"ids": [3], "mode": "add"}}
+Diagram.selected
+> [1, 2, 3]
+Diagram.select {{"ids": [1], "mode": "subtract"}}
+Diagram.selected
+> [2, 3]
+Diagram.select {{"ids": [2, 4], "mode": "toggle"}}
+Diagram.selected
+> [3, 4]
+Diagram.undo_label
+> "select"
+
+# each of those was one step: undo walks the selection back, and changes no element
+Diagram.undo
+Diagram.selected
+> [2, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2]
+Diagram.undo
+Diagram.selected
+> []
+Diagram.undo_label
+> "brush stroke"
+Diagram.elements
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}, {{"id": 4}}, {{"id": 5}}]
+Diagram.redo
+Diagram.redo
+Diagram.selected
+> [1, 2, 3]
+Diagram.redo_label
+> "select"
+
+# move, resize and the like leave the selection as it is
+Diagram.move {{"ids": [1], "dx": 5, "dy": 5}}
+Diagram.selected
+> [1, 2, 3]
+Diagram.set_text {{"id": 4, "text": "world"}}
+Diagram.selected
+> [1, 2, 3]
+
+# remove: what is removed is no longer selected; undo brings back both the elements and the selection
+Diagram.remove {{"ids": [2, 5]}}
+Diagram.selected
+> [1, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2, 3]
+Diagram.elements
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}, {{"id": 4}}, {{"id": 5}}]
+
+# a text emptied is removed, and deselected
+Diagram.select {{"ids": [4, 1], "mode": "set"}}
+Diagram.set_text {{"id": 4, "text": ""}}
+Diagram.has_element {{"id": 4}}
+> false
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "edit text"
+Diagram.undo
+Diagram.selected
+> [4, 1]
+
+# refused: an id that is not in the current snapshot, a mode that is none
+Diagram.select {{"ids": [1, 99], "mode": "set"}}
+! *
+Diagram.select {{"ids": [1], "mode": "invert"}}
+! *
+Diagram.selected
+> [4, 1]
+''')
+script("diagram_select_no_change", f'''
+# Diagram.select: a select that leaves the same set selected is no step
+
+Diagram.new_diagram
+{ADD1}
+{ADD2}
+# selected: [2]. One real step:
+Diagram.select {{"ids": [1], "mode": "set"}}
+
+# the same again, adding what is selected, subtracting what is not, deselecting nothing: no step each
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.select {{"ids": [1], "mode": "add"}}
+Diagram.select {{"ids": [2], "mode": "subtract"}}
+Diagram.select {{"ids": [], "mode": "add"}}
+Diagram.select {{"ids": [], "mode": "toggle"}}
+Diagram.selected
+> [1]
+# so one undo is back before the real one
+Diagram.undo
+Diagram.selected
+> [2]
+Diagram.undo_label
+> "add box"
+Diagram.redo
+
+# the same set in another order is no change either
+Diagram.select {{"ids": [1, 2], "mode": "set"}}
+Diagram.select {{"ids": [2, 1], "mode": "set"}}
+Diagram.undo
+Diagram.selected
+> [1]
+
+# deselecting when nothing is selected is no step
+Diagram.select {{"ids": [], "mode": "set"}}
+Diagram.undo_label
+> "select"
+Diagram.select {{"ids": [], "mode": "set"}}
+Diagram.undo
+Diagram.selected
+> [1]
+
+# a no-step select keeps what could be redone
+Diagram.can_redo
+> true
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.can_redo
+> true
+# a real one forgets it
+Diagram.select {{"ids": [2], "mode": "set"}}
+Diagram.can_redo
+> false
+''')
+script("diagram_snapshots", f'''
+# Diagram: snapshots. A new one is a step; showing another is a step; the selection belongs to the one shown
+
+Diagram.new_diagram
+{ADD1}
+
+# new_snapshot: a copy, shown, nothing selected, one step
+Diagram.new_snapshot
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 1, "name": "snapshot_1"}}]
+Diagram.current_snapshot
+> 1
+Diagram.has_snapshot {{"id": 1}}
+> true
+Diagram.elements
+> [{c(DB1)}]
+Diagram.selected
+> []
+Diagram.undo_label
+> "new snapshot"
+
+# undo: the snapshot is gone, the first is shown, and its selection is back
+Diagram.undo
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> [1]
+Diagram.redo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> []
+
+# a change in the second snapshot is not a change of the first
+Diagram.move {{"ids": [1], "dx": 0, "dy": 300}}
+Diagram.select {{"ids": [1], "mode": "set"}}
+
+# select_snapshot: shown, nothing selected, a step called "show snapshot"
+Diagram.select_snapshot {{"id": 0}}
+Diagram.current_snapshot
+> 0
+Diagram.elements
+> [{c(DB1)}]
+Diagram.selected
+> []
+Diagram.undo_label
+> "show snapshot"
+
+# showing the one that is shown is no step
+Diagram.select_snapshot {{"id": 0}}
+# undo: the second is shown again, with what was selected in it
+Diagram.undo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.elements
+> [{c(box(1, 100, 400, 200, 100))}]
+Diagram.undo_label
+> "select"
+Diagram.redo
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> []
+
+# a snapshot that is not there is refused
+Diagram.select_snapshot {{"id": 9}}
+! *
+Diagram.current_snapshot
+> 0
+
+# ids_touching and has_element are of the snapshot shown
+Diagram.ids_touching {{"rect": {c(R(90, 90, 50, 50))}}}
+> [1]
+Diagram.ids_touching {{"rect": {c(R(90, 390, 50, 50))}}}
+> []
+Diagram.type_of {{"id": 1}}
+> "box"
+''')
+script("diagram_dirty", f'''
+# Diagram: dirty means the document is not the one saved. Selecting and showing never make it dirty.
+
+Diagram.new_diagram
+Diagram.is_dirty
+> false
+
+# a change of the document makes it dirty; undoing it makes it clean again
+{ADD1}
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.is_dirty
+> true
+
+# mark_saved: the present is the saved state, and the path is the file's
+Diagram.mark_saved {{"path": "/tmp/diagrams/mine.json"}}
+Diagram.is_dirty
+> false
+Diagram.file_path
+> "/tmp/diagrams/mine.json"
+# saving is no step and leaves the history
+Diagram.undo_label
+> "add box"
+
+# selecting is a step but not a change of the document
+Diagram.select {{"ids": [], "mode": "set"}}
+Diagram.undo_label
+> "select"
+Diagram.is_dirty
+> false
+# undoing and redoing it neither
+Diagram.undo
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.is_dirty
+> false
+
+# undoing past the saved state is dirty (the file holds the box), and redoing back to it is clean
+Diagram.undo
+Diagram.undo
+Diagram.elements
+> []
+Diagram.is_dirty
+> true
+Diagram.redo
+Diagram.is_dirty
+> false
+
+# a new step is a new revision even when the document looks the same as the saved one
+Diagram.undo
+{ADD1}
+Diagram.elements
+> [{c(DB1)}]
+Diagram.is_dirty
+> true
+Diagram.mark_saved {{"path": "/tmp/diagrams/mine.json"}}
+Diagram.is_dirty
+> false
+
+# a new snapshot changes the document; showing another one does not
+Diagram.new_snapshot
+Diagram.is_dirty
+> true
+Diagram.mark_saved {{"path": "/tmp/diagrams/other.json"}}
+Diagram.file_path
+> "/tmp/diagrams/other.json"
+Diagram.select_snapshot {{"id": 0}}
+Diagram.is_dirty
+> false
+Diagram.undo
+Diagram.is_dirty
+> false
+''')
+script("diagram_load", f'''
+# Diagram.load_diagram: the fixture pattern. The file's JSON is the argument; the hash pins its content.
+# Run from backend/.
+
+# is it a diagram? null when it is, else why not
+Diagram.fixture_problem {fx("two_snapshots.json")}
+> null
+Diagram.fixture_problem {fx("not_a_diagram.json")}
+> "not a diagrammer file"
+Diagram.fixture_problem {fx("version_3.json")}
+> "version 3 is newer than this diagrammer"
+Diagram.fixture_problem {fx("broken_element.json")}
+> "snapshot 1, element 2: a box without w"
+# the wrong hash or no file is the wrong fixture: a bug, not a problem to tell the user
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/two_snapshots.json", "hash": ZERO})}
+! *fixture fixtures/two_snapshots.json: hash is {H["two_snapshots.json"][:12]}, expected 000000000000*
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/nothing_here.json", "hash": ZERO})}
+! *no such file*
+
+# loading what is not a diagram is refused, and so is the wrong hash; there is still no diagram
+Diagram.load_diagram {fx("not_a_diagram.json")}
+! *
+Diagram.load_diagram {c({"diagram_fixture": "fixtures/two_snapshots.json", "hash": ZERO})}
+! *hash is*
+Diagram.load_diagram {c({"diagram_fixture": "fixtures/not_json.txt", "hash": H["not_json.txt"]})}
+! *not JSON*
+Diagram.is_started
+> false
+
+# load: the document is the file's; its second snapshot is the one shown, as the file says
+Diagram.load_diagram {fx("two_snapshots.json")}
+Diagram.is_started
+> true
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 1, "name": "after"}}]
+Diagram.current_snapshot
+> 1
+Diagram.elements
+> [{c(B1b)}, {c(T4)}]
+Diagram.palette
+> ["#000000", "#ffffff", "#11223380"]
+# the path is the fixture's, it is clean, nothing is selected, and there is nothing to undo
+Diagram.file_path
+> "fixtures/two_snapshots.json"
+Diagram.is_dirty
+> false
+Diagram.selected
+> []
+Diagram.can_undo
+> false
+# written back it is the same text, byte for byte
+Diagram.file_text
+> {json.dumps(TWO_TEXT)}
+
+# work goes on from the file's counters
+{ADD1}
+Diagram.last_added
+> [6]
+Diagram.is_dirty
+> true
+Diagram.new_snapshot
+Diagram.snapshots
+> [*, *, {{"id": 2, "name": "snapshot_2"}}]
+
+# undo stops at the loaded state: there is no undo into what was before
+Diagram.undo
+Diagram.undo
+Diagram.can_undo
+> false
+Diagram.is_dirty
+> false
+Diagram.elements
+> [{c(B1b)}, {c(T4)}]
+
+# loading over work: the other file's document, a new history, nothing selected, clean
+{ADD1}
+Diagram.load_diagram {fx("empty_v2.json")}
+Diagram.elements
+> []
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+Diagram.file_path
+> "fixtures/empty_v2.json"
+Diagram.can_undo
+> false
+Diagram.can_redo
+> false
+Diagram.selected
+> []
+Diagram.is_dirty
+> false
+Diagram.file_text
+> {json.dumps(NEW_TEXT)}
+''')
+eg_s0 = EG["snapshots"][0]["elements"]; eg_s1 = EG["snapshots"][1]["elements"]
+def eg_pat(e):
+    if e["type"] == "box": return c({k: e[k] for k in ("id", "type", "x", "y", "w", "h", "color", "width", "fill", "radius", "dashed")})
+    if e["type"] == "text": return c({k: e[k] for k in ("id", "type", "x", "y", "text", "color", "size", "bold")})
+    if e["type"] == "line":   # c1 and c2 are computed from floats: any value; the rest is the file's
+        d = {"id": e["id"], "type": "line", "p0": e["p0"], "p3": e["p3"], "color": e["color"], "width": e["width"], "kickback": e["kickback"], "dashed": e["dashed"], "label": e["label"], "label_off": e["labelOff"]}
+        return c(d)[:-1] + ', "c1": {"x": *, "y": *}, "c2": {"x": *, "y": *}}'
+    raise SystemExit("unexpected type in egstagram: " + e["type"])
+EG0 = ",\n> ".join(eg_pat(e) for e in eg_s0); EG1 = ",\n> ".join(eg_pat(e) for e in eg_s1)
+script("diagram_load_v1", f'''
+# Diagram.load_diagram of version 1 files: upgraded on the way in, written as version 2.
+# Run from backend/.
+
+# --- fixtures/v1_minimal.json: a hand-made version 1 file with everything missing that can be
+Diagram.fixture_problem {fx("v1_minimal.json")}
+> null
+Diagram.load_diagram {fx("v1_minimal.json")}
+# its second snapshot is shown (current 1 was a place in the list, and is an id now)
+Diagram.snapshots
+> [{{"id": 0, "name": "first"}}, {{"id": 1, "name": "second"}}]
+Diagram.current_snapshot
+> 1
+# defaults filled in
+Diagram.elements
+> [{c(box(1, 10, 220, 100, 50, color="#112233"))}, {c(text(3, 5, 6, "hi"))}]
+Diagram.palette
+> ["#000000", "#ffffff"]
+Diagram.page
+> {c(PAGE)}
+# the two-curve line of the first snapshot is one curve
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> [{c(box(1, 10, 20, 100, 50, color="#112233"))}, {c(line(2, (0, 0), (20, 10), (80, 30), (100, 50), width=4, label="calls", label_off=P(5, -7)))}]
+Diagram.undo
+# loading does not make it dirty, though the file on disk is still version 1
+Diagram.is_dirty
+> false
+# written back it is version 2, with nothing left of m, c3, c4, labelOff, from_box, to_box, snapCounter, nextId
+Diagram.file_text
+> {json.dumps(V1_MIN_AS_V2)}
+# the next ids come after what the file had
+{ADD1}
+Diagram.last_added
+> [4]
+Diagram.new_snapshot
+Diagram.snapshots
+> [*, *, {{"id": 2, "name": "snapshot_2"}}]
+
+# --- fixtures/v1_egstagram.json: weston's real diagram, as the prototype saved it
+Diagram.fixture_problem {fx("v1_egstagram.json")}
+> null
+Diagram.load_diagram {fx("v1_egstagram.json")}
+Diagram.snapshots
+> {c([{"id": i, "name": s["name"]} for i, s in enumerate(EG["snapshots"])])}
+Diagram.current_snapshot
+> {EG["current"]}
+Diagram.palette
+> {c(EG["palette"])}
+Diagram.can_undo
+> false
+Diagram.is_dirty
+> false
+# every element of its first snapshot, in the file's order; its two lines were two curves each
+Diagram.elements
+> [{EG0}]
+Diagram.select_snapshot {{"id": 1}}
+Diagram.elements
+> [{EG1}]
+# the counters are the file's
+{ADD1}
+Diagram.last_added
+> [{EG["nextId"]}]
+Diagram.new_snapshot
+Diagram.snapshots
+> [*, *, {{"id": {EG["snapCounter"]}, "name": "snapshot_{EG["snapCounter"]}"}}]
+''')
+
+# ================================================================ Gui
+START = 'Gui.startup {"dir": "/tmp/diagrammer-test-dir"}\nGui.page_load'
+GB1 = 'Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}'
+GB2 = 'Gui.add_box {"x": 500, "y": 100, "w": 200, "h": 100}'
+script("gui_start", f'''
+# Gui: startup, page_load, and the vsj of a new diagram
+
+# startup starts a new diagram; page_load brings the vsj up to it without a diff to send
+{START}
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {{"file": {{"name": null, "path": null, "dirty": false}},
+> "history": {{"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""}},
+> "snapshots": {{"order": [0], "current": 0, "by_id": {{"0": {{"name": "snapshot_0", "svg": *}}}}}},
+> "palette": {{"colors": ["#000000", "#ffffff"], "current": "#000000"}},
+> "tools": {{"tool": "move"}},
+> "canvas": {{"w": 1600, "h": 900, "order": [], "selected": []}},
+> "notif": {{"n": 0}}}}
+
+# a reload of the page loses nothing: after some work, page_load shows it all and again stashes no diff
+{GB1}
+Gui.take_tool {{"tool": "brush"}}
+Gui.get_pending_diff
+> [...]
+Gui.page_load
+Gui.get_full_vsj
+> {{"file": {{"dirty": true}}, "history": {{"can_undo": true}}, "tools": {{"tool": "brush"}}, "canvas": {{"order": [1], "selected": []}}}}
+''')
+script("gui_diffs", f'''
+# Gui: every event ends with one patch for the page: exactly what changed, in the vsj's order
+
+{START}
+
+# add_box: the file is dirty, there is something to undo, the thumbnail is new, the box is on the canvas and selected
+{GB1}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/file/dirty", "value": true}},
+> {{"op": "replace", "path": "/history/can_undo", "value": true}},
+> {{"op": "replace", "path": "/history/undo_label", "value": "add box"}},
+> {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
+> {{"op": "replace", "path": "/canvas/order", "value": [1]}},
+> {{"op": "add", "path": "/canvas/elements/1", "value": {c(DB1)}}},
+> {{"op": "replace", "path": "/canvas/selected", "value": [1]}}]
+# the diff stays until the next event
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/file/dirty", "value": true}}, ...]
+
+# deselect: a step, but no change of the document: no thumbnail, no dirty
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/undo_label", "value": "select"}}, {{"op": "replace", "path": "/canvas/selected", "value": []}}]
+
+# a click on nothing again: nothing changed, an empty patch
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.get_pending_diff
+> []
+
+# undo the deselect
+Gui.undo
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/can_redo", "value": true}}, {{"op": "replace", "path": "/history/undo_label", "value": "add box"}},
+> {{"op": "replace", "path": "/history/redo_label", "value": "select"}}, {{"op": "replace", "path": "/canvas/selected", "value": [1]}}]
+
+# move: two numbers of one element, and the thumbnail
+Gui.move_selection {{"dx": 10, "dy": 20}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/can_redo", "value": false}}, {{"op": "replace", "path": "/history/undo_label", "value": "move 1 element"}},
+> {{"op": "replace", "path": "/history/redo_label", "value": ""}}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
+> {{"op": "replace", "path": "/canvas/elements/1/x", "value": 110}}, {{"op": "replace", "path": "/canvas/elements/1/y", "value": 120}}]
+
+# the tool: one value
+Gui.take_tool {{"tool": "brush"}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/undo_label", "value": "select"}}, {{"op": "replace", "path": "/tools/tool", "value": "brush"}}, {{"op": "replace", "path": "/canvas/selected", "value": []}}]
+Gui.take_tool {{"tool": "move"}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/tools/tool", "value": "move"}}]
+
+# the color in hand: one value
+Gui.pick_color {{"index": 1}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/palette/current", "value": "#ffffff"}}]
+
+# delete: the element is gone from the canvas
+Gui.select_all
+Gui.delete_selection
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/undo_label", "value": "delete 1 element"}}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
+> {{"op": "replace", "path": "/canvas/order", "value": []}}, {{"op": "remove", "path": "/canvas/elements/1"}}, {{"op": "replace", "path": "/canvas/selected", "value": []}}]
+
+# a new snapshot: the row, the one shown, its name and picture
+Gui.new_snapshot
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/undo_label", "value": "new snapshot"}}, {{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}},
+> {{"op": "replace", "path": "/snapshots/current", "value": 1}}, {{"op": "add", "path": "/snapshots/by_id/1", "value": {{"name": "snapshot_1", "svg": *}}}}]
+''')
+script("gui_draw", f'''
+# Gui: drawing. Each event is what a finished gesture did, and one undo step.
+
+{START}
+
+# a box drag let go: the box in the color in hand, selected alone, and the move tool in hand
+Gui.take_tool {{"tool": "box"}}
+{GB1}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1], "elements": {{"1": {c(DB1)}}}, "selected": [1]}}, "history": {{"can_undo": true, "undo_label": "add box"}}, "file": {{"dirty": true}}}}
+
+# a line drag let go: a straight line, selected alone, the move tool in hand
+Gui.take_tool {{"tool": "line"}}
+Gui.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2], "elements": {{"2": {c(line(2, (0, 0), (100, 50), (200, 100), (300, 150)))}}}, "selected": [2]}}, "history": {{"undo_label": "add line"}}}}
+
+# a brush stroke: simplified, not selected, and the brush stays in hand for the next one
+Gui.take_tool {{"tool": "brush"}}
+Gui.add_brush {{"points": [[0, 0], [1, 0], [2, 0], [10, 0]]}}
+Gui.add_brush {{"points": [[0, 50], [10, 50]]}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "brush"}}, "canvas": {{"order": [1, 2, 3, 4], "elements": {{"3": {c(brush(3, [[0, 0], [2, 0], [10, 0]]))}, "4": {{"type": "brush"}}}}, "selected": []}}, "history": {{"undo_label": "brush stroke"}}}}
+
+# text typed at a click: a text with its top left there, selected alone
+Gui.take_tool {{"tool": "text"}}
+Gui.add_text {{"x": 120, "y": 300, "text": "hello"}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5], "elements": {{"5": {c(text(5, 120, 300, "hello"))}}}, "selected": [5]}}, "history": {{"undo_label": "add text"}}}}
+
+# typing nothing adds nothing: no element, no step, an empty patch
+Gui.add_text {{"x": 500, "y": 500, "text": "   "}}
+Gui.get_pending_diff
+> []
+Gui.add_text {{"x": 500, "y": 500, "text": ""}}
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5]}}, "history": {{"undo_label": "add text"}}}}
+
+# new elements are drawn in the color in hand
+Gui.pick_color {{"index": 1}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": ["#000000", "#ffffff"], "current": "#ffffff"}}}}
+{GB2}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"6": {c(box(6, 500, 100, 200, 100, color="#ffffff"))}}}, "selected": [6]}}}}
+# picking a color is no step
+Gui.get_full_vsj
+> {{"history": {{"undo_label": "add box"}}}}
+
+# refused: a stroke with no points, a color the palette does not have, a tool that is none
+Gui.add_brush {{"points": []}}
+! *
+Gui.pick_color {{"index": 2}}
+! *
+Gui.pick_color {{"index": -1}}
+! *
+Gui.take_tool {{"tool": "lasso"}}
+! *
+
+# taking a tool deselected (one step); undo brings the selection back, and the next undo takes the last box away
+Gui.take_tool {{"tool": "move"}}
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [6]}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5], "selected": [5]}}}}
+''')
+script("gui_select", f'''
+# Gui: selecting. One undo step when the selection changes, none when it does not.
+
+{START}
+{GB1}
+{GB2}
+Gui.add_text {{"x": 120, "y": 300, "text": "hello"}}
+
+# a click on an element: only it; a shift click: it flips; a click on the paper: nothing
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1]}}, "history": {{"undo_label": "select"}}}}
+Gui.select {{"ids": [2], "mode": "toggle"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 2]}}}}
+Gui.select {{"ids": [1], "mode": "toggle"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [2]}}}}
+Gui.select {{"ids": [3], "mode": "add"}}
+Gui.select {{"ids": [2], "mode": "subtract"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [3]}}}}
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": []}}}}
+
+# select_all
+Gui.select_all
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 2, 3]}}}}
+# again: nothing changed, no step, an empty patch
+Gui.select_all
+Gui.get_pending_diff
+> []
+
+# a marquee: across the first box's edge
+Gui.select_touching {{"x": 90, "y": 90, "w": 50, "h": 50, "mode": "set"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1]}}}}
+# shift marquee adds; wholly inside a box it does not take the box
+Gui.select_touching {{"x": 490, "y": 90, "w": 50, "h": 50, "mode": "add"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 2]}}}}
+Gui.select_touching {{"x": 150, "y": 120, "w": 20, "h": 20, "mode": "set"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": []}}}}
+Gui.select_touching {{"x": 0, "y": 0, "w": 1600, "h": 900, "mode": "set"}}
+Gui.select_touching {{"x": 490, "y": 90, "w": 50, "h": 50, "mode": "subtract"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 3]}}}}
+
+# undo walks back through the selections, and the elements stay
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 2, 3], "order": [1, 2, 3]}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"selected": []}}}}
+Gui.redo
+Gui.redo
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 3]}}, "history": {{"can_redo": false}}}}
+
+# taking a tool deselects, as one step; undo brings the selection back but not the tool
+Gui.take_tool {{"tool": "box"}}
+Gui.get_full_vsj
+> {{"canvas": {{"selected": []}}, "tools": {{"tool": "box"}}, "history": {{"undo_label": "select"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"selected": [1, 3]}}, "tools": {{"tool": "box"}}}}
+
+# selecting does not make the file dirty: mark it saved by the outside world's answer, then select
+Gui.saved {{"path": "/tmp/diagrammer-test-dir/x.json", "error": null}}
+Gui.select {{"ids": [2], "mode": "set"}}
+Gui.get_full_vsj
+> {{"file": {{"dirty": false}}, "canvas": {{"selected": [2]}}}}
+
+# refused: an element that is not there, a marquee that toggles
+Gui.select {{"ids": [99], "mode": "set"}}
+! *
+Gui.select_touching {{"x": 0, "y": 0, "w": 10, "h": 10, "mode": "toggle"}}
+! *
+''')
+script("gui_change", f'''
+# Gui: moving, resizing, bending, editing, deleting. Each is one undo step.
+
+{START}
+{GB1}
+{GB2}
+Gui.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}}}
+Gui.add_text {{"x": 120, "y": 300, "text": "hello"}}
+
+# a drag of the selection let go: everything selected shifts
+Gui.select {{"ids": [1, 2], "mode": "set"}}
+Gui.move_selection {{"dx": 10, "dy": 20}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"x": 110, "y": 120}}, "2": {{"x": 510, "y": 120}}, "4": {{"x": 120, "y": 300}}}}, "selected": [1, 2]}}, "history": {{"undo_label": "move 2 elements"}}}}
+# a drag that went nowhere, and a drag with nothing selected: nothing changes
+Gui.move_selection {{"dx": 0, "dy": 0}}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"x": 100, "y": 100}}, "2": {{"x": 500, "y": 100}}}}, "selected": [1, 2]}}, "history": {{"undo_label": "select", "redo_label": "move 2 elements"}}}}
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.move_selection {{"dx": 50, "dy": 50}}
+Gui.get_pending_diff
+> []
+
+# a corner handle let go
+Gui.resize_box {{"id": 1, "x": 90, "y": 80, "w": 300, "h": 200}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(box(1, 90, 80, 300, 200))}}}}}, "history": {{"undo_label": "resize box"}}}}
+
+# a line handle let go: an end takes its control point along
+Gui.set_line_point {{"id": 3, "point": "p3", "x": 310, "y": 140}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (100, 50), (210, 90), (310, 140)))}}}}}, "history": {{"undo_label": "bend line"}}}}
+Gui.set_line_point {{"id": 3, "point": "c1", "x": 50, "y": 80}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (50, 80), (210, 90), (310, 140)))}}}}}}}
+
+# text edited
+Gui.set_text {{"id": 4, "text": "world"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"4": {{"text": "world"}}}}}}, "history": {{"undo_label": "edit text"}}}}
+# text emptied: the element is gone, and no longer selected
+Gui.select {{"ids": [4, 1], "mode": "set"}}
+Gui.set_text {{"id": 4, "text": ""}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3], "selected": [1]}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4], "selected": [4, 1], "elements": {{"4": {{"text": "world"}}}}}}}}
+
+# delete: the selected elements are gone and nothing is selected; undo brings back both
+Gui.delete_selection
+Gui.get_full_vsj
+> {{"canvas": {{"order": [2, 3], "selected": []}}, "history": {{"undo_label": "delete 2 elements"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4], "selected": [4, 1]}}}}
+# delete with nothing selected: nothing changes
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.delete_selection
+Gui.get_pending_diff
+> []
+
+# refused: a resize of what is no box, a bend of what is no line, an edit of what is no text
+Gui.resize_box {{"id": 3, "x": 0, "y": 0, "w": 5, "h": 5}}
+! *
+Gui.set_line_point {{"id": 1, "point": "p0", "x": 0, "y": 0}}
+! *
+Gui.set_text {{"id": 1, "text": "x"}}
+! *
+Gui.resize_box {{"id": 1, "x": 0, "y": 0, "w": -5, "h": 5}}
+! *
+''')
+script("gui_history", f'''
+# Gui: undo and redo, and what is never undone
+
+{START}
+
+# nothing to undo or redo is told, not an error; the count of notifs goes up each time
+Gui.undo
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 1}}, {{"op": "replace", "path": "/notif/text", "value": "nothing to undo"}}]
+Gui.redo
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 2}}, {{"op": "replace", "path": "/notif/text", "value": "nothing to redo"}}]
+Gui.get_full_vsj
+> {{"notif": {{"n": 2, "text": "nothing to redo", "kind": "info"}}}}
+
+# one event, one step: undo takes back the box, its selection and the dirt
+{GB1}
+{GB2}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1], "selected": [1]}}, "history": {{"can_undo": true, "can_redo": true, "undo_label": "add box", "redo_label": "add box"}}, "file": {{"dirty": true}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [], "selected": []}}, "history": {{"can_undo": false, "can_redo": true, "undo_label": "", "redo_label": "add box"}}, "file": {{"dirty": false}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"notif": {{"n": 3, "text": "nothing to undo"}}, "canvas": {{"order": []}}}}
+
+# redo makes them again, with their selection
+Gui.redo
+Gui.redo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2], "selected": [2]}}, "history": {{"can_redo": false, "undo_label": "add box", "redo_label": ""}}}}
+Gui.redo
+Gui.get_full_vsj
+> {{"notif": {{"n": 4, "text": "nothing to redo"}}}}
+
+# a new step after an undo forgets the redo
+Gui.undo
+Gui.add_text {{"x": 5, "y": 5, "text": "hi"}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2], "elements": {{"2": {{"type": "text"}}}}}}, "history": {{"can_redo": false}}}}
+
+# the tool and the color in hand are never undone
+Gui.take_tool {{"tool": "brush"}}
+Gui.pick_color {{"index": 1}}
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {{"tools": {{"tool": "brush"}}, "palette": {{"current": "#ffffff"}}, "canvas": {{"order": [1]}}}}
+''')
+script("gui_snapshots", f'''
+# Gui: snapshots
+
+{START}
+{GB1}
+
+# a new snapshot: a copy, last in the row and shown, nothing selected; one step
+Gui.new_snapshot
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"name": "snapshot_0", "svg": *}}, "1": {{"name": "snapshot_1", "svg": *}}}}}},
+> "canvas": {{"order": [1], "elements": {{"1": {c(DB1)}}}, "selected": []}}, "history": {{"undo_label": "new snapshot"}}}}
+
+# work in it is not work in the first
+Gui.select_all
+Gui.move_selection {{"dx": 0, "dy": 300}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"y": 400}}}}, "selected": [1]}}}}
+
+# showing the first: its elements, nothing selected, a step that does not touch the file's dirt
+Gui.saved {{"path": "/tmp/diagrammer-test-dir/x.json", "error": null}}
+Gui.select_snapshot {{"id": 0}}
+Gui.get_full_vsj
+> {{"snapshots": {{"current": 0}}, "canvas": {{"elements": {{"1": {{"y": 100}}}}, "selected": []}}, "history": {{"undo_label": "show snapshot"}}, "file": {{"dirty": false}}}}
+# showing it again: nothing changes
+Gui.select_snapshot {{"id": 0}}
+Gui.get_pending_diff
+> []
+
+# undo: the second is shown again, with its selection
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"current": 1}}, "canvas": {{"elements": {{"1": {{"y": 400}}}}, "selected": [1]}}, "file": {{"dirty": false}}}}
+
+# undo back through the move, the select and the new snapshot: one snapshot again
+Gui.undo
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0], "current": 0}}, "canvas": {{"selected": [1]}}, "history": {{"undo_label": "add box", "redo_label": "new snapshot"}}}}
+Gui.get_pending_diff
+> [..., {{"op": "remove", "path": "/snapshots/by_id/1"}}, ...]
+
+# refused: a snapshot that is not there
+Gui.select_snapshot {{"id": 9}}
+! *
+''')
+script("gui_files", f'''
+# Gui: new, open (the fixture pattern), and the answers of the outside world.
+# Run from backend/. Nothing here sends to external.ts: save with a path, save_as with a good name and
+# list_diagrams would write or read the disk, so only what they are answered with is played (as the web server would).
+
+{START}
+{GB1}
+Gui.take_tool {{"tool": "brush"}}
+Gui.pick_color {{"index": 1}}
+
+# open: the web server has put the path and the hash of the file's content in the event
+Gui.load_diagram {fx("two_snapshots.json")}
+Gui.get_full_vsj
+> {{"file": {{"name": "two_snapshots", "path": "fixtures/two_snapshots.json", "dirty": false}},
+> "history": {{"can_undo": false, "can_redo": false}},
+> "snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"name": "snapshot_0", "svg": *}}, "1": {{"name": "after", "svg": *}}}}}},
+> "palette": {{"colors": ["#000000", "#ffffff", "#11223380"], "current": "#ffffff"}},
+> "tools": {{"tool": "move"}},
+> "canvas": {{"order": [1, 4], "elements": {{"1": {c(B1b)}, "4": {c(T4)}}}, "selected": []}}}}
+
+# a color in hand that the new palette does not have gives way to its first
+Gui.pick_color {{"index": 2}}
+Gui.get_full_vsj
+> {{"palette": {{"current": "#11223380"}}}}
+Gui.load_diagram {fx("empty_v2.json")}
+Gui.get_full_vsj
+> {{"file": {{"name": "empty_v2", "dirty": false}}, "palette": {{"colors": ["#000000", "#ffffff"], "current": "#000000"}}, "canvas": {{"order": []}}}}
+
+# a file that is not a diagram: told, and nothing else changes
+{GB1}
+Gui.load_diagram {fx("not_a_diagram.json")}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 1}}, {{"op": "replace", "path": "/notif/text", "value": "cannot open not_a_diagram: not a diagrammer file"}}, {{"op": "replace", "path": "/notif/kind", "value": "danger"}}]
+Gui.load_diagram {fx("version_3.json")}
+Gui.get_full_vsj
+> {{"notif": {{"n": 2, "text": "cannot open version_3: version 3 is newer than this diagrammer", "kind": "danger"}},
+> "file": {{"name": "empty_v2", "dirty": true}}, "canvas": {{"order": [1], "selected": [1]}}, "history": {{"can_undo": true}}}}
+# the wrong hash is a bug of the caller, not something to tell the user
+Gui.load_diagram {c({"diagram_fixture": "fixtures/two_snapshots.json", "hash": ZERO})}
+! *hash is*
+
+# a version 1 file opens like any other
+Gui.load_diagram {fx("v1_minimal.json")}
+Gui.get_full_vsj
+> {{"file": {{"name": "v1_minimal", "dirty": false}}, "snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"name": "first"}}, "1": {{"name": "second"}}}}}}, "canvas": {{"order": [1, 3]}}}}
+
+# new: an empty diagram without a file, the move tool and the palette's first color in hand
+Gui.take_tool {{"tool": "line"}}
+Gui.new_diagram
+Gui.get_full_vsj
+> {{"file": {{"name": null, "path": null, "dirty": false}}, "history": {{"can_undo": false}}, "snapshots": {{"order": [0], "current": 0}},
+> "palette": {{"colors": ["#000000", "#ffffff"], "current": "#000000"}}, "tools": {{"tool": "move"}}, "canvas": {{"order": [], "selected": []}}}}
+
+# save without a file yet: told, nothing is sent
+Gui.save
+Gui.get_full_vsj
+> {{"notif": {{"n": 3, "text": "no file yet: save as", "kind": "info"}}, "file": {{"path": null}}}}
+
+# save as with a name that cannot be a file: told, nothing is sent
+Gui.save_as {{"name": ".hidden"}}
+Gui.get_full_vsj
+> {{"notif": {{"n": 4, "text": "not a file name: .hidden", "kind": "danger"}}, "file": {{"path": null}}}}
+Gui.save_as {{"name": ""}}
+Gui.get_full_vsj
+> {{"notif": {{"n": 5, "text": "not a file name: ", "kind": "danger"}}}}
+Gui.save_as {{"name": "a/b"}}
+Gui.get_full_vsj
+> {{"notif": {{"n": 6, "text": "not a file name: a/b", "kind": "danger"}}}}
+
+# the outside world answers that the file is written: the diagram has that path and is clean
+{GB1}
+Gui.saved {{"path": "/tmp/diagrammer-test-dir/my diagram.json", "error": null}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/file/name", "value": "my diagram"}}, {{"op": "replace", "path": "/file/path", "value": "/tmp/diagrammer-test-dir/my diagram.json"}},
+> {{"op": "replace", "path": "/file/dirty", "value": false}},
+> {{"op": "replace", "path": "/notif/n", "value": 7}}, {{"op": "replace", "path": "/notif/text", "value": "saved /tmp/diagrammer-test-dir/my diagram.json"}}, {{"op": "replace", "path": "/notif/kind", "value": "done"}}]
+# saving is no step: the box can still be undone, and that is dirty again
+Gui.undo
+Gui.get_full_vsj
+> {{"file": {{"name": "my diagram", "dirty": true}}, "canvas": {{"order": []}}}}
+
+# it answers that it could not: told, and nothing else changes
+Gui.saved {{"path": "/tmp/diagrammer-test-dir/other.json", "error": "disk full"}}
+Gui.get_full_vsj
+> {{"notif": {{"n": 8, "text": "disk full", "kind": "danger"}}, "file": {{"name": "my diagram", "path": "/tmp/diagrammer-test-dir/my diagram.json", "dirty": true}}}}
+
+# the list of diagrams, as external.ts gives it (newest first), with the directory of startup
+Gui.diagrams_listed {{"files": [{{"name": "b", "mtime": 2000}}, {{"name": "a", "mtime": 1000}}], "error": null}}
+Gui.get_full_vsj
+> {{"diagrams": {{"dir": "/tmp/diagrammer-test-dir", "files": [{{"name": "b", "mtime": 2000}}, {{"name": "a", "mtime": 1000}}]}}}}
+# the directory could not be read: told, and the list stays
+Gui.diagrams_listed {{"files": [], "error": "no such directory"}}
+Gui.get_full_vsj
+> {{"notif": {{"n": 9, "text": "no such directory", "kind": "danger"}}, "diagrams": {{"files": [{{"name": "b"}}, {{"name": "a"}}]}}}}
+''')
+
+for stale in os.listdir(TS):
+    if stale.endswith(".ces") and stale[:-4] not in scripts: sys.exit("a script here was not generated: " + stale)
+for name, body in scripts.items(): write(f"{TS}/{name}.ces", body)
+print(len(scripts), "scripts;", len(H), "fixtures")
+for n in sorted(H): print(" ", H[n][:12], n)

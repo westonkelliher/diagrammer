@@ -1,0 +1,45 @@
+# Gui: snapshots
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+
+# a new snapshot: a copy, last in the row and shown, nothing selected; one step
+Gui.new_snapshot
+Gui.get_full_vsj
+> {"snapshots": {"order": [0, 1], "current": 1, "by_id": {"0": {"name": "snapshot_0", "svg": *}, "1": {"name": "snapshot_1", "svg": *}}},
+> "canvas": {"order": [1], "elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}, "selected": []}, "history": {"undo_label": "new snapshot"}}
+
+# work in it is not work in the first
+Gui.select_all
+Gui.move_selection {"dx": 0, "dy": 300}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"y": 400}}, "selected": [1]}}
+
+# showing the first: its elements, nothing selected, a step that does not touch the file's dirt
+Gui.saved {"path": "/tmp/diagrammer-test-dir/x.json", "error": null}
+Gui.select_snapshot {"id": 0}
+Gui.get_full_vsj
+> {"snapshots": {"current": 0}, "canvas": {"elements": {"1": {"y": 100}}, "selected": []}, "history": {"undo_label": "show snapshot"}, "file": {"dirty": false}}
+# showing it again: nothing changes
+Gui.select_snapshot {"id": 0}
+Gui.get_pending_diff
+> []
+
+# undo: the second is shown again, with its selection
+Gui.undo
+Gui.get_full_vsj
+> {"snapshots": {"current": 1}, "canvas": {"elements": {"1": {"y": 400}}, "selected": [1]}, "file": {"dirty": false}}
+
+# undo back through the move, the select and the new snapshot: one snapshot again
+Gui.undo
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {"snapshots": {"order": [0], "current": 0}, "canvas": {"selected": [1]}, "history": {"undo_label": "add box", "redo_label": "new snapshot"}}
+Gui.get_pending_diff
+> [..., {"op": "remove", "path": "/snapshots/by_id/1"}, ...]
+
+# refused: a snapshot that is not there
+Gui.select_snapshot {"id": 9}
+! *

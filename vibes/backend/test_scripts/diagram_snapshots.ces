@@ -1,0 +1,80 @@
+# Diagram: snapshots. A new one is a step; showing another is a step; the selection belongs to the one shown
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+
+# new_snapshot: a copy, shown, nothing selected, one step
+Diagram.new_snapshot
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}]
+Diagram.current_snapshot
+> 1
+Diagram.has_snapshot {"id": 1}
+> true
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Diagram.selected
+> []
+Diagram.undo_label
+> "new snapshot"
+
+# undo: the snapshot is gone, the first is shown, and its selection is back
+Diagram.undo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> [1]
+Diagram.redo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> []
+
+# a change in the second snapshot is not a change of the first
+Diagram.move {"ids": [1], "dx": 0, "dy": 300}
+Diagram.select {"ids": [1], "mode": "set"}
+
+# select_snapshot: shown, nothing selected, a step called "show snapshot"
+Diagram.select_snapshot {"id": 0}
+Diagram.current_snapshot
+> 0
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Diagram.selected
+> []
+Diagram.undo_label
+> "show snapshot"
+
+# showing the one that is shown is no step
+Diagram.select_snapshot {"id": 0}
+# undo: the second is shown again, with what was selected in it
+Diagram.undo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Diagram.undo_label
+> "select"
+Diagram.redo
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> []
+
+# a snapshot that is not there is refused
+Diagram.select_snapshot {"id": 9}
+! *
+Diagram.current_snapshot
+> 0
+
+# ids_touching and has_element are of the snapshot shown
+Diagram.ids_touching {"rect": {"x": 90, "y": 90, "w": 50, "h": 50}}
+> [1]
+Diagram.ids_touching {"rect": {"x": 90, "y": 390, "w": 50, "h": 50}}
+> []
+Diagram.type_of {"id": 1}
+> "box"

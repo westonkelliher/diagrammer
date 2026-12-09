@@ -1,0 +1,181 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. The standard protos and the base/working pair are stocker's (~/dev/grim/vibes/stocker/specs/vsj.ts)
+// note: the core cut of full/specs/vsj.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
+
+/**** Vsj ****/
+/* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
+import { type Hex } from "./color.js";
+import { type Element, type ElementId, type SnapshotId } from "./elements.js";
+import { type Tool } from "./tools.js";
+
+/*** datashapes ***/
+// # diagrammer
+// @theme trio (~/prompts/trio-style-guide.md): dark first, every color from theme.css
+
+type Vsj = {
+    file: FileBar,
+    history: HistoryBar,
+    snapshots: SnapStrip,
+    palette: PaletteBar,
+    tools: ToolBar,
+    canvas: Canvas,
+    diagrams: Diagrams,
+    notif: Notif,
+};
+// @component Vsj
+// header on top (.file, .history), .snapshots under it, .palette above .tools on the left, .canvas fills the rest
+
+type FileBar = {
+    name: string | null,   // the file's name without ".json"; null: never saved ("untitled")
+    path: string | null,
+    dirty: boolean,
+    _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as",
+    ],
+};
+// @component FileBar
+// .name in mono, a dot when .dirty; buttons New, Open, Save as, Save (the one primary button)
+
+type HistoryBar = {
+    can_undo: boolean,
+    can_redo: boolean,
+    undo_label: string,   // "move 3 elements": the tooltip of undo
+    redo_label: string,
+    _events: ["undo", "redo"],
+};
+// @component HistoryBar
+// two icon buttons, each disabled when its can_ is false
+
+type SnapStrip = {
+    order: SnapshotId[],   // oldest on the left
+    current: SnapshotId,
+    by_id: Record<string, SnapThumb>,
+    _events: ["new_snapshot", "select_snapshot",
+    ],
+};
+type SnapThumb = {
+    name: string,
+    svg: string,   // the inside of an <svg viewBox="0 0 w h">, from Render
+};
+// @component SnapStrip
+// a row of thumbnails with their names, scrolls sideways, .current marked; a + at the right end
+
+type PaletteBar = {
+    colors: Hex[],
+    current: Hex,   // the color in hand
+    _events: ["pick_color",
+    ],
+};
+// @component PaletteBar
+// swatches, the one equal to .current marked
+
+type ToolBar = {
+    tool: Tool,
+    _events: ["take_tool"],
+};
+// @component ToolBar
+// move, box, text, line, brush
+
+type Canvas = {
+    w: number,
+    h: number,
+    order: ElementId[],                  // the order added
+    elements: Record<string, Element>,   // by id, so a change of one element is a small patch
+    selected: ElementId[],
+    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
+    ],
+};
+// @component Canvas
+// a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
+
+type Diagrams = {
+    dir: string,
+    files: DiagramFileInfo[],   // newest first; as of the last list_diagrams
+};
+type DiagramFileInfo = { name: string, mtime: number };   // name: the file's name without ".json", as file.name and save_as's name; mtime: when it was last written, ms since 1970
+// @component Diagrams
+// the list in the open dialog (the dialog itself, its filter and its cursor are frontend state)
+
+type Notif = {
+    n: number,   // goes up by 1 with every notif, so the same text twice is still a change; 0: none yet
+    text: string,
+    kind: "info" | "done" | "danger",
+};
+// @component Notifs
+// toast bottom-right, 3s
+
+type JsonPatchOp = {
+    op: string, // "add" | "remove" | "replace" (RFC 6902)
+    path: string,
+    value?: unknown,
+};
+type JsonPatch = Array<JsonPatchOp>;
+
+/*** state ***/
+var base: Vsj = {
+    file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as",
+    ] },
+    history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
+    snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
+    ] },
+    palette: { colors: [], current: "#000000", _events: ["pick_color",
+    ] },
+    tools: { tool: "move", _events: ["take_tool"] },
+    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
+    ] },
+    diagrams: { dir: "", files: [] },
+    notif: { n: 0, text: "", kind: "info" },
+};
+
+var working: Vsj = structuredClone(base); // must be a copy by value, never an alias of base
+
+/*** protos ***/
+interface _interface {
+
+    /** standard **/
+    // every Vsj module has these
+
+    is_event_allowed(event_name: string): boolean;
+    /* .returns: true if and only if <event_name> appears in an _events array somewhere in state.working */
+    /* .details: no event of the core is ever switched off, so a Gui event cannot be seen refused: this proto is tested here, on Vsj */
+
+    get_full_vsj(): Vsj;
+    /* .returns: a deep copy of state.working */
+
+    get_diff(): JsonPatch;
+    /* .returns: the Json Patch (RFC 6902) that transforms state.base into state.working */
+    /* .details: the ambient json_diff; arrays are leaves (a changed array is one replace op of the whole array) */
+
+    settle_diff();
+    /* .effect: sets state.base to a deep copy of state.working */
+
+    discard_diff();
+    /* .effect: sets state.working to a deep copy of state.base */
+
+    /** diagrammer **/
+
+    show_file(path: string | null, dirty: boolean);
+    /* .effect: sets file.path, file.dirty and file.name (the last part of <path> without ".json"; null for a null <path>) in state.working */
+
+    show_history(can_undo: boolean, can_redo: boolean, undo_label: string, redo_label: string);
+    /* .effect: sets the four members of history in state.working */
+
+    show_snapshots(order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string>);
+    /* .effect: sets snapshots.order, snapshots.current and snapshots.by_id (name and svg of each id of <order>) in state.working */
+    /* .errors: <names> or <svgs> lacks an id of <order> */
+
+    show_palette(colors: Hex[], current: Hex);
+    /* .effect: sets palette.colors and palette.current in state.working */
+
+    show_tool(tool: Tool);
+    /* .effect: sets tools.tool in state.working */
+
+    show_canvas(w: number, h: number, elements: Element[], selected: ElementId[]);
+    /* .effect: sets canvas.w, canvas.h, canvas.order (the ids of <elements>, in order), canvas.elements (by id) and canvas.selected in state.working */
+
+    show_diagrams(dir: string, files: DiagramFileInfo[]);
+    /* .effect: sets diagrams.dir and diagrams.files in state.working */
+
+    notify(text: string, kind: "info" | "done" | "danger");
+    /* .effect: in state.working, sets notif.text and notif.kind and adds 1 to notif.n */
+
+}

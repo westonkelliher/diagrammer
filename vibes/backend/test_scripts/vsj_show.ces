@@ -1,0 +1,81 @@
+# Vsj: what each show_* sets, and the patch it makes (settled after each block)
+
+# show_file: the name is the last part of the path without ".json"
+Vsj.show_file {"path": "/home/me/diagrams/my diagram.json", "dirty": true}
+Vsj.get_diff
+> [{"op": "replace", "path": "/file/name", "value": "my diagram"}, {"op": "replace", "path": "/file/path", "value": "/home/me/diagrams/my diagram.json"}, {"op": "replace", "path": "/file/dirty", "value": true}]
+Vsj.settle_diff
+Vsj.show_file {"path": null, "dirty": false}
+Vsj.get_full_vsj
+> {"file": {"name": null, "path": null, "dirty": false}}
+Vsj.settle_diff
+
+# show_history: its four members
+Vsj.show_history {"can_undo": true, "can_redo": false, "undo_label": "add box", "redo_label": ""}
+Vsj.get_diff
+> [{"op": "replace", "path": "/history/can_undo", "value": true}, {"op": "replace", "path": "/history/undo_label", "value": "add box"}]
+Vsj.settle_diff
+
+# show_snapshots: order, current, and name and picture of each by its id
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}, {"op": "replace", "path": "/snapshots/current", "value": 1},
+> {"op": "add", "path": "/snapshots/by_id/0", "value": {"name": "a", "svg": "<g/>"}}, {"op": "add", "path": "/snapshots/by_id/1", "value": {"name": "b", "svg": "<path/>"}}]
+Vsj.settle_diff
+# one picture changes: one small patch
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/by_id/1/svg", "value": "<rect/>"}]
+Vsj.settle_diff
+# only the ids of the order are kept
+Vsj.show_snapshots {"order": [1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/order", "value": [1]}, {"op": "remove", "path": "/snapshots/by_id/0"}]
+Vsj.settle_diff
+# a name or a picture that is missing for an id of the order is refused
+Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b"}, "svgs": {"1": "<g/>", "2": "<g/>"}}
+! *
+Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b", "2": "c"}, "svgs": {"1": "<g/>"}}
+! *
+Vsj.discard_diff
+
+# show_palette
+Vsj.show_palette {"colors": ["#000000", "#ffffff"], "current": "#ffffff"}
+Vsj.get_diff
+> [{"op": "replace", "path": "/palette/colors", "value": ["#000000", "#ffffff"]}, {"op": "replace", "path": "/palette/current", "value": "#ffffff"}]
+Vsj.settle_diff
+
+# show_canvas: the order as ids, the elements by id, the selection
+Vsj.show_canvas {"w": 1600, "h": 900, "elements": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#000000", "size": 38, "bold": true}], "selected": [2]}
+Vsj.get_diff
+> [{"op": "replace", "path": "/canvas/order", "value": [1, 2]}, {"op": "add", "path": "/canvas/elements/1", "value": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}},
+> {"op": "add", "path": "/canvas/elements/2", "value": {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#000000", "size": 38, "bold": true}}, {"op": "replace", "path": "/canvas/selected", "value": [2]}]
+Vsj.settle_diff
+# one element moved: a patch of one number. An array (the selection) is replaced whole
+Vsj.show_canvas {"w": 1600, "h": 900, "elements": [{"id": 1, "type": "box", "x": 130, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#000000", "size": 38, "bold": true}], "selected": [2, 1]}
+Vsj.get_diff
+> [{"op": "replace", "path": "/canvas/elements/1/x", "value": 130}, {"op": "replace", "path": "/canvas/selected", "value": [2, 1]}]
+Vsj.settle_diff
+# an element gone, and the page another size
+Vsj.show_canvas {"w": 800, "h": 600, "elements": [{"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#000000", "size": 38, "bold": true}], "selected": []}
+Vsj.get_diff
+> [{"op": "replace", "path": "/canvas/w", "value": 800}, {"op": "replace", "path": "/canvas/h", "value": 600}, {"op": "replace", "path": "/canvas/order", "value": [2]},
+> {"op": "remove", "path": "/canvas/elements/1"}, {"op": "replace", "path": "/canvas/selected", "value": []}]
+Vsj.settle_diff
+
+# show_diagrams
+Vsj.show_diagrams {"dir": "/home/me/diagrams", "files": [{"name": "b", "mtime": 2000}, {"name": "a", "mtime": 1000}]}
+Vsj.get_full_vsj
+> {"diagrams": {"dir": "/home/me/diagrams", "files": [{"name": "b", "mtime": 2000}, {"name": "a", "mtime": 1000}]}}
+Vsj.settle_diff
+
+# notify: the count goes up each time, so the same text twice is still a change
+Vsj.notify {"text": "saved", "kind": "done"}
+Vsj.get_diff
+> [{"op": "replace", "path": "/notif/n", "value": 1}, {"op": "replace", "path": "/notif/text", "value": "saved"}, {"op": "replace", "path": "/notif/kind", "value": "done"}]
+Vsj.settle_diff
+Vsj.notify {"text": "saved", "kind": "done"}
+Vsj.get_diff
+> [{"op": "replace", "path": "/notif/n", "value": 2}]
+Vsj.get_full_vsj
+> {"notif": {"n": 2, "text": "saved", "kind": "done"}}

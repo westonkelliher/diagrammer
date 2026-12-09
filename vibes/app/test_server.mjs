@@ -1,0 +1,230 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. The routes of server.ts without a browser: a server of its own on a free port, a
+// scratch diagrams directory (a temp dir with a copy of the v1 fixture), its session log in the temp dir too.
+// Checks the health route, the page's files, every one of the 24 events, what is refused, the files written and
+// read, and that the session log replays under ceb. Prints PASS/FAIL per check; exits 1 on a failure.
+// usage: node test_server.mjs
+import { spawn, spawnSync } from "node:child_process"
+import fs from "node:fs"
+import net from "node:net"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const APP = path.dirname(fileURLToPath(import.meta.url))
+const BACKEND = path.join(path.dirname(APP), "backend")
+
+let n = 0
+let failed = 0
+function check(name, ok, detail = "") {
+    n++
+    if (ok) {
+        console.log(`PASS ${name}`)
+    } else {
+        failed++
+        console.log(`FAIL ${name}${detail === "" ? "" : `\n  ${detail}`}`)
+    }
+}
+function same(name, want, got) {
+    check(name, JSON.stringify(want) === JSON.stringify(got), `expected ${JSON.stringify(want)}\n  got      ${JSON.stringify(got)}`)
+}
+
+function port_is_free(port) {
+    return new Promise(resolve => {
+        const s = net.createServer()
+        s.once("error", () => resolve(false))
+        s.listen(port, "127.0.0.1", () => s.close(() => resolve(true)))
+    })
+}
+
+// ---- a server of its own
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "dg-server-test."))
+const dir = path.join(work, "diagrams")
+const logs = path.join(work, "logs")
+fs.mkdirSync(dir)
+fs.copyFileSync(path.join(BACKEND, "fixtures", "v1_egstagram.json"), path.join(dir, "egstagram.json"))
+fs.writeFileSync(path.join(dir, "notes.json"), `{"hello": "not a diagram"}`)
+
+let port = 0
+for (let p = 42300; p < 42400; p++) {
+    if (await port_is_free(p)) { port = p; break }
+}
+if (port === 0) { console.log("no free port from 42300 to 42399"); process.exit(2) }
+const url = `http://127.0.0.1:${port}`
+const server = spawn("node", [path.join(APP, "server.ts")], { env: { ...process.env, PORT: String(port), DIAGRAMS_DIR: dir, LOG_DIR: logs }, stdio: ["ignore", "pipe", "pipe"] })
+let server_out = ""
+server.stdout.on("data", d => { server_out += d })
+server.stderr.on("data", d => { server_out += d })
+
+// whatever ends this script, the server it started is stopped and its scratch directory removed
+process.on("exit", () => {
+    server.kill()
+    fs.rmSync(work, { recursive: true, force: true })
+})
+function finish(code) {
+    process.exit(code)
+}
+
+let up = false
+for (let i = 0; i < 100 && !up; i++) {
+    try {
+        const r = await fetch(`${url}/health`)
+        up = r.ok
+    } catch {
+        await new Promise(r => setTimeout(r, 100))
+    }
+}
+if (!up) { console.log(`the server did not come up:\n${server_out}`); finish(2) }
+
+// an event: the status and the body
+async function event(name, args) {
+    const init = { method: "POST", headers: { "content-type": "application/json" } }
+    if (args !== undefined) init.body = JSON.stringify(args)
+    const res = await fetch(`${url}/events/${name}`, init)
+    return { status: res.status, body: await res.json() }
+}
+const vsj = async () => (await event("page_load")).body.ok
+const op_at = (patch, at) => patch.find(op => op.path === at)
+
+// ---- health and the page's files
+{
+    const health = await (await fetch(`${url}/health`)).json()
+    same("health: ok, named, with its pid and the diagrams directory", [true, "diagrammer-v2", server.pid, port, dir], [health.ok, health.app, health.pid, health.port, health.diagrams_dir])
+    const index = await fetch(`${url}/`)
+    same("GET /: the page", [200, true, true], [index.status, index.headers.get("content-type").startsWith("text/html"), (await index.text()).includes(`id="canvas"`)])
+    const theme = await fetch(`${url}/theme.css`)
+    same("GET /theme.css", [200, true, true], [theme.status, theme.headers.get("content-type").startsWith("text/css"), (await theme.text()).includes("--surfaceRaised")])
+    const css = await fetch(`${url}/app.css`)
+    same("GET /app.css: no color written in it (colors are the theme's)", [200, null], [css.status, (await css.text()).match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/)])
+    const js = await fetch(`${url}/app.js`)
+    same("GET /app.js: the bundle", [200, true], [js.status, js.headers.get("content-type").startsWith("text/javascript")])
+    for (const file of ["DMSans-Regular.ttf", "DMSans-Bold.ttf"]) {
+        const font = await fetch(`${url}/fonts/dm-sans/${file}`)
+        same(`GET /fonts/dm-sans/${file}`, [200, "font/ttf", true], [font.status, font.headers.get("content-type"), (await font.arrayBuffer()).byteLength > 40000])
+    }
+    same("GET of anything else: 404", [404, 404, 404], [(await fetch(`${url}/server.ts`)).status, (await fetch(`${url}/..%2fserver.ts`)).status, (await fetch(`${url}/events/undo`)).status])
+}
+
+// ---- the 24 events, each through its route
+{
+    const loaded = await event("page_load")
+    same("page_load: the full vsj", [200, ["file", "history", "snapshots", "palette", "tools", "canvas", "diagrams", "notif"]], [loaded.status, Object.keys(loaded.body.ok)])
+    same("a new diagram at boot", [null, [], "move"], [loaded.body.ok.file.name, loaded.body.ok.canvas.order, loaded.body.ok.tools.tool])
+
+    const box = await event("add_box", { x: 100, y: 100, w: 200, h: 100 })
+    same("add_box: answered with the diff", [200, "add", "box", [1]],
+        [box.status, op_at(box.body.ok, "/canvas/elements/1").op, op_at(box.body.ok, "/canvas/elements/1").value.type, op_at(box.body.ok, "/canvas/selected").value])
+    const line = await event("add_line", { p0: { x: 400, y: 100 }, p3: { x: 600, y: 300 } })
+    same("add_line", [200, "line"], [line.status, op_at(line.body.ok, "/canvas/elements/2").value.type])
+    const tool = await event("take_tool", { tool: "brush" })
+    same("take_tool", [200, "brush"], [tool.status, op_at(tool.body.ok, "/tools/tool").value])
+    const color = await event("pick_color", { index: 1 })
+    same("pick_color", [200, "#ffffff"], [color.status, op_at(color.body.ok, "/palette/current").value])
+    const brush = await event("add_brush", { points: [[10, 10], [20, 30], [40, 35]] })
+    same("add_brush: in the color in hand", [200, "#ffffff"], [brush.status, op_at(brush.body.ok, "/canvas/elements/3").value.color])
+    const text = await event("add_text", { x: 300, y: 500, text: "hi" })
+    same("add_text", [200, "hi"], [text.status, op_at(text.body.ok, "/canvas/elements/4").value.text])
+    const sel = await event("select", { ids: [1], mode: "set" })
+    same("select", [200, [1]], [sel.status, op_at(sel.body.ok, "/canvas/selected").value])
+    const touching = await event("select_touching", { x: 350, y: 50, w: 300, h: 300, mode: "add" })
+    same("select_touching", [200, [1, 2]], [touching.status, op_at(touching.body.ok, "/canvas/selected").value])
+    const all = await event("select_all")
+    same("select_all (no body)", [200, [1, 2, 3, 4]], [all.status, op_at(all.body.ok, "/canvas/selected").value])
+    const moved = await event("move_selection", { dx: 10, dy: 20 })
+    same("move_selection", [200, 110, 120], [moved.status, op_at(moved.body.ok, "/canvas/elements/1/x").value, op_at(moved.body.ok, "/canvas/elements/1/y").value])
+    const resized = await event("resize_box", { id: 1, x: 110, y: 120, w: 300, h: 150 })
+    same("resize_box", [200, 300], [resized.status, op_at(resized.body.ok, "/canvas/elements/1/w").value])
+    const point = await event("set_line_point", { id: 2, point: "p3", x: 700, y: 400 })
+    same("set_line_point", [200, 700], [point.status, op_at(point.body.ok, "/canvas/elements/2/p3/x").value])
+    const retext = await event("set_text", { id: 4, text: "hello" })
+    same("set_text", [200, "hello"], [retext.status, op_at(retext.body.ok, "/canvas/elements/4/text").value])
+    const undone = await event("undo")
+    same("undo", [200, "hi"], [undone.status, op_at(undone.body.ok, "/canvas/elements/4/text").value])
+    const redone = await event("redo")
+    same("redo", [200, "hello"], [redone.status, op_at(redone.body.ok, "/canvas/elements/4/text").value])
+    const snap = await event("new_snapshot")
+    same("new_snapshot", [200, [0, 1], 1], [snap.status, op_at(snap.body.ok, "/snapshots/order").value, op_at(snap.body.ok, "/snapshots/current").value])
+    const removed = await event("delete_selection")
+    same("delete_selection (nothing selected in the new snapshot): an empty diff", [200, []], [removed.status, removed.body.ok])
+    const back = await event("select_snapshot", { id: 0 })
+    same("select_snapshot", [200, 0], [back.status, op_at(back.body.ok, "/snapshots/current").value])
+}
+
+// ---- what is refused
+{
+    const before = await vsj()
+    const bad = await event("take_tool", { tool: "hammer" })
+    same("an err of the backend is a bug: 500 and { err }", [500, true], [bad.status, typeof bad.body.err === "string"])
+    same("an err changes nothing", before, await vsj())
+    same("no such event: 404", 404, (await event("erase_everything", {})).status)
+    same("the receivers, the boot event and the reads are not routes", [404, 404, 404, 404, 404],
+        [(await event("saved", { path: "/tmp/x", error: null })).status, (await event("diagrams_listed", { files: [], error: null })).status,
+            (await event("startup", { dir: "/tmp" })).status, (await event("get_full_vsj")).status, (await event("get_pending_diff")).status])
+    const not_json = await fetch(`${url}/events/add_box`, { method: "POST", body: "{x: 1" })
+    same("a body that is not JSON: 400", 400, not_json.status)
+    const not_object = await fetch(`${url}/events/add_box`, { method: "POST", body: "[1, 2]" })
+    same("a body that is not an object: 400", 400, not_object.status)
+}
+
+// ---- files: save, save as, list, load (the fixture pattern), new
+{
+    const unsaved = await event("save")
+    same("save before a name: told, nothing written", ["no file yet: save as", "info", ["egstagram.json", "notes.json"]],
+        [op_at(unsaved.body.ok, "/notif/text").value, (await vsj()).notif.kind, fs.readdirSync(dir).sort()])
+    const saved = await event("save_as", { name: "first" })
+    const file = path.join(dir, "first.json")
+    same("save_as: written, named, not dirty, told", [true, file, false, `saved ${file}`, "done"],
+        [fs.existsSync(file), op_at(saved.body.ok, "/file/path").value, op_at(saved.body.ok, "/file/dirty").value, op_at(saved.body.ok, "/notif/text").value, (await vsj()).notif.kind])
+    const written = JSON.parse(fs.readFileSync(file, "utf8"))
+    same("the file: a version 2 diagram with both snapshots", ["diagrammer", 2, 2], [written.format, written.version, written.snapshots.length])
+    same("no temporary file is left", ["egstagram.json", "first.json", "notes.json"], fs.readdirSync(dir).sort())
+    const bad_name = await event("save_as", { name: "../escape" })
+    same("save_as with a name that is no file name: told, nothing written", [200, "not a file name: ../escape", false],
+        [bad_name.status, op_at(bad_name.body.ok, "/notif/text").value, fs.existsSync(path.join(work, "escape.json"))])
+
+    await event("add_box", { x: 0, y: 0, w: 50, h: 50 })
+    const again = await event("save")
+    same("save: the file is written again", [false, true], [op_at(again.body.ok, "/file/dirty").value, fs.readFileSync(file, "utf8") !== JSON.stringify(written)])
+
+    const listed = await event("list_diagrams")
+    const files = op_at(listed.body.ok, "/diagrams/files").value
+    same("list_diagrams: the json files of the directory, newest first", [dir, "first", ["egstagram", "first", "notes"]],
+        [op_at(listed.body.ok, "/diagrams/dir").value, files[0].name, files.map(f => f.name).sort()])
+
+    const fresh = await event("new_diagram")
+    same("new_diagram", [200, null, []], [fresh.status, (await vsj()).file.name, (await vsj()).canvas.order])
+
+    const loaded = await event("load_diagram", { name: "first" })
+    const now = await vsj()
+    same("load_diagram by name: what was saved", [200, "first", file, false, 5, [0, 1]], [loaded.status, now.file.name, now.file.path, now.file.dirty, now.canvas.order.length, now.snapshots.order])
+    const v1 = await event("load_diagram", { name: "egstagram" })
+    same("load_diagram: a version 1 file", [200, "egstagram", 2], [v1.status, (await vsj()).file.name, (await vsj()).snapshots.order.length])
+    const not_diagram = await event("load_diagram", { name: "notes" })
+    same("load_diagram of a file that is no diagram: told, nothing else changes", [200, true, "danger", "egstagram"],
+        [not_diagram.status, op_at(not_diagram.body.ok, "/notif/text").value.startsWith("cannot open notes"), (await vsj()).notif.kind, (await vsj()).file.name])
+    const missing = await event("load_diagram", { name: "gone" })
+    same("load_diagram of a file that is not there: 500 and { err }", [500, true], [missing.status, missing.body.err.includes("cannot read")])
+    const escape = await event("load_diagram", { name: "../../etc/passwd" })
+    same("load_diagram of a path: refused before anything is read", [500, true], [escape.status, escape.body.err.includes("not a file name")])
+    same("the v1 file was not written to", fs.readFileSync(path.join(BACKEND, "fixtures", "v1_egstagram.json"), "utf8"), fs.readFileSync(path.join(dir, "egstagram.json"), "utf8"))
+}
+
+// ---- the session log
+{
+    const names = fs.readdirSync(logs).filter(f => f.endsWith(".ces"))
+    same("one session log", 1, names.length)
+    const log = path.join(logs, names[0])
+    const lines = fs.readFileSync(log, "utf8").split("\n")
+    const calls = lines.filter(l => l.startsWith("Gui."))
+    same("the log starts with the boot event", `Gui.startup {"dir":${JSON.stringify(dir)}}`, calls[0])
+    const save_as = calls.findIndex(l => l.startsWith("Gui.save_as "))
+    same("a sender's line comes before its receiver's", [true, true], [save_as >= 0, calls[save_as + 1].startsWith("Gui.saved ")])
+    same("a listing is answered in the log too", true, calls.some(l => l.startsWith("Gui.diagrams_listed ")))
+    same("load_diagram is logged with the path and the hash", true, calls.some(l => /^Gui\.load_diagram \{"diagram_fixture":".*first\.json","hash":"[0-9a-f]{64}"\}$/.test(l)))
+    same("a call that erred is a comment, with its err", [false, true], [calls.some(l => l.includes("hammer")), lines.some(l => l.startsWith("# Gui.take_tool") && l.includes("hammer"))])
+    const replay = spawnSync("ceb", ["--test", ".", "--script", log], { cwd: BACKEND, encoding: "utf8" })
+    check(`the log replays under ceb (${calls.length} calls)`, replay.status === 0, (replay.stdout + replay.stderr).split("\n").filter(l => !l.startsWith("ok")).slice(0, 5).join("\n  "))
+}
+
+console.log(`\n${n - failed}/${n} passed`)
+finish(failed === 0 ? 0 : 1)

@@ -1,0 +1,24 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. Version 1 is what vibes/prototype writes (web/js/main.js saveTo, loadDoc; model.js upgradeLine)
+
+/**** Format ****/
+/* .description: the diagram file: one JSON object holding a whole diagram, every snapshot included. No state, ylds only: it turns a file's value into a DocState and back. It writes version 2 and reads versions 1 and 2. A file that is not a diagram is not a bug: problem says why in words, and the caller tells the user. Version 2: { format: "diagrammer", version: 2, page: {w, h}, palette: Hex[], current: SnapshotId, snap_counter, next_id, snapshots: [{ id, name, elements: Element[] }] }, every key in that order, elements as in specs/elements.ts. Reading version 1: a snapshot's id is its place in the list and current is that place; a current that is missing is 0 and one past the last snapshot is the last; snapCounter, nextId and labelOff are read as snap_counter, next_id and label_off, and where the first two are missing snap_counter is the number of snapshots and next_id is one more than the largest element id (1 when there is no element); a missing palette is black and white; the page is 1600 x 900; a line stored as two curves (p0 c1 c2 m, m c3 c4 p3) becomes one by v1's own upgradeLine (vibes/prototype/web/js/model.js): c1 becomes p0 + 2 x (c1 - p0), c2 becomes p3 + 2 x (c4 - p3), and m, c3, c4 are dropped; from_box and to_box are dropped (stale: Doc.relink_all sets them, since +inc2). Reading either version, a field an element lacks gets the default a new element of its type has in version 2 (specs/elements.ts: a box without radius gets 6, a line without kickback false, a line without file null; an element without color is black, "#000000"); only what makes it an element at all must be there, and its absence is a problem: id and type, then a box's x y w h, a text's x y text, a line's p0 c1 c2 p3, a brush's points. In a version 2 file an element's keys are in the order of its type in specs/elements.ts. */
+import { type DocState } from "./doc.js";
+
+/*** datashapes ***/
+type DiagramFile = unknown;   // the parsed JSON of a diagram file, of any version, or of anything else
+
+/*** protos ***/
+interface _interface {
+
+    problem(file: DiagramFile): string | null;
+    /* .returns: null when <file> is a diagram this version reads; otherwise why not, for the user. The first of these that holds: "not a diagrammer file" (not an object, or its format is not "diagrammer", or its version is no number from 1 up); "version <n> is newer than this diagrammer" (a version above 2); "no snapshots" (snapshots is missing, not a list, or empty); "snapshot <s>, element <e>: a <type> without <field>" (an element lacks something it must have: <s> and <e> are places in their lists, counted from 0, the first such element, and <field> the first it lacks in the order id, then as listed in the description; "snapshot 1, element 2: a box without w"). Anything else that keeps it from being a diagram gets a sentence of its own */
+
+    decode(file: DiagramFile): DocState;
+    /* .returns: the document <file> holds, a version 1 file upgraded */
+    /* .errors: problem(<file>) is not null */
+
+    encode(state: DocState): string;
+    /* .returns: the text of a version 2 file holding <state>: JSON indented by one space, ending in a line break. Snapshots in row order, elements in the order added */
+
+}

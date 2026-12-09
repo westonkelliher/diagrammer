@@ -1,0 +1,107 @@
+# Diagram: the selection is recorded with every step, and selecting is a step of its own
+
+Diagram.new_diagram
+
+# what a verb does to the selection: an added box, line or text is selected alone
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.selected
+> [1]
+Diagram.add_box {"rect": {"x": 500, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.selected
+> [2]
+Diagram.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 300, "y": 150}, "color": "#000000"}
+Diagram.selected
+> [3]
+Diagram.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#000000"}
+Diagram.selected
+> [4]
+# a brush stroke is not selected, and nothing else stays selected
+Diagram.add_brush {"points": [[0, 0], [10, 0], [20, 5]], "color": "#000000"}
+Diagram.selected
+> []
+# undoing the stroke brings the selection back with the document
+Diagram.undo
+Diagram.selected
+> [4]
+Diagram.redo
+Diagram.selected
+> []
+
+# select by each mode
+Diagram.select {"ids": [1, 2], "mode": "set"}
+Diagram.selected
+> [1, 2]
+Diagram.select {"ids": [3], "mode": "add"}
+Diagram.selected
+> [1, 2, 3]
+Diagram.select {"ids": [1], "mode": "subtract"}
+Diagram.selected
+> [2, 3]
+Diagram.select {"ids": [2, 4], "mode": "toggle"}
+Diagram.selected
+> [3, 4]
+Diagram.undo_label
+> "select"
+
+# each of those was one step: undo walks the selection back, and changes no element
+Diagram.undo
+Diagram.selected
+> [2, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2]
+Diagram.undo
+Diagram.selected
+> []
+Diagram.undo_label
+> "brush stroke"
+Diagram.elements
+> [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}, {"id": 5}]
+Diagram.redo
+Diagram.redo
+Diagram.selected
+> [1, 2, 3]
+Diagram.redo_label
+> "select"
+
+# move, resize and the like leave the selection as it is
+Diagram.move {"ids": [1], "dx": 5, "dy": 5}
+Diagram.selected
+> [1, 2, 3]
+Diagram.set_text {"id": 4, "text": "world"}
+Diagram.selected
+> [1, 2, 3]
+
+# remove: what is removed is no longer selected; undo brings back both the elements and the selection
+Diagram.remove {"ids": [2, 5]}
+Diagram.selected
+> [1, 3]
+Diagram.undo
+Diagram.selected
+> [1, 2, 3]
+Diagram.elements
+> [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}, {"id": 5}]
+
+# a text emptied is removed, and deselected
+Diagram.select {"ids": [4, 1], "mode": "set"}
+Diagram.set_text {"id": 4, "text": ""}
+Diagram.has_element {"id": 4}
+> false
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "edit text"
+Diagram.undo
+Diagram.selected
+> [4, 1]
+
+# refused: an id that is not in the current snapshot, a mode that is none
+Diagram.select {"ids": [1, 99], "mode": "set"}
+! *
+Diagram.select {"ids": [1], "mode": "invert"}
+! *
+Diagram.selected
+> [4, 1]

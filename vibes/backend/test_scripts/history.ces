@@ -1,0 +1,104 @@
+# History: a row of whole states and a place in it. The states here are numbers: History never looks inside.
+
+# before the first reset there is nothing to do and nothing to read
+History.can_undo
+> false
+History.can_redo
+> false
+History.undo_label
+> ""
+History.redo_label
+> ""
+History.present
+! *
+History.record {"state": 1, "label": "one"}
+! *
+History.back
+! *
+History.forward
+! *
+
+# reset: one entry, the present, with nothing to undo into
+History.reset {"state": 0}
+History.present
+> 0
+History.can_undo
+> false
+History.can_redo
+> false
+History.undo_label
+> ""
+
+# record: the new state is the present, and its label is what undo would take back
+History.record {"state": 1, "label": "one"}
+History.record {"state": 2, "label": "two"}
+History.present
+> 2
+History.can_undo
+> true
+History.can_redo
+> false
+History.undo_label
+> "two"
+History.redo_label
+> ""
+
+# back: the present is the state before; the label of the step taken back is what redo would make again
+History.back
+History.present
+> 1
+History.undo_label
+> "one"
+History.redo_label
+> "two"
+History.can_redo
+> true
+
+# forward: back where it was
+History.forward
+History.present
+> 2
+History.redo_label
+> ""
+History.forward
+! *
+
+# back to the first entry, and no further
+History.back
+History.back
+History.present
+> 0
+History.can_undo
+> false
+History.undo_label
+> ""
+History.redo_label
+> "one"
+History.back
+! *
+
+# record forgets the entries after the place
+History.record {"state": 7, "label": "seven"}
+History.present
+> 7
+History.can_redo
+> false
+History.forward
+! *
+History.back
+History.present
+> 0
+
+# a state can be any JSON
+History.record {"state": {"doc": [1, 2], "selection": []}, "label": "shape"}
+History.present
+> {"doc": [1, 2], "selection": []}
+
+# reset forgets everything
+History.reset {"state": 9}
+History.present
+> 9
+History.can_undo
+> false
+History.can_redo
+> false

@@ -1,0 +1,35 @@
+/* created: 2026-12-09, author: claude. A copy of ~/dev/vibes/module-hierarchy/theme.css with three roles added: bundle, core, later */
+/* every color on the page: Trio tokens (~/prompts/trio-style-guide.md), then what each kind of box and link uses */
+/* dark (default) */
+:root {
+  --canvas: #14171c; --surface: #1b1f26; --surfaceRaised: #212630; --surfaceInset: #111418;
+  --edgeLit: #2d3441; --edgeShadow: #0a0c0f; --border: #2a303a; --rowHover: #242a35;
+  --text: #e6ebf0; --textDim: #9aa4b1; --textMuted: #5f6977;
+  --accent: #6fcf3a; --accentLip: #4a9a24; --accentText: #0d1a06;
+  --secondary: #2f3744; --secondaryLip: #1b2029; --secondaryText: #e6ebf0;
+  --danger: #f2705f; --dangerBg: #2c1b18; --pending: #e0a23c; --done: #4fc97a; --failed: #f2705f;
+  --info: #5f97ff; --infoBg: #181d29;
+  --hotkey: #f5c84b; --hotkeyBg: #2b2412; --toastBg: #232934; --toastBorder: #323a47;
+  --cyan: #39b6e0; --green: #4fc97a; --amber: #e0a23c; --steel: #8aa0c2; --gray: #7b8594; --purple: #a884ee; --tan: #c99a62; --rose: #f2705f;
+  --sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* light: same roles, swapped values */
+:root[data-theme="light"] {
+  --canvas: #eef0f3; --surface: #f8f9fb; --surfaceRaised: #ffffff; --surfaceInset: #e6e9ee;
+  --edgeLit: #ffffff; --edgeShadow: #c9cfd8; --border: #d9dee6; --rowHover: #e9edf3;
+  --text: #2a2f37; --textDim: #5f6b7a; --textMuted: #98a2b0;
+  --accent: #58cc02; --accentLip: #46a302; --accentText: #ffffff;
+  --secondary: #ffffff; --secondaryLip: #c9cfd8; --secondaryText: #2a2f37;
+  --danger: #d93a2b; --dangerBg: #fdebe8; --pending: #d97706; --done: #1f9d55; --failed: #d93a2b;
+  --info: #2f7cf6; --infoBg: #eaf1fd;
+  --hotkey: #7a5500; --hotkeyBg: #fdf0c2; --toastBg: #ffffff; --toastBorder: #d9dee6;
+  --cyan: #0f8fb8; --green: #1f9d55; --amber: #c9780a; --steel: #5a6f8f; --gray: #8a94a3; --purple: #7a4de0; --tan: #9a6a32; --rose: #d93a2b;
+}
+
+:root {
+  --module: var(--steel); --shared: var(--amber); --glue: var(--tan); --outside: var(--gray);
+  --bundle: var(--tan); --core: var(--accent); --later: var(--purple);
+  --child: var(--gray); --call: var(--green); --ce: var(--purple); --rpc: var(--cyan); --peer: var(--rose); --io: var(--textDim); --db: var(--info);
+}

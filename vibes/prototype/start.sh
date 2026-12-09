@@ -4,7 +4,7 @@
 set -e
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 export PORT="${PORT:-3121}"
-export DIAGRAMS_DIR="${DIAGRAMS_DIR:-$(dirname "$HERE")/diagrams}"
+export DIAGRAMS_DIR="${DIAGRAMS_DIR:-$(dirname "$(dirname "$HERE")")/diagrams}"
 LOG="${TMPDIR:-/tmp}/diagrammer-$PORT.log"
 
 # stop any running instance (by script path and by port)

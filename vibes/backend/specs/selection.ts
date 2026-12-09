@@ -1,0 +1,36 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston
+// > 09-Dec-2026 keep most state as backend state including eg undo and redo and probably even like whats selected and whatnot.
+// > 09-Dec-2026 [asked whether selecting stays out of undo] 4 no.
+// claude: so it is Diagram's child, not Gui's: Diagram records it with every step and puts it back on undo and redo
+// note: the core cut of full/specs/selection.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
+
+/**** Selection ****/
+/* .description: which elements of the current snapshot are selected: a set of ids, kept in the order they were selected. It knows no elements, no snapshot and no history: Diagram, over it, says which ids exist, empties it when another snapshot is shown, and records it with every undo step. Its state is in memory. */
+import { type ElementId } from "./elements.js";
+
+/*** datashapes ***/
+type SelectMode = "set" | "add" | "subtract" | "toggle";   // set: only these; toggle: each of them flips (a shift click)
+
+/*** state ***/
+var ids: ElementId[] = [];
+
+/*** protos ***/
+interface _interface {
+
+    set(ids: ElementId[]);
+    /* .effect: the selection becomes <ids> in the order given, an id given twice counted once, at its first place */
+
+    add(ids: ElementId[]);
+    /* .effect: those of <ids> that are not selected are selected too: put last, in the order given */
+
+    subtract(ids: ElementId[]);
+    /* .effect: those of <ids> that are selected are not any more */
+
+    toggle(id: ElementId);
+    /* .effect: <id> is selected (put last) when it was not, and not when it was */
+
+    selected(): ElementId[];
+    /* .returns: the selected ids, in the order they were selected */
+
+}

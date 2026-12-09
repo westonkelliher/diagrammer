@@ -1,0 +1,70 @@
+# Gui: drawing. Each event is what a finished gesture did, and one undo step.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+
+# a box drag let go: the box in the color in hand, selected alone, and the move tool in hand
+Gui.take_tool {"tool": "box"}
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.get_full_vsj
+> {"tools": {"tool": "move"}, "canvas": {"order": [1], "elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}, "selected": [1]}, "history": {"can_undo": true, "undo_label": "add box"}, "file": {"dirty": true}}
+
+# a line drag let go: a straight line, selected alone, the move tool in hand
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 300, "y": 150}}
+Gui.get_full_vsj
+> {"tools": {"tool": "move"}, "canvas": {"order": [1, 2], "elements": {"2": {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}}, "selected": [2]}, "history": {"undo_label": "add line"}}
+
+# a brush stroke: simplified, not selected, and the brush stays in hand for the next one
+Gui.take_tool {"tool": "brush"}
+Gui.add_brush {"points": [[0, 0], [1, 0], [2, 0], [10, 0]]}
+Gui.add_brush {"points": [[0, 50], [10, 50]]}
+Gui.get_full_vsj
+> {"tools": {"tool": "brush"}, "canvas": {"order": [1, 2, 3, 4], "elements": {"3": {"id": 3, "type": "brush", "points": [[0, 0], [2, 0], [10, 0]], "color": "#000000", "width": 6}, "4": {"type": "brush"}}, "selected": []}, "history": {"undo_label": "brush stroke"}}
+
+# text typed at a click: a text with its top left there, selected alone
+Gui.take_tool {"tool": "text"}
+Gui.add_text {"x": 120, "y": 300, "text": "hello"}
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4, 5], "elements": {"5": {"id": 5, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}}, "selected": [5]}, "history": {"undo_label": "add text"}}
+
+# typing nothing adds nothing: no element, no step, an empty patch
+Gui.add_text {"x": 500, "y": 500, "text": "   "}
+Gui.get_pending_diff
+> []
+Gui.add_text {"x": 500, "y": 500, "text": ""}
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4, 5]}, "history": {"undo_label": "add text"}}
+
+# new elements are drawn in the color in hand
+Gui.pick_color {"index": 1}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff"], "current": "#ffffff"}}
+Gui.add_box {"x": 500, "y": 100, "w": 200, "h": 100}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"6": {"id": 6, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}}, "selected": [6]}}
+# picking a color is no step
+Gui.get_full_vsj
+> {"history": {"undo_label": "add box"}}
+
+# refused: a stroke with no points, a color the palette does not have, a tool that is none
+Gui.add_brush {"points": []}
+! *
+Gui.pick_color {"index": 2}
+! *
+Gui.pick_color {"index": -1}
+! *
+Gui.take_tool {"tool": "lasso"}
+! *
+
+# taking a tool deselected (one step); undo brings the selection back, and the next undo takes the last box away
+Gui.take_tool {"tool": "move"}
+Gui.select {"ids": [], "mode": "set"}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"selected": [6]}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4, 5], "selected": [5]}}

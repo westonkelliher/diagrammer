@@ -1,0 +1,67 @@
+# Gui: every event ends with one patch for the page: exactly what changed, in the vsj's order
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+
+# add_box: the file is dirty, there is something to undo, the thumbnail is new, the box is on the canvas and selected
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/file/dirty", "value": true},
+> {"op": "replace", "path": "/history/can_undo", "value": true},
+> {"op": "replace", "path": "/history/undo_label", "value": "add box"},
+> {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *},
+> {"op": "replace", "path": "/canvas/order", "value": [1]},
+> {"op": "add", "path": "/canvas/elements/1", "value": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}},
+> {"op": "replace", "path": "/canvas/selected", "value": [1]}]
+# the diff stays until the next event
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/file/dirty", "value": true}, ...]
+
+# deselect: a step, but no change of the document: no thumbnail, no dirty
+Gui.select {"ids": [], "mode": "set"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "select"}, {"op": "replace", "path": "/canvas/selected", "value": []}]
+
+# a click on nothing again: nothing changed, an empty patch
+Gui.select {"ids": [], "mode": "set"}
+Gui.get_pending_diff
+> []
+
+# undo the deselect
+Gui.undo
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/can_redo", "value": true}, {"op": "replace", "path": "/history/undo_label", "value": "add box"},
+> {"op": "replace", "path": "/history/redo_label", "value": "select"}, {"op": "replace", "path": "/canvas/selected", "value": [1]}]
+
+# move: two numbers of one element, and the thumbnail
+Gui.move_selection {"dx": 10, "dy": 20}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/can_redo", "value": false}, {"op": "replace", "path": "/history/undo_label", "value": "move 1 element"},
+> {"op": "replace", "path": "/history/redo_label", "value": ""}, {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *},
+> {"op": "replace", "path": "/canvas/elements/1/x", "value": 110}, {"op": "replace", "path": "/canvas/elements/1/y", "value": 120}]
+
+# the tool: one value
+Gui.take_tool {"tool": "brush"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "select"}, {"op": "replace", "path": "/tools/tool", "value": "brush"}, {"op": "replace", "path": "/canvas/selected", "value": []}]
+Gui.take_tool {"tool": "move"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/tools/tool", "value": "move"}]
+
+# the color in hand: one value
+Gui.pick_color {"index": 1}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/palette/current", "value": "#ffffff"}]
+
+# delete: the element is gone from the canvas
+Gui.select_all
+Gui.delete_selection
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "delete 1 element"}, {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *},
+> {"op": "replace", "path": "/canvas/order", "value": []}, {"op": "remove", "path": "/canvas/elements/1"}, {"op": "replace", "path": "/canvas/selected", "value": []}]
+
+# a new snapshot: the row, the one shown, its name and picture
+Gui.new_snapshot
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "new snapshot"}, {"op": "replace", "path": "/snapshots/order", "value": [0, 1]},
+> {"op": "replace", "path": "/snapshots/current", "value": 1}, {"op": "add", "path": "/snapshots/by_id/1", "value": {"name": "snapshot_1", "svg": *}}]

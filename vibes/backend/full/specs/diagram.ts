@@ -1,0 +1,210 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. Both surfaces (Gui, Llm) are over this one module, so a step, a load and a save mean the same to a person and to an LLM
+// note: load_diagram is weston's fixture pattern (his words: specs/fixture.ts)
+
+/**** Diagram ****/
+/* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through Fixture; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
+import { type Point, type Rect } from "./bezier.js";
+import { type Hex } from "./color.js";
+import { type Element, type ElementId, type SnapshotId, type LinePoint, type Stroke } from "./elements.js";
+import { type SnapshotInfo } from "./snapshots.js";
+import { type SelectMode } from "./selection.js";
+import { type DocState } from "./doc.js";
+import { type Path, type Sha256 } from "./fixture.js";
+import { type PropName, type PropValue, type Field } from "./props.js";   // +inc1
+
+/*** datashapes ***/
+type Step = { doc: DocState, selection: ElementId[], rev: number };   // what History holds for each step: the state after it
+
+/*** state ***/
+var path: Path | null = null;   // the file the diagram was loaded from or last saved to; null: never saved
+var rev: number = 0;            // the revision of the present document; 0: no diagram yet
+var next_rev: number = 1;       // never reused
+var saved_rev: number = 0;      // the revision the file holds
+
+/*** child_modules ***/
+/* @child Doc doc.ts */
+/* @child Selection selection.ts */
+/* @child History history.ts */
+/* @child Format format.ts */
+/* @child Fixture fixture.ts */
+/* @child Render render.ts */
+/* @expose Doc.elements Doc.has_element Doc.type_of Doc.ids_touching Doc.last_added */
+/* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
+/* @expose Selection.selected */
+/* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
+/* @expose Doc.fields Doc.can_delete_snapshot Doc.can_remove_color */   // +inc1
+/* @expose Doc.can_connect */   // +inc4
+
+/*** protos ***/
+interface _interface {
+
+    /** the file **/
+
+    new_diagram();
+    /* .effect: the document becomes a new diagram (Doc.reset) with nothing selected; a new history starts from it; path becomes null; it is not dirty */
+
+    load_diagram(diagram_fixture: Path, hash: Sha256);
+    /* .effect: the document becomes the diagram in the file <diagram_fixture>, read as though its JSON had been passed in (Fixture.read, Format.decode), with nothing selected; a new history starts from it; path becomes <diagram_fixture>; it is not dirty */
+    /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/. Since +inc2 the lines' boxes are looked up after the load (Doc.relink_all) */
+    /* .errors: what Fixture.read refuses (no such file, the hash of another content, not JSON); fixture_problem(<diagram_fixture>, <hash>) is not null */
+
+    fixture_problem(diagram_fixture: Path, hash: Sha256): string | null;
+    /* .returns: Format.problem of the file's value: null when load_diagram would load it, else why it is not a diagram, for the user */
+    /* .errors: what Fixture.read refuses */
+
+    mark_saved(path: Path);
+    /* .effect: path becomes <path> and saved_rev becomes rev: it is not dirty */
+    /* .details: called when the outside world answers that file_text() is in the file */
+
+    file_text(): string;
+    /* .returns: the text to write to the diagram's file (Format.encode of Doc.get_state()) */
+
+    file_path(): Path | null;
+    /* .returns: state.path */
+
+    is_dirty(): boolean;
+    /* .returns: whether rev is not saved_rev */
+
+    is_started(): boolean;
+    /* .returns: whether new_diagram or load_diagram has been called: every step, undo and redo err before that ("no diagram yet") */
+
+    /** steps that change the document: each changes the current snapshot through Doc, gets a new revision, and is recorded with the selection it leaves **/
+    // the selection stays as it was unless the verb says otherwise. A label counts what it names: "1 element", "3 elements"
+
+    add_box(rect: Rect, color: Hex);
+    /* .effect: Doc.add_box; the new box alone is selected; recorded as "add box" */
+    /* .errors: what Doc.add_box refuses */
+
+    add_text(at: Point, text: string, color: Hex);
+    /* .effect: Doc.add_text; the new text alone is selected; recorded as "add text" */
+    /* .errors: what Doc.add_text refuses */
+
+    add_line(p0: Point, p3: Point, color: Hex);
+    /* .effect: Doc.add_line; the new line alone is selected; recorded as "add line" */
+
+    add_brush(points: Stroke, color: Hex);
+    /* .effect: Doc.add_brush; nothing is selected; recorded as "brush stroke" */
+    /* .details: a stroke is not selected, so the next stroke can follow it (v1) */
+    /* .errors: what Doc.add_brush refuses */
+
+    move(ids: ElementId[], dx: number, dy: number);
+    /* .effect: Doc.move; recorded as "move 1 element" or "move <n> elements" */
+    /* .errors: what Doc.move refuses */
+
+    resize_box(id: ElementId, rect: Rect);
+    /* .effect: Doc.resize_box; recorded as "resize box" */
+    /* .errors: what Doc.resize_box refuses */
+
+    set_line_point(id: ElementId, point: LinePoint, to: Point);
+    /* .effect: Doc.set_line_point; recorded as "bend line" */
+    /* .errors: what Doc.set_line_point refuses */
+
+    set_text(id: ElementId, text: string);
+    /* .effect: Doc.set_text; a text that this removed (Doc.set_text with an empty <text>) is no longer selected; recorded as "edit text" */
+    /* .errors: what Doc.set_text refuses */
+
+    remove(ids: ElementId[]);
+    /* .effect: Doc.remove; <ids> are no longer selected; recorded as "delete 1 element" or "delete <n> elements" */
+    /* .errors: what Doc.remove refuses */
+
+    new_snapshot();
+    /* .effect: Doc.new_snapshot; nothing is selected; recorded as "new snapshot" */
+
+    /** steps that leave the document as it is: recorded with the revision they found, so they do not make it dirty **/
+
+    select(ids: ElementId[], mode: SelectMode);
+    /* .effect: changes the selection by <mode> (Selection.set, add, subtract, toggle). When the selected ids are then another set than they were, recorded as "select"; the same set, in whatever order, is no change: nothing is recorded */
+    /* .details: Blender's way: selecting is a step of its own, so undo after "select A, move it" first puts A back, still selected, then deselects it. A click that changes nothing is no step */
+    /* .errors: one of <ids> is not in the current snapshot; <mode> is not a SelectMode */
+
+    select_snapshot(id: SnapshotId);
+    /* .effect: <id> becomes the snapshot shown and edited (Doc.select_snapshot) and nothing is selected; recorded as "show snapshot". When <id> is already shown nothing changes and nothing is recorded */
+    /* .details: a step because the selection belongs to the snapshot shown: with it every Step is a document, the snapshot shown and a selection in it, and undo only ever puts a whole Step back. Since +inc1 a show right after a show is one step (History.record_over), so flipping through the row is one undo */
+    /* .errors: no snapshot <id> */
+
+    /** history **/
+
+    undo();
+    /* .effect: the document, the snapshot shown, the selection and rev become those of the Step before the last one (History.back, Doc.set_state, Selection.set) */
+    /* .details: the id counters are part of the document and come back with it: an element added after an undo can get the id the undone one had (the undone one cannot be redone any more) */
+    /* .errors: can_undo() is false */
+
+    redo();
+    /* .effect: the document, the snapshot shown, the selection and rev become those of the Step that was undone (History.forward, Doc.set_state, Selection.set) */
+    /* .errors: can_redo() is false */
+
+    /** drawing **/
+
+    snapshot_svg(id: SnapshotId): string;
+    /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
+    /* .errors: no snapshot <id> */
+
+    /** +inc1: properties, labels, copies, palette, snapshot rename and delete, recovery **/
+
+    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
+    /* .effect: Doc.set_prop; recorded as "set <prop>" */
+    /* .errors: what Doc.set_prop refuses */
+
+    move_label(id: ElementId, off: Point);
+    /* .effect: Doc.move_label; recorded as "move label" */
+    /* .errors: what Doc.move_label refuses */
+
+    put_copies(elements: Element[], dx: number, dy: number);
+    /* .effect: Doc.put_copies; the copies alone are selected; recorded as "paste 1 element" or "paste <n> elements" */
+    /* .errors: what Doc.put_copies refuses */
+
+    nudge(ids: ElementId[], dx: number, dy: number);
+    /* .effect: Doc.move. When the step before was a nudge of the same <ids>, the two are one step (the entry is recorded over); otherwise recorded as "nudge" */
+    /* .details: holding an arrow key is one undo, not thirty. Needs a History.record_over (replace the present entry), to be added with it */
+    /* .errors: what Doc.move refuses */
+
+    rename_snapshot(id: SnapshotId, name: string);
+    /* .effect: Doc.rename_snapshot; recorded as "rename snapshot" */
+    /* .errors: what Doc.rename_snapshot refuses */
+
+    delete_snapshot(id: SnapshotId);
+    /* .effect: Doc.delete_snapshot; when it was the one shown, nothing is selected; recorded as "delete snapshot" */
+    /* .errors: what Doc.delete_snapshot refuses */
+
+    add_color(hex: Hex);
+    /* .effect: Doc.add_color; recorded as "add color" */
+    /* .errors: what Doc.add_color refuses */
+
+    change_color(index: number, hex: Hex);
+    /* .effect: Doc.change_color; recorded as "change color" */
+    /* .errors: what Doc.change_color refuses */
+
+    remove_color(index: number);
+    /* .effect: Doc.remove_color; recorded as "remove color" */
+    /* .errors: what Doc.remove_color refuses */
+
+    elements_by_id(ids: ElementId[]): Element[];
+    /* .returns: copies of the elements <ids> of the current snapshot, in the order added: what a copy puts on the clipboard */
+    /* .errors: one of <ids> is not in the current snapshot */
+
+    recovery_text(): string;
+    /* .returns: the text of the recovery file: JSON of { path, dirty, diagram: the value file_text() holds } */
+
+    load_recovery(recovery_fixture: Path, hash: Sha256);
+    /* .effect: as load_diagram of the diagram inside the recovery file, but path and dirty become the file's: unsaved work is back as it was, without its history */
+    /* .errors: what Fixture.read refuses; the file is not a recovery file holding a diagram */
+
+    /** +inc3: export **/
+
+    export_svg(snapshot: SnapshotId, paper: Hex): string;
+    /* .returns: the snapshot as a whole SVG document (Render.document_svg, Doc.page) */
+    /* .errors: no snapshot <snapshot> */
+
+    /** +inc4: for an LLM **/
+
+    load_element(element_fixture: Path, hash: Sha256);
+    /* .effect: adds the element in the file <element_fixture> to the current snapshot with a new id, read as though its JSON had been passed in (Fixture.read, Doc.put_copies); it alone is selected; recorded as "load element" */
+    /* .details: the fixture pattern at a smaller grain: a test of a long brush stroke, an LLM adding an element it prepared in a file */
+    /* .errors: what Fixture.read refuses; the file's value is not a whole element */
+
+    connect(from: ElementId, to: ElementId, color: Hex);
+    /* .effect: Doc.connect; recorded as "connect" */
+    /* .errors: what Doc.connect refuses */
+
+}

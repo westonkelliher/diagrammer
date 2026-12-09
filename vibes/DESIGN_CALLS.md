@@ -1,0 +1,60 @@
+---
+created: 2026-12-09
+last_edited: 2026-12-09
+author: claude
+note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Nothing is built. Picture: design/index.html
+---
+# v2 design calls
+
+## decided by weston (09-Dec: "1 yes. 2 yes. 3 yes. 4 no. 5 yes.")
+- 1 arrows follow their boxes. 2 plain TS page, no fsj, no frontend CE. 3 guiState is any gesture in progress.
+- 4 selection is NOT kept out of undo: it is recorded with each step. 5 explicit Save plus a recovery file.
+- Render stays in the backend so Llm can export; the page has its own bundled copy (build time, no call).
+
+## modules (backend/specs = the core, backend/full/specs = everything, `+incN` marks what comes later)
+- Two sibling surfaces, Gui (the page) and Llm (ce), over one Diagram; neither is named Driver.
+- Diagram = Doc + Selection + History: each verb changes them and records one step, so no surface can skip undo.
+- So Selection is Diagram's child, not Gui's (a module calls only its children); Gui reads it through `Diagram.selected`.
+- Core is 17 modules: draw, select, move, resize, delete, tools, colors, snapshots, undo/redo, new/open/save. Then +1 v1 parity, +2 Links, +3 export and file pointers, +4 Llm.
+
+## undo / redo (History)
+- A row of whole Steps, 200 deep. A Step = the document (elements, snapshot row, palette, snapshot shown) + the selection.
+- Selecting is a step of its own, as in Blender; a select that changes nothing is none.
+- Showing another snapshot is a step too (the selection belongs to the snapshot shown); +1 merges a run of them into one. Stands for now; to be put to weston.
+- One Gui event calls at most one Diagram step. What a step does to the selection is Diagram's: an added box, line or text is selected, a brush stroke is not, removed elements leave it.
+- Never undone: tool, color in hand, clipboard, file path, load, save.
+- Selecting and showing do not make the file dirty: the document has a revision; dirty = it is not the saved one.
+
+## lines
+- from_box / to_box live on the line and in the file: the topmost box whose rect, grown 12px, holds the end (v1's rule).
+- An end on a box follows it when the box moves or resizes; a free end stays free.
+- `file` is a field of the line; shift-click its label or `o` opens it: Gui.open_pointed_file sends, external.ts spawns gnome-terminal + tmux + emacs -nw.
+
+## drawing (coordinator's rulings, 09-Dec)
+- Render and a line's geometry are a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings.
+- DM Sans (400, 700) is vendored under vibes/; TextMetrics' width table is generated from the font files by the implementor.
+- The backend takes boxes of no size and lines of no length; the page does not send a press without a drag.
+
+## export
+- SVG and PNG. Render.document_svg is pure; external.ts writes it and rasters the PNG with headless chrome. Same path for Gui and Llm.
+
+## page
+- One guiState object, one draw(vsj, guiState), real molten-key. No SSE: the diff rides the POST's response.
+
+## files
+- No database. Diagrams are JSON in `<repo>/diagrams`; file version 2, snake_case, snapshots have ids; v1 files are upgraded on open, saved as v2 (one way). The selection is not in the file.
+- Writing and listing: sender / receiver on the surface + external.ts. v1's autosave becomes `.recovery.json` (+1).
+- external.ts: fs_write gets { path, content }, answered by saved(path, error); fs_list gets { dir }, answered by diagrams_listed(files, error), newest first; error null = worked. Save as onto an existing name overwrites.
+- Reading v1: a two-curve line is merged by v1's own upgradeLine; a missing field takes the v2 default.
+
+## fixture pattern (weston: `load_diagram(diagram_fixture, hash)`, `load_element(path, hash)`; the rest is claude's inference)
+- A wrapper module, Fixture, reads the file and checks its sha256; Diagram treats the JSON as its argument.
+- No file, another hash, or not JSON is an err (the wrong fixture, a caller's bug). "Not a diagram" is a notif.
+- Web: the page sends a name; server.ts makes the path and the hash. ce: the LLM runs `sha256sum`.
+- Tests: `backend/fixtures/` beside `test_scripts/`, relative paths, so tests run from backend/ (ceb does not chdir). No "~"; the web server passes absolute paths.
+- A session log replays only beside the same file content; a ce instance that saved over its file cannot roll back past the load.
+
+## process
+- `vibes/app/server.ts` (node http, port 3122) imports the modules and calls Gui in-process, logging each call to a replayable .ces.
+- Llm runs as its own ce instance from `ceb --build --expose Llm`; never while the window is in use. It never selects or undoes (`ce --rollback`).
+- Root start.sh still points at the prototype; re-point it when the core is approved.

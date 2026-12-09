@@ -1,0 +1,20 @@
+# Palette: the colors of a diagram, in order, never empty
+
+# black and white at the start
+Palette.colors
+> ["#000000", "#ffffff"]
+
+# set_all replaces them, order kept, alpha allowed
+Palette.set_all {"colors": ["#437162", "#00193999", "#000000"]}
+Palette.colors
+> ["#437162", "#00193999", "#000000"]
+
+# an empty palette is refused, and so is anything that is not a Hex
+Palette.set_all {"colors": []}
+! *
+Palette.set_all {"colors": ["#437162", "green"]}
+! *
+Palette.set_all {"colors": ["#FFFFFF"]}
+! *
+Palette.colors
+> ["#437162", "#00193999", "#000000"]

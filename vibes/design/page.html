@@ -1,0 +1,280 @@
+<!doctype html>
+<!-- created: 2026-12-09, last_edited: 2026-12-09, author: claude. note: not reviewed by weston. A copy of ~/dev/vibes/module-hierarchy/page.html with a bundle link kind, core / increment badges and note panels -->
+<html data-theme="dark">
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<title>diagrammer v2: module design</title>
+<style>
+/*THEME*/
+body { margin: 0; background: var(--canvas); color: var(--text); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+header { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 2px solid var(--border); padding: 6px 16px; }
+.bar { display: flex; align-items: center; gap: 6px; min-height: 32px; flex-wrap: wrap; }
+.bar a { font: 700 12px var(--mono); color: var(--info); text-decoration: none; padding: 5px 8px; border-radius: 8px; } .bar a:hover { background: var(--rowHover); }
+button { margin-left: auto; height: 26px; padding: 0 12px; border: 0; border-radius: 10px; font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: .06em;
+    background: var(--secondary); color: var(--secondaryText); box-shadow: 0 3px 0 var(--secondaryLip); cursor: pointer; transition: transform .06s, box-shadow .06s; }
+button:hover { filter: brightness(1.08); } button:active { transform: translateY(3px); box-shadow: none; }
+.chip { font: 700 11px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border-radius: 6px; padding: 3px 8px; }
+main { padding: 0 16px 190px; }
+section { scroll-margin-top: 90px; padding-top: 20px; }
+h2 { margin: 0 0 4px; font-size: 15px; } .path { font: 400 12px var(--mono); color: var(--textMuted); margin-left: 6px; } p { margin: 0; color: var(--textDim); max-width: 110ch; }
+.scroll { overflow-x: auto; margin-top: 10px; }
+.graph { position: relative; min-width: min-content; max-width: 1860px; display: flex; flex-direction: column; gap: calc(56px * var(--g, 1)); padding: 4px 24px 8px 44px; --g: 1; }
+.across { display: flex; gap: calc(110px + 30px * var(--g)); align-items: flex-start; } .down { display: flex; flex-direction: column; gap: calc(56px * var(--g)); }
+.across > *, .down > * { flex-basis: 0; } .down > * { flex: none !important; }
+/* the panel is raised, the CE in it lowered, cards are dark with the hue on the left */
+.process { background: var(--surfaceRaised); border-radius: 12px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 2px 0 var(--edgeShadow); padding: 12px calc(24px * var(--g)) calc(22px * var(--g)); display: flex; flex-direction: column; gap: calc(48px * var(--g)); }
+.ce { background: var(--surface); border-radius: 12px; box-shadow: inset 0 2px 0 var(--edgeShadow), inset 0 -1px 0 var(--edgeLit); padding: 12px calc(34px * var(--g)) calc(28px * var(--g)); display: flex; flex-direction: column; gap: calc(44px * var(--g)); }
+h3, h4 { margin: 0 0 calc(12px - 48px * var(--g)); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--textDim); white-space: nowrap; } h4 { margin-bottom: calc(20px - 44px * var(--g)); }
+.row { display: flex; gap: calc(34px * var(--g)); justify-content: center; align-items: flex-start; } .process > .row { gap: 140px; }
+.card { flex: 1 1 0; min-width: 118px; max-width: 280px; box-sizing: border-box; background: var(--surfaceInset); border-left: 4px solid var(--c); border-radius: 10px; padding: 7px 12px 8px; cursor: pointer; transition: opacity .1s; }
+.card b { display: block; font: 700 13px/1.5 var(--mono); color: var(--c); } .card span { display: block; color: var(--textDim); line-height: 1.35; }
+.card span + b { margin-top: 5px; } .card i { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); color: var(--textMuted); }
+.module { --c: var(--module); } .shared { --c: var(--shared); } .glue { --c: var(--glue); } .outside { --c: var(--outside); }
+.db { --c: var(--db); } .card.db { border-radius: 50% / 14px; border: 2px solid var(--c); padding: 16px 18px; text-align: center; flex: none; min-width: 170px; max-width: none; }
+.graph > .row > .card:not(.db) { flex: none; background: none; border: 2px dashed var(--border); }
+.card:hover { filter: brightness(1.15); }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+svg path { fill: none; stroke: var(--c); stroke-width: 1.7; } svg polygon { fill: var(--c); } svg .hit { stroke: transparent; stroke-width: 9; pointer-events: stroke; cursor: pointer; }
+.label { position: absolute; transform: translate(-50%, -50%); max-width: 112px; width: max-content; text-align: center; font: 700 10.5px/1.3 var(--mono); color: var(--c);
+    background: color-mix(in srgb, var(--c) 16%, var(--surface)); border-radius: 6px; padding: 2px 6px; cursor: pointer; overflow-wrap: anywhere; }
+.k-bundle { --c: var(--bundle); } svg .k-bundle path:not(.hit) { stroke-dasharray: 2 4; }
+.k-child { --c: var(--child); } .k-call { --c: var(--call); } .k-ce { --c: var(--ce); } .k-rpc { --c: var(--rpc); } .k-peer { --c: var(--peer); } .k-io { --c: var(--io); } .k-db { --c: var(--db); }
+svg .k-peer path:not(.hit) { stroke-dasharray: 6 4; }
+.hot .card, .hot .label, .hot svg g { opacity: .15; } .hot .on, .hot svg .on { opacity: 1; } svg .on path:not(.hit) { stroke-width: 2.6; }
+.inc { font: 700 10px var(--mono); font-style: normal; margin-left: 6px; padding: 1px 5px; border-radius: 6px; color: var(--i); background: color-mix(in srgb, var(--i) 16%, transparent); vertical-align: 1px; }
+.i0 { --i: var(--core); } .i1, .i2, .i3, .i4 { --i: var(--later); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin: 12px 0; }
+.note { background: var(--surfaceRaised); border-radius: 12px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 2px 0 var(--edgeShadow); padding: 10px 14px 12px; }
+.note h5 { margin: 0 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--textDim); }
+.note ul, .note ol { margin: 0; padding-left: 18px; color: var(--text); } .note li { margin: 3px 0; } .note li span { color: var(--textDim); }
+.note code { font: 12px var(--mono); color: var(--cyan); } .note b { color: var(--text); } .note .q { color: var(--hotkey); font-weight: 700; }
+.note table { border-collapse: collapse; width: 100%; } .note td { padding: 3px 8px 3px 0; vertical-align: top; border-top: 2px solid var(--border); } .note tr:first-child td { border-top: 0; } .note td:first-child { color: var(--textDim); white-space: nowrap; } .note td code { white-space: nowrap; }
+.tag { font: 700 11px var(--mono); color: var(--done); background: color-mix(in srgb, var(--done) 16%, transparent); border-radius: 999px; padding: 2px 9px; margin-left: 8px; text-transform: uppercase; letter-spacing: .06em; }
+#info { position: fixed; bottom: 12px; left: 16px; right: 16px; max-height: 140px; overflow: auto; background: var(--surfaceRaised); border-radius: 12px;
+    box-shadow: inset 0 1px 0 var(--edgeLit), 0 2px 0 var(--edgeShadow); padding: 10px 12px; white-space: pre-line; } #info b { font-family: var(--mono); }
+</style>
+<header>
+<div class="bar"><!--NAV--><button id="theme">light</button></div>
+<div class="bar"><span class="chip" style="--c: var(--module)">module: one parent or none</span><span class="chip" style="--c: var(--shared)">module: shared by 2+ parents</span><span class="chip" style="--c: var(--glue)">non-grim code</span>
+<span class="chip k-child">→ child ("exposed from": its protos passed up; "also": reached past the arrows)</span><span class="chip k-call">→ call in one process</span><span class="chip k-ce">→ ce command</span><span class="chip k-rpc">→ rpc over a socket</span><span class="chip k-peer">⇢ front ↔ back (carried by the rpc)</span><span class="chip k-db">→ its tables in a db</span><span class="chip k-io">→ files, programs, apis</span><span class="chip k-bundle">⇢ build time: a copy of the code goes into the page (not a call)</span><span class="chip" style="--c: var(--core)">core: build first</span><span class="chip" style="--c: var(--later)">+1 … +4: later increments</span></div>
+</header>
+<main>
+<!--SECTIONS-->
+</main>
+<div id="info">Hover a box or an arrow for what it connects. Click to keep it selected.</div>
+<script>
+const { nodes, edges } = /*DATA*/
+const $ = id => document.getElementById(id)
+const SVG = "http://www.w3.org/2000/svg"
+
+// ---- arrows: each is the cheapest way over a grid that goes round the cards. A parent's arrows to its
+// children share a trunk; every other arrow has its own line. Lines that run side by side stay two cells
+// (12px) apart. Where they cannot, the gaps between the cards are widened and all is routed again.
+const S = 6, PAD = 8, DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]   // cell size; right, down, left, up
+function route(graph) {
+    let best = null
+    for (const g of [1, 1.1, 1.2, 1.35, 1.5, 1.75, 2]) {
+        const t = attempt(graph, g)
+        t.cost = t.crowded + (g - 1) * 30          // wider gaps are worth it only for what they clear up
+        if (!best || t.cost < best.cost) best = t
+        if (!t.crowded || (g - 1) * 30 > best.cost) break
+    }
+    graph.style.setProperty("--g", best.g)
+    paint(graph, best)
+    graph.dataset.crowded = best.crowded
+}
+function attempt(graph, g) {
+    graph.querySelectorAll("svg, .label").forEach(x => x.remove())
+    graph.style.setProperty("--g", g)
+    const box = graph.getBoundingClientRect(), W = Math.ceil(graph.scrollWidth / S) + 2, H = Math.ceil(graph.scrollHeight / S) + 2, N = W * H
+    const rect = el => { const r = el.getBoundingClientRect(); return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height } }
+    const extra = new Float32Array(N), solid = new Uint8Array(N)
+    const each = (r, pad, f) => { for (let y = Math.max(0, Math.ceil((r.y - pad) / S)); y <= Math.min(H - 1, Math.floor((r.y + r.h + pad) / S)); y++) for (let x = Math.max(0, Math.ceil((r.x - pad) / S)); x <= Math.min(W - 1, Math.floor((r.x + r.w + pad) / S)); x++) f(y * W + x) }
+    const cards = [...graph.querySelectorAll(".card")].map(el => ({ id: el.id, ...rect(el) })), byId = Object.fromEntries(cards.map(c => [c.id, c]))
+    for (const c of cards) each(c, PAD, i => { solid[i] = 1 })
+    const heads = [...graph.querySelectorAll("h3, h4")].map(el => { const r = document.createRange(); r.selectNodeContents(el); return rect(r) })
+    for (const h of heads) each(h, 4, i => { extra[i] += 25 })
+    // what runs through a cell, [across, down]: 0 nothing, a line's number, -1 several
+    const occ = [new Int32Array(N), new Int32Array(N)], near = [new Int32Array(N), new Int32Array(N)]
+    const mark = (m, i, k) => { if (i >= 0 && i < N) m[i] = m[i] === 0 || m[i] === k ? k : -1 }
+    const lay = (way, k) => way.forEach((s, n) => {
+        const i = s >> 2
+        for (const d of new Set([s & 3, (way[n + 1] ?? s) & 3])) { mark(occ[d % 2], i, k); const o = d % 2 ? 1 : W; mark(near[d % 2], i - o, k); mark(near[d % 2], i + o, k) }
+    })
+    // cells next to a card on a side (0 right, 1 down, 2 left, 3 up), with the cost of being off its middle
+    function sides(c, allowed) {
+        const out = []
+        for (const d of allowed) {
+            const down = d % 2 === 1, len = down ? c.w : c.h, from = down ? c.x : c.y
+            const fixed = d === 0 ? Math.floor((c.x + c.w + PAD) / S) + 1 : d === 1 ? Math.floor((c.y + c.h + PAD) / S) + 1 : d === 2 ? Math.ceil((c.x - PAD) / S) - 1 : Math.ceil((c.y - PAD) / S) - 1
+            for (let k = Math.ceil((from + 10) / S); k * S <= from + len - 10; k++) {
+                const [x, y] = down ? [k, fixed] : [fixed, k]
+                if (x < 0 || y < 0 || x >= W || y >= H || solid[y * W + x]) continue
+                out.push({ i: y * W + x, d, cost: Math.abs(k * S - from - len / 2) / S * .3 })
+            }
+        }
+        return out
+    }
+    const best = new Float32Array(N * 4 + 1), from = new Int32Array(N * 4 + 1), END = N * 4
+    function find(e, key) {
+        const A = byId[e.from], B = byId[e.to], child = e.kind === "child"
+        const step = (j, a) => {     // the cost of running through cell j along axis a
+            const o = occ[a][j], n = near[a][j], x = occ[1 - a][j]
+            return 1 + extra[j] + (o === key ? -.5 : o ? 80 : 0) + (n && n !== key ? 30 : n === key && o !== key ? 2 : 0) + (x && x !== key ? 6 : 0)
+        }
+        best.fill(Infinity)
+        const goals = new Map(), heap = []
+        for (const t of sides(B, child ? [3] : [0, 1, 2, 3])) goals.set(t.i * 4 + (t.d + 2) % 4, t.cost)
+        const bx = [B.x / S, (B.x + B.w) / S], by = [B.y / S, (B.y + B.h) / S]
+        const guess = i => { const x = i % W, y = i / W | 0; const a = Math.max(bx[0] - x, 0, x - bx[1]), b = Math.max(by[0] - y, 0, y - by[1]); return a + b + (a && b ? 6 : 0) }
+        const push = (s, c, p) => {
+            if (c >= best[s]) return
+            best[s] = c; from[s] = p
+            let k = heap.length; const it = [s === END ? c : c + guess(s >> 2), s, c]; heap.push(it)
+            while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= it[0]) break; heap[k] = heap[q]; k = q } heap[k] = it
+        }
+        const pop = () => {
+            const top = heap[0], it = heap.pop(); if (!heap.length) return top
+            let k = 0
+            for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= it[0]) break; heap[k] = heap[c]; k = c }
+            heap[k] = it; return top
+        }
+        for (const s of sides(A, child ? [1] : [0, 1, 2, 3])) push(s.i * 4 + s.d, s.cost + step(s.i, s.d % 2) + (occ[s.d % 2][s.i] === key ? 0 : 4), -1)
+        while (heap.length) {
+            const [, s, c] = pop()
+            if (s === END) { const out = []; for (let p = from[END]; p !== -1; p = from[p]) out.push(p); return out.reverse() }
+            if (c > best[s] + 1e-3) continue
+            if (goals.has(s)) push(END, c + goals.get(s), s)
+            const i = s >> 2, d = s & 3, x = i % W, y = i / W | 0
+            for (let n = 0; n < 4; n++) {
+                if (n === (d + 2) % 4) continue
+                const X = x + DX[n], Y = y + DY[n]; if (X < 0 || Y < 0 || X >= W || Y >= H) continue
+                const j = Y * W + X; if (solid[j]) continue
+                push(j * 4 + n, c + step(j, n % 2) + (n !== d ? 6 + (occ[n % 2][i] && occ[n % 2][i] !== key ? 80 : 0) + (near[n % 2][i] && near[n % 2][i] !== key ? 30 : 0) : 0), s)
+            }
+        }
+        return null
+    }
+    const mine = Object.entries(edges).filter(([, e]) => e.app === +graph.dataset.app && !e.also)
+    const far = e => { const a = byId[e.from], b = byId[e.to]; return Math.abs(a.x + a.w / 2 - b.x - b.w / 2) + Math.abs(a.y - b.y) }
+    const trunks = new Map()
+    const lines = mine.sort((p, q) => (p[1].kind !== "child") - (q[1].kind !== "child") || far(p[1]) - far(q[1])).map(([id, e], n) => {
+        const t = e.kind === "child" ? e.from : id
+        if (!trunks.has(t)) trunks.set(t, trunks.size + 1)
+        return { id, e, key: trunks.get(t), way: null }
+    })
+    const relay = skip => { for (const m of [...occ, ...near]) m.fill(0); for (const l of lines) if (l.way && l !== skip) lay(l.way, l.key) }
+    // once in order, then the tight ones again now that all the others are there
+    const tight = l => l.way.reduce((n, s) => { const i = s >> 2, a = (s & 3) % 2; return n + (occ[a][i] === -1 || (near[a][i] && near[a][i] !== l.key) ? 1 : 0) }, 0)
+    for (const l of lines) { l.way = find(l.e, l.key); if (l.way) lay(l.way, l.key); else console.error("no way for", l.e) }
+    const ok = lines.filter(l => l.way)
+    for (let round = 0; round < 3 && ok.some(tight); round++) for (const l of ok) if (tight(l)) { relay(l); l.way = find(l.e, l.key); lay(l.way, l.key) }
+    let crowded = ok.reduce((n, l) => n + tight(l), 0)
+    // the corners, and both ends moved onto the cards
+    const at = s => [(s >> 2) % W * S, ((s >> 2) / W | 0) * S], edgeOf = (c, d, [x, y]) => d === 0 ? [c.x + c.w, y] : d === 1 ? [x, c.y + c.h] : d === 2 ? [c.x, y] : [x, c.y]
+    for (const l of lines) if (l.way) {
+        const { way, e } = l
+        l.pts = [edgeOf(byId[e.from], way[0] & 3, at(way[0]))]
+        way.forEach((s, k) => { if (k && (s & 3) !== (way[k - 1] & 3)) l.pts.push(at(way[k - 1])) })
+        l.pts.push(edgeOf(byId[e.to], ((way.at(-1) & 3) + 2) % 4, at(way.at(-1))))
+    }
+    // labels: where they cover no card, title, label or other line
+    const taken = [...cards, ...heads], labels = []
+    for (const l of lines) {
+        if (!l.e.label || !l.pts) continue
+        const el = document.createElement("div")
+        el.className = "label k-" + l.e.kind; el.textContent = l.e.label; graph.append(el)
+        const w = el.offsetWidth, h = el.offsetHeight
+        let pick = null
+        for (let k = 1; k < l.pts.length; k++) {
+            const [p, q] = [l.pts[k - 1], l.pts[k]], len = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1])
+            for (let t = 12; t < len - 8; t += 10) {
+                const x = p[0] + (q[0] - p[0]) * t / len, y = p[1] + (q[1] - p[1]) * t / len, r = { x: x - w / 2, y: y - h / 2, w, h }
+                const over = taken.some(c => r.x < c.x + c.w + 3 && c.x < r.x + w + 3 && r.y < c.y + c.h + 3 && c.y < r.y + h + 3) || r.x < 0 || r.x + w > box.width
+                let others = 0
+                each(r, 2, i => { for (const a of [0, 1]) if (occ[a][i] && occ[a][i] !== l.key) others++ })
+                const score = (over ? 1000 : 0) + others * 12 + Math.abs(t / len - .5) * 20 - Math.min(len, 200) / 20
+                if (!pick || score < pick.score) pick = { score, x, y, r, bad: over || others > 0 }
+            }
+        }
+        el.remove()
+        if (!pick) { const [p, q] = l.pts, x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; pick = { x, y, r: { x: x - w / 2, y: y - h / 2, w, h }, bad: true } }
+        if (pick.bad) crowded += 5
+        taken.push(pick.r); labels.push({ l, ...pick })
+    }
+    return { g, crowded, lines, labels }
+}
+function paint(graph, { lines, labels }) {
+    const svg = document.createElementNS(SVG, "svg")
+    graph.append(svg)
+    for (const l of lines) if (l.pts) draw(svg, l.id, l.e, l.pts)
+    for (const { l, x, y } of labels) {
+        const el = document.createElement("div")
+        el.className = "label k-" + l.e.kind; el.dataset.edge = l.id; el.textContent = l.e.label
+        el.style.left = x + "px"; el.style.top = y + "px"; graph.append(el)
+    }
+    graph.querySelectorAll(".card, .label, svg g").forEach(listen)
+}
+function draw(svg, id, e, pts) {
+    const g = document.createElementNS(SVG, "g"); g.setAttribute("class", "k-" + e.kind); g.dataset.edge = id
+    const toward = (p, q, n) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, k = Math.min(n, l / 2) / l; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] }
+    let d = `M${pts[0]}`
+    for (let k = 1; k < pts.length - 1; k++) d += `L${toward(pts[k], pts[k - 1], 6)}Q${pts[k]} ${toward(pts[k], pts[k + 1], 6)}`
+    d += `L${pts.at(-1)}`
+    for (const c of ["", "hit"]) { const p = document.createElementNS(SVG, "path"); p.setAttribute("d", d); p.setAttribute("class", c); g.append(p) }
+    const head = (tip, back) => {
+        const l = Math.hypot(tip[0] - back[0], tip[1] - back[1]) || 1, u = [(tip[0] - back[0]) / l, (tip[1] - back[1]) / l], b = [tip[0] - u[0] * 8, tip[1] - u[1] * 8]
+        const t = document.createElementNS(SVG, "polygon"); t.setAttribute("points", `${tip} ${b[0] - u[1] * 4},${b[1] + u[0] * 4} ${b[0] + u[1] * 4},${b[1] - u[0] * 4}`); g.append(t)
+    }
+    head(pts.at(-1), pts.at(-2)); if (e.both) head(pts[0], pts[1])
+    svg.append(g)
+}
+
+// ---- hover
+const info = $("info"), hint = info.textContent
+let pinned = null
+const keyOf = el => el.dataset.edge ?? el.id
+function clear() {
+    document.querySelectorAll(".hot").forEach(s => s.classList.remove("hot"))
+    document.querySelectorAll(".on").forEach(e => e.classList.remove("on"))
+    info.textContent = hint
+}
+const say = e => `${nodes[e.from].name} ${e.both ? "↔" : "→"} ${nodes[e.to].name}  [${e.kind}] ${e.label}`
+function show(el) {
+    clear()
+    const key = keyOf(el), n = nodes[key]
+    el.closest(".graph").classList.add("hot"); el.classList.add("on")
+    const hit = Object.entries(edges).filter(([id, e]) => id === key || e.from === key || e.to === key)
+    for (const [id, e] of hit) for (const x of [$(e.from), $(e.to), ...document.querySelectorAll(`[data-edge="${id}"]`)]) x.classList.add("on")
+    const b = document.createElement("b")
+    b.textContent = n ? n.name : say(edges[key])
+    const all = hit.map(h => h[1]), kids = all.filter(e => e.kind === "child"), links = all.filter(e => e.kind !== "child")
+    const names = (xs, f) => xs.map(x => nodes[f(x)].name).join(", ") || "none"
+    info.replaceChildren(b, !n ? "" :
+        (kids.length ? `\nparents: ${names(kids.filter(e => e.to === key), e => e.from)}  |  children: ${names(kids.filter(e => e.from === key), e => e.to)}` : "")
+        + links.map(e => "\n" + say(e)).join("") + "\n" + n.desc)
+}
+function listen(el) {
+    el.onmouseenter = () => { if (!pinned) show(el) }
+    el.onmouseleave = () => { if (!pinned) clear() }
+    el.onclick = e => { e.stopPropagation(); const k = keyOf(el); pinned = pinned === k ? null : k; show(el) }
+}
+const button = $("theme")
+button.onclick = e => {
+    e.stopPropagation()
+    const root = document.documentElement, next = button.textContent
+    button.textContent = root.dataset.theme
+    root.dataset.theme = next
+}
+document.onclick = () => { pinned = null; clear() }
+// one graph at a time, so the page answers in between
+let timer, run = 0
+async function routeAll() {
+    const me = ++run
+    pinned = null; clear()
+    for (const g of document.querySelectorAll(".graph")) { await new Promise(r => setTimeout(r)); if (me !== run) return; route(g) }
+}
+document.fonts.ready.then(routeAll)
+window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(routeAll, 150) })
+</script>

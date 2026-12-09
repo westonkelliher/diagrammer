@@ -1,0 +1,61 @@
+# Format.problem: why a value is not a diagram, in words for the user; null when it is one
+
+# a new diagram as this version writes it, and a version 1 file
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> null
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff", "#11223380"], "current": 1, "snap_counter": 2, "next_id": 6, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#11223380", "width": 4, "fill": "tint", "radius": 0, "dashed": true}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 360, "y": 150}, "c2": {"x": 440, "y": 150}, "p3": {"x": 500, "y": 150}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "calls", "label_off": {"x": 0, "y": -30}}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}, {"id": 5, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#ffffff", "width": 6}]}, {"id": 1, "name": "after", "elements": [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}]}]}}
+> null
+Format.problem {"file": {"format": "diagrammer", "version": 1, "current": 1, "snapshots": [{"name": "first", "elements": [{"type": "box", "id": 1, "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233"}, {"type": "line", "id": 2, "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 5}, "c2": {"x": 30, "y": 10}, "m": {"x": 50, "y": 25}, "c3": {"x": 70, "y": 35}, "c4": {"x": 90, "y": 40}, "p3": {"x": 100, "y": 50}, "color": "#000000", "width": 4, "label": "calls", "labelOff": {"x": 5, "y": -7}, "from_box": 1, "to_box": null}]}, {"name": "second", "elements": [{"type": "box", "id": 1, "x": 10, "y": 220, "w": 100, "h": 50, "color": "#112233"}, {"type": "text", "id": 3, "x": 5, "y": 6, "text": "hi", "color": "#000000"}]}]}}
+> null
+
+# not a diagrammer file: not an object, no format, another format, no version, a version that is no number from 1 up
+Format.problem {"file": {"hello": 1}}
+> "not a diagrammer file"
+Format.problem {"file": [1, 2, 3]}
+> "not a diagrammer file"
+Format.problem {"file": 7}
+> "not a diagrammer file"
+Format.problem {"file": "diagrammer"}
+> "not a diagrammer file"
+Format.problem {"file": null}
+> "not a diagrammer file"
+Format.problem {"file": {"format": "sketch", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> "not a diagrammer file"
+Format.problem {"file": {"format": "diagrammer", "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> "not a diagrammer file"
+Format.problem {"file": {"format": "diagrammer", "version": 0, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> "not a diagrammer file"
+Format.problem {"file": {"format": "diagrammer", "version": "2", "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> "not a diagrammer file"
+
+# a newer version says which; that comes before a look at its snapshots
+Format.problem {"file": {"format": "diagrammer", "version": 3, "snapshots": []}}
+> "version 3 is newer than this diagrammer"
+Format.problem {"file": {"format": "diagrammer", "version": 12, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}}
+> "version 12 is newer than this diagrammer"
+
+# no snapshots: missing, not a list, empty
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": []}}
+> "no snapshots"
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1}}
+> "no snapshots"
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": {"0": []}}}
+> "no snapshots"
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": []}}
+> "no snapshots"
+
+# an element without something it must have: which snapshot, which element (places from 0), which type, which field
+Format.problem {"file": {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff", "#11223380"], "current": 1, "snap_counter": 2, "next_id": 7, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#11223380", "width": 4, "fill": "tint", "radius": 0, "dashed": true}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 360, "y": 150}, "c2": {"x": 440, "y": 150}, "p3": {"x": 500, "y": 150}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "calls", "label_off": {"x": 0, "y": -30}}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}, {"id": 5, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#ffffff", "width": 6}]}, {"id": 1, "name": "after", "elements": [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}, {"id": 6, "type": "box", "x": 1, "y": 2, "h": 4, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}]}}
+> "snapshot 1, element 2: a box without w"
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "line", "id": 1, "p0": {"x": 0, "y": 0}, "c1": {"x": 1, "y": 1}, "c2": {"x": 2, "y": 2}, "color": "#000000"}]}]}}
+> "snapshot 0, element 0: a line without p3"
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "text", "id": 1, "x": 0, "y": 0, "text": "a"}, {"type": "text", "id": 2, "x": 0, "y": 0}]}]}}
+> "snapshot 0, element 1: a text without text"
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "brush", "id": 1, "color": "#000000"}]}]}}
+> "snapshot 0, element 0: a brush without points"
+# the id comes first
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [{"type": "box", "y": 0, "h": 5}]}]}}
+> "snapshot 0, element 0: a box without id"
+# the first element that is wrong is the one named
+Format.problem {"file": {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": []}, {"name": "b", "elements": [{"type": "box", "id": 1, "x": 0, "y": 0, "w": 1}, {"type": "box", "id": 2}]}]}}
+> "snapshot 1, element 0: a box without h"

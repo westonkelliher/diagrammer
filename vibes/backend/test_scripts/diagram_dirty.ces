@@ -1,0 +1,76 @@
+# Diagram: dirty means the document is not the one saved. Selecting and showing never make it dirty.
+
+Diagram.new_diagram
+Diagram.is_dirty
+> false
+
+# a change of the document makes it dirty; undoing it makes it clean again
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.is_dirty
+> true
+
+# mark_saved: the present is the saved state, and the path is the file's
+Diagram.mark_saved {"path": "/tmp/diagrams/mine.json"}
+Diagram.is_dirty
+> false
+Diagram.file_path
+> "/tmp/diagrams/mine.json"
+# saving is no step and leaves the history
+Diagram.undo_label
+> "add box"
+
+# selecting is a step but not a change of the document
+Diagram.select {"ids": [], "mode": "set"}
+Diagram.undo_label
+> "select"
+Diagram.is_dirty
+> false
+# undoing and redoing it neither
+Diagram.undo
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.is_dirty
+> false
+
+# undoing past the saved state is dirty (the file holds the box), and redoing back to it is clean
+Diagram.undo
+Diagram.undo
+Diagram.elements
+> []
+Diagram.is_dirty
+> true
+Diagram.redo
+Diagram.is_dirty
+> false
+
+# a new step is a new revision even when the document looks the same as the saved one
+Diagram.undo
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Diagram.is_dirty
+> true
+Diagram.mark_saved {"path": "/tmp/diagrams/mine.json"}
+Diagram.is_dirty
+> false
+
+# a new snapshot changes the document; showing another one does not
+Diagram.new_snapshot
+Diagram.is_dirty
+> true
+Diagram.mark_saved {"path": "/tmp/diagrams/other.json"}
+Diagram.file_path
+> "/tmp/diagrams/other.json"
+Diagram.select_snapshot {"id": 0}
+Diagram.is_dirty
+> false
+Diagram.undo
+Diagram.is_dirty
+> false

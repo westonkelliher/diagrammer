@@ -1,0 +1,206 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// The shape checks of the document's data, shared by the modules that take it whole: Elements,
+// Snapshots, Palette (their set_all), Doc (set_state checks everything before it changes anything)
+// and Format (a file it calls a diagram must be one Doc takes). Not a module. Everything is pure:
+// a *_problem function gives null for a good value, else what is wrong with it, in words.
+import { isObj, isStr, isBool, isNum, isCount, isPoint, isHex, copy } from "./_util.ts"
+import type { Element, All } from "./_elements.ts"
+import type { Row } from "./_snapshots.ts"
+import type { DocState } from "./_doc.ts"
+
+// what a new element starts with (specs/elements.ts state): Elements adds with these, Format fills
+// a field a file's element lacks with them
+export const DRAW_WIDTH = 6
+export const TEXT_SIZE = 38
+export const BOX_RADIUS = 6
+export const DEFAULT_COLOR = "#000000"
+
+// a new diagram's page and palette (specs/doc.ts, specs/palette.ts): document data, not colors of the application
+export const PAGE_W = 1600
+export const PAGE_H = 900
+export const NEW_PALETTE = ["#000000", "#ffffff"]
+
+// -- the fields of each element type, in the order of specs/elements.ts -- //
+const isSize = (x: unknown): boolean => isNum(x) && x >= 0
+const isFill = (x: unknown): boolean => x === "none" || x === "tint" || x === "solid"
+const isPointOrNull = (x: unknown): boolean => x === null || isPoint(x)
+export function isStroke(x: unknown): x is [number, number][] {
+    if (!Array.isArray(x)) return false
+    for (const p of x) {
+        if (!Array.isArray(p) || p.length !== 2 || !isNum(p[0]) || !isNum(p[1])) return false
+    }
+    return true
+}
+const isFilledStroke = (x: unknown): boolean => isStroke(x) && x.length > 0
+
+type Field = { key: string, good: (x: unknown) => boolean }
+const BOX_FIELDS: Field[] = [
+    { key: "id", good: isCount }, { key: "type", good: x => x === "box" },
+    { key: "x", good: isNum }, { key: "y", good: isNum }, { key: "w", good: isSize }, { key: "h", good: isSize },
+    { key: "color", good: isHex }, { key: "width", good: isSize }, { key: "fill", good: isFill },
+    { key: "radius", good: isSize }, { key: "dashed", good: isBool },
+]
+const TEXT_FIELDS: Field[] = [
+    { key: "id", good: isCount }, { key: "type", good: x => x === "text" },
+    { key: "x", good: isNum }, { key: "y", good: isNum }, { key: "text", good: isStr },
+    { key: "color", good: isHex }, { key: "size", good: isSize }, { key: "bold", good: isBool },
+]
+const LINE_FIELDS: Field[] = [
+    { key: "id", good: isCount }, { key: "type", good: x => x === "line" },
+    { key: "p0", good: isPoint }, { key: "c1", good: isPoint }, { key: "c2", good: isPoint }, { key: "p3", good: isPoint },
+    { key: "color", good: isHex }, { key: "width", good: isSize },
+    { key: "kickback", good: isBool }, { key: "dashed", good: isBool },
+    { key: "label", good: isStr }, { key: "label_off", good: isPointOrNull },
+]
+const BRUSH_FIELDS: Field[] = [
+    { key: "id", good: isCount }, { key: "type", good: x => x === "brush" },
+    { key: "points", good: isFilledStroke }, { key: "color", good: isHex }, { key: "width", good: isSize },
+]
+
+// the fields of an element type and how a problem calls one of it ("a box": "a <type>", specs/format.ts); null for no such type
+function fields_of(type: unknown): { fields: Field[], a: string } | null {
+    if (type === "box") return { fields: BOX_FIELDS, a: "a box" }
+    else if (type === "text") return { fields: TEXT_FIELDS, a: "a text" }
+    else if (type === "line") return { fields: LINE_FIELDS, a: "a line" }
+    else if (type === "brush") return { fields: BRUSH_FIELDS, a: "a brush" }
+    else return null
+}
+
+// why <el> is not a whole element of its type ("a box without w", "a line with a bad color"); null when it is one
+export function element_problem(el: unknown): string | null {
+    if (!isObj(el)) return "not an element"
+    if (el.type === undefined) return "an element without type"
+    const of = fields_of(el.type)
+    if (of === null) return `an element of the unknown type ${JSON.stringify(el.type)}`
+    for (const field of of.fields) {
+        if (el[field.key] === undefined) return `${of.a} without ${field.key}`
+        if (!field.good(el[field.key])) return `${of.a} with a bad ${field.key}`
+    }
+    return null
+}
+
+// a copy of a whole element holding exactly the fields of its type, in the order of specs/elements.ts
+export function canon_element(el: Element): Element {
+    const of = fields_of(el.type)
+    if (of === null) return copy(el)
+    const out: Record<string, unknown> = {}
+    for (const field of of.fields) {
+        out[field.key] = copy((el as Record<string, unknown>)[field.key])
+    }
+    return out as Element
+}
+
+// how an err names an element of a list: by its id, or by its place in the list (from 0) when it has none
+export function element_name(el: unknown, place: number): string {
+    if (isObj(el) && isCount(el.id)) return `element ${el.id}`
+    return `the element at place ${place}`
+}
+
+// a key of by_snapshot or names: a snapshot id as JSON writes it ("0", "12")
+const isIdKey = (key: string): boolean => /^(0|[1-9][0-9]*)$/.test(key)
+
+// why <all> is not what Elements.set_all takes; null when it is
+export function all_problem(all: unknown): string | null {
+    if (!isObj(all)) return "elements must be { by_snapshot, next_id }"
+    if (!isCount(all.next_id)) return "next_id must be a whole number"
+    if (!isObj(all.by_snapshot)) return "by_snapshot must be an object of element lists"
+    for (const key of Object.keys(all.by_snapshot)) {
+        if (!isIdKey(key)) return `${JSON.stringify(key)} is not a snapshot id`
+        const list = all.by_snapshot[key]
+        if (!Array.isArray(list)) return `snapshot ${key}: its elements are not a list`
+        const seen: number[] = []
+        for (let i = 0; i < list.length; i++) {
+            const el = list[i]
+            const problem = element_problem(el)
+            if (problem !== null) return `snapshot ${key}, ${element_name(el, i)}: ${problem}`
+            if (seen.includes(el.id)) return `snapshot ${key}: the id ${el.id} is used twice`
+            if (el.id >= all.next_id) return `snapshot ${key}: the id ${el.id} is not below next_id (${all.next_id})`
+            seen.push(el.id)
+        }
+    }
+    return null
+}
+
+// why <row> is not what Snapshots.set_all takes; null when it is
+export function row_problem(row: unknown): string | null {
+    if (!isObj(row)) return "snapshots must be { order, names, current, counter }"
+    if (!Array.isArray(row.order)) return "order must be a list of snapshot ids"
+    if (row.order.length === 0) return "no snapshots"
+    if (!isCount(row.counter)) return "the snapshot counter must be a whole number"
+    const seen: number[] = []
+    for (const id of row.order) {
+        if (!isCount(id)) return `${JSON.stringify(id)} is not a snapshot id`
+        if (seen.includes(id)) return `the snapshot id ${id} is used twice`
+        if (id >= row.counter) return `the snapshot id ${id} is not below the counter (${row.counter})`
+        seen.push(id)
+    }
+    if (!isObj(row.names)) return "names must be an object of names by snapshot id"
+    for (const id of row.order) {
+        if (!isStr(row.names[id])) return `snapshot ${id} has no name`
+    }
+    for (const key of Object.keys(row.names)) {
+        if (!seen.includes(Number(key)) || !isIdKey(key)) return `a name for ${JSON.stringify(key)}, which is not a snapshot of the row`
+    }
+    if (!seen.includes(row.current)) return `the current snapshot (${JSON.stringify(row.current)}) is not in the row`
+    return null
+}
+
+// why <colors> is not what Palette.set_all takes; null when it is
+export function palette_problem(colors: unknown): string | null {
+    if (!Array.isArray(colors)) return "the palette must be a list of colors"
+    if (colors.length === 0) return "the palette is empty"
+    for (const color of colors) {
+        if (!isHex(color)) return `the palette color ${JSON.stringify(color)} is not a Hex`
+    }
+    return null
+}
+
+// why <state> is not what Doc.set_state takes; null when it is
+export function state_problem(state: unknown): string | null {
+    if (!isObj(state)) return "a document must be { page, palette, snapshots, elements }"
+    if (!isObj(state.page) || !isNum(state.page.w) || !isNum(state.page.h) || state.page.w <= 0 || state.page.h <= 0) {
+        return "the page must be { w, h }, both above 0"
+    }
+    const palette = palette_problem(state.palette)
+    if (palette !== null) return palette
+    const row = row_problem(state.snapshots)
+    if (row !== null) return row
+    const all = all_problem(state.elements)
+    if (all !== null) return all
+    // the snapshots that have elements are exactly the snapshots of the row
+    const order: number[] = state.snapshots.order
+    for (const id of order) {
+        if (state.elements.by_snapshot[id] === undefined) return `snapshot ${id} has no list of elements`
+    }
+    for (const key of Object.keys(state.elements.by_snapshot)) {
+        if (!order.includes(Number(key))) return `elements for snapshot ${key}, which is not in the row`
+    }
+    return null
+}
+
+// <all> with every element in canonical form (canon_element); <all> must have no all_problem
+export function canon_all(all: All): All {
+    const by_snapshot: Record<number, Element[]> = {}
+    for (const key of Object.keys(all.by_snapshot)) {
+        const id = Number(key)
+        by_snapshot[id] = all.by_snapshot[id].map(canon_element)
+    }
+    return { by_snapshot, next_id: all.next_id }
+}
+
+// a copy of <row> holding exactly its four members; <row> must have no row_problem
+export function canon_row(row: Row): Row {
+    const names: Record<number, string> = {}
+    for (const id of row.order) names[id] = row.names[id]
+    return { order: [...row.order], names, current: row.current, counter: row.counter }
+}
+
+// a copy of <state> in canonical form; <state> must have no state_problem
+export function canon_state(state: DocState): DocState {
+    return {
+        page: { w: state.page.w, h: state.page.h },
+        palette: [...state.palette],
+        snapshots: canon_row(state.snapshots),
+        elements: canon_all(state.elements),
+    }
+}

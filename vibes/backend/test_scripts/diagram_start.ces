@@ -1,0 +1,71 @@
+# Diagram: before there is a diagram, and what a new one is
+
+# nothing can be done before new_diagram or load_diagram
+Diagram.is_started
+> false
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+! *no diagram yet*
+Diagram.select {"ids": [], "mode": "set"}
+! *no diagram yet*
+Diagram.new_snapshot
+! *no diagram yet*
+Diagram.undo
+! *
+Diagram.redo
+! *
+
+# a new diagram: started, clean, no file, nothing to undo, nothing selected, one empty snapshot
+Diagram.new_diagram
+Diagram.is_started
+> true
+Diagram.is_dirty
+> false
+Diagram.file_path
+> null
+Diagram.can_undo
+> false
+Diagram.can_redo
+> false
+Diagram.undo_label
+> ""
+Diagram.selected
+> []
+Diagram.elements
+> []
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Diagram.current_snapshot
+> 0
+Diagram.palette
+> ["#000000", "#ffffff"]
+Diagram.page
+> {"w": 1600, "h": 900}
+
+# its file text is that of an empty version 2 file
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"
+
+# a picture of a snapshot answers; of one that is not there, not
+Diagram.snapshot_svg {"id": 0}
+Diagram.snapshot_svg {"id": 9}
+! *
+
+# new_diagram over work: everything is new again, the history too
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.mark_saved {"path": "/tmp/some.json"}
+Diagram.add_box {"rect": {"x": 500, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.new_diagram
+Diagram.elements
+> []
+Diagram.selected
+> []
+Diagram.can_undo
+> false
+Diagram.is_dirty
+> false
+Diagram.file_path
+> null
+# ids start again
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.last_added
+> [1]

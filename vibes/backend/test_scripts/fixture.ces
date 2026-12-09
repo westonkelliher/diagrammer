@@ -1,0 +1,28 @@
+# Fixture: a JSON file read as though it were an argument, pinned by the hash of its content.
+# Run from backend/: the paths are relative to the working directory.
+
+# the right hash: the value in the file, and the same again
+Fixture.read {"path": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+> {"hello": 1}
+Fixture.read {"path": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+> {"hello": 1}
+Fixture.read {"path": "fixtures/empty_v2.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+> {"format": "diagrammer", "version": 2, "page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "current": 0, "snap_counter": 1, "next_id": 1, "snapshots": [{"id": 0, "name": "snapshot_0", "elements": []}]}
+
+# the hash of another content: the wrong fixture, and the message shows the first 12 characters of both
+Fixture.read {"path": "fixtures/not_a_diagram.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *fixture fixtures/not_a_diagram.json: hash is 588bc3e7a9f4, expected 000000000000*
+Fixture.read {"path": "fixtures/not_a_diagram.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+! *fixture fixtures/not_a_diagram.json: hash is 588bc3e7a9f4, expected f3f34c5e21e6*
+
+# no such file
+Fixture.read {"path": "fixtures/no_such_file.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *fixture fixtures/no_such_file.json: no such file*
+
+# the right hash of a file that is not JSON
+Fixture.read {"path": "fixtures/not_json.txt", "hash": "ce597ce1165d71bc6730406a4eee3e2d61d34e88a99242ada21abfe92a29c580"}
+! *fixture fixtures/not_json.txt: not JSON*
+
+# "~" is not expanded: this is a path that does not exist
+Fixture.read {"path": "~/fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+! *no such file*

@@ -1,0 +1,50 @@
+# Diagram.select: a select that leaves the same set selected is no step
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_box {"rect": {"x": 500, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+# selected: [2]. One real step:
+Diagram.select {"ids": [1], "mode": "set"}
+
+# the same again, adding what is selected, subtracting what is not, deselecting nothing: no step each
+Diagram.select {"ids": [1], "mode": "set"}
+Diagram.select {"ids": [1], "mode": "add"}
+Diagram.select {"ids": [2], "mode": "subtract"}
+Diagram.select {"ids": [], "mode": "add"}
+Diagram.select {"ids": [], "mode": "toggle"}
+Diagram.selected
+> [1]
+# so one undo is back before the real one
+Diagram.undo
+Diagram.selected
+> [2]
+Diagram.undo_label
+> "add box"
+Diagram.redo
+
+# the same set in another order is no change either
+Diagram.select {"ids": [1, 2], "mode": "set"}
+Diagram.select {"ids": [2, 1], "mode": "set"}
+Diagram.undo
+Diagram.selected
+> [1]
+
+# deselecting when nothing is selected is no step
+Diagram.select {"ids": [], "mode": "set"}
+Diagram.undo_label
+> "select"
+Diagram.select {"ids": [], "mode": "set"}
+Diagram.undo
+Diagram.selected
+> [1]
+
+# a no-step select keeps what could be redone
+Diagram.can_redo
+> true
+Diagram.select {"ids": [1], "mode": "set"}
+Diagram.can_redo
+> true
+# a real one forgets it
+Diagram.select {"ids": [2], "mode": "set"}
+Diagram.can_redo
+> false

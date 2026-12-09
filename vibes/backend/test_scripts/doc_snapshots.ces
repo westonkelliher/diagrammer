@@ -1,0 +1,51 @@
+# Doc: snapshots hold their own elements
+
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#000000"}
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Doc.current_snapshot
+> 0
+
+# new_snapshot: last in the row, current, with a copy of the elements, ids kept
+Doc.new_snapshot
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}]
+Doc.current_snapshot
+> 1
+Doc.has_snapshot {"id": 1}
+> true
+Doc.has_snapshot {"id": 2}
+> false
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}]
+
+# a verb works on the current snapshot only
+Doc.move {"ids": [1], "dx": 0, "dy": 300}
+Doc.remove {"ids": [2]}
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 10, "h": 10}, "color": "#000000"}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "box", "x": 0, "y": 0, "w": 10, "h": 10, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Doc.elements_of {"snapshot": 0}
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}]
+
+# select_snapshot: the other one is the current one, as it was left
+Doc.select_snapshot {"id": 0}
+Doc.current_snapshot
+> 0
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}]
+Doc.has_element {"id": 3}
+> false
+Doc.elements_of {"snapshot": 1}
+> [{"id": 1, "y": 400}, {"id": 3}]
+
+# a snapshot made from this one copies this one, and ids go on from the diagram's counter
+Doc.new_snapshot
+Doc.current_snapshot
+> 2
+Doc.elements
+> [{"id": 1, "y": 100}, {"id": 2}]
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 10, "h": 10}, "color": "#000000"}
+Doc.last_added
+> [4]

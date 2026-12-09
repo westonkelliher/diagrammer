@@ -1,0 +1,33 @@
+/* created: 2026-12-09, last_edited: 2026-12-09, author: claude. not reviewed by weston */
+/* theme.css: every color the application uses. Trio tokens (~/prompts/trio-style-guide.md): dark is the default, light is the same roles with other values. */
+/* An element's color is document data and is never here. */
+:root {
+  --canvas: #14171c; --surface: #1b1f26; --surfaceRaised: #212630; --surfaceInset: #111418;
+  --edgeLit: #2d3441; --edgeShadow: #0a0c0f; --border: #2a303a; --rowHover: #242a35;
+  --text: #e6ebf0; --textDim: #9aa4b1; --textMuted: #5f6977;
+  --accent: #6fcf3a; --accentLip: #4a9a24; --accentText: #0d1a06;
+  --secondary: #2f3744; --secondaryLip: #1b2029; --secondaryText: #e6ebf0;
+  --danger: #f2705f; --dangerBg: #2c1b18; --pending: #e0a23c; --done: #4fc97a; --failed: #f2705f;
+  --info: #5f97ff; --infoBg: #181d29;
+  --hotkey: #f5c84b; --hotkeyBg: #2b2412; --toastBg: #232934; --toastBorder: #323a47;
+  /* the tools the application lays over a diagram: selection, marquee, handles */
+  --select: #2f7cf6; --selectFill: rgba(47, 124, 246, 0.08); --handle: #ffffff;
+  /* behind a swatch, so a color's alpha shows */
+  --checkA: #ffffff; --checkB: #c9cfd8;
+  /* the paper of a diagram: white in both themes. It is the diagram's, not the theme's; it is here only because
+     Render leaves the paper and the edges to the page's css (classes page, halo) and the vsj carries no paper color */
+  --page: #ffffff; --pageHalo: #ffffff; --pageShadow: #0a0c0f;
+  --sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  --canvas: #eef0f3; --surface: #f8f9fb; --surfaceRaised: #ffffff; --surfaceInset: #e6e9ee;
+  --edgeLit: #ffffff; --edgeShadow: #c9cfd8; --border: #d9dee6; --rowHover: #e9edf3;
+  --text: #2a2f37; --textDim: #5f6b7a; --textMuted: #98a2b0;
+  --accent: #58cc02; --accentLip: #46a302; --accentText: #ffffff;
+  --secondary: #ffffff; --secondaryLip: #c9cfd8; --secondaryText: #2a2f37;
+  --danger: #d93a2b; --dangerBg: #fdebe8; --pending: #d97706; --done: #1f9d55; --failed: #d93a2b;
+  --info: #2f7cf6; --infoBg: #eaf1fd;
+  --hotkey: #7a5500; --hotkeyBg: #fdf0c2; --toastBg: #ffffff; --toastBorder: #d9dee6;
+  --pageShadow: #c9cfd8;
+}

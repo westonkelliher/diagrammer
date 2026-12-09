@@ -1,0 +1,59 @@
+# Vsj: the standard protos: a base and a working copy, and the patch between them
+
+# nothing has changed yet
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {"file": {"name": null, "path": null, "dirty": false}, "history": {"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""},
+> "snapshots": {"order": [], "current": 0, "by_id": {}}, "palette": {"colors": [], "current": "#000000"}, "tools": {"tool": "move"},
+> "canvas": {"w": 1600, "h": 900, "order": [], "elements": {}, "selected": []}, "diagrams": {"dir": "", "files": []}, "notif": {"n": 0, "text": "", "kind": "info"}}
+
+# is_event_allowed: an event that is in an _events array, and one that is in none.
+# (no event of the core is ever switched off, so this is the only place the proto can be seen to say no)
+Vsj.is_event_allowed {"event_name": "undo"}
+> true
+Vsj.is_event_allowed {"event_name": "add_box"}
+> true
+Vsj.is_event_allowed {"event_name": "load_diagram"}
+> true
+Vsj.is_event_allowed {"event_name": "select_snapshot"}
+> true
+Vsj.is_event_allowed {"event_name": "take_tool"}
+> true
+Vsj.is_event_allowed {"event_name": "pick_color"}
+> true
+Vsj.is_event_allowed {"event_name": "launch_rocket"}
+> false
+Vsj.is_event_allowed {"event_name": ""}
+> false
+Vsj.is_event_allowed {"event_name": "_events"}
+> false
+
+# a change shows in the working copy and in the diff, until it is settled
+Vsj.show_tool {"tool": "box"}
+Vsj.get_full_vsj
+> {"tools": {"tool": "box"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/tools/tool", "value": "box"}]
+Vsj.get_diff
+> [{"op": "replace", "path": "/tools/tool", "value": "box"}]
+Vsj.settle_diff
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {"tools": {"tool": "box"}}
+
+# discard_diff: the working copy is the base again
+Vsj.show_tool {"tool": "line"}
+Vsj.notify {"text": "gone", "kind": "danger"}
+Vsj.discard_diff
+Vsj.get_diff
+> []
+Vsj.get_full_vsj
+> {"tools": {"tool": "box"}, "notif": {"n": 0, "text": "", "kind": "info"}}
+
+# a change back to what the base has is no change
+Vsj.show_tool {"tool": "line"}
+Vsj.show_tool {"tool": "box"}
+Vsj.get_diff
+> []

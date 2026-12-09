@@ -1,0 +1,136 @@
+/* created: 2026-12-09, last_edited: 2026-12-09, author: claude. not reviewed by weston */
+/* app.css: layout and components, trio style. Every color is a variable of theme.css. From v1's app.css, without the parts of later increments. */
+/* the diagram's font: the same two files TextMetrics' width table was made from (vibes/fonts/dm-sans) */
+@font-face { font-family: 'DM Sans'; font-weight: 400; font-style: normal; font-display: block; src: url('/fonts/dm-sans/DMSans-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'DM Sans'; font-weight: 700; font-style: normal; font-display: block; src: url('/fonts/dm-sans/DMSans-Bold.ttf') format('truetype'); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+button, input, textarea { font: inherit; color: inherit; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; } ::-webkit-scrollbar-track { background: transparent; }
+.mono { font-family: var(--mono); }
+.spacer { flex: 1; }
+[hidden] { display: none !important; }
+
+.panel { background: var(--surfaceRaised); border-radius: 12px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 2px 0 var(--edgeShadow); }
+.inset { background: var(--surfaceInset); border-radius: 12px; box-shadow: inset 0 2px 0 var(--edgeShadow), inset 0 -1px 0 var(--edgeLit); }
+.label { color: var(--textDim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.hint { color: var(--textMuted); font-size: 12px; }
+
+/* ---- header ---- */
+.header { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--surface); box-shadow: 0 2px 0 var(--edgeShadow); position: relative; z-index: 2; }
+.wordmark { font-weight: 700; font-size: 15px; letter-spacing: .02em; }
+.file { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: var(--textDim); font-size: 12px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.dot.dirty { background: var(--pending); }
+.history { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+
+/* ---- buttons ---- */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border: none; border-radius: 10px;
+  font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 3px 0 var(--lip); transition: filter .15s, transform .06s, box-shadow .06s; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--lip); }
+.btn-primary { background: var(--accent); color: var(--accentText); --lip: var(--accentLip); }
+.btn-secondary { background: var(--secondary); color: var(--secondaryText); --lip: var(--secondaryLip); }
+.btn-danger { background: var(--dangerBg); color: var(--danger); --lip: var(--edgeShadow); }
+.btn-small { height: 26px; padding: 0 10px; font-size: 11px; border-radius: 8px; box-shadow: 0 2px 0 var(--lip); }
+.btn-small:active { transform: translateY(2px); }
+.icon-btn { position: relative; width: 26px; height: 26px; border: none; background: transparent; border-radius: 6px; color: var(--textDim); cursor: pointer; font-size: 14px; line-height: 1;
+  display: inline-grid; place-items: center; padding: 0; }
+.icon-btn:hover { background: var(--rowHover); color: var(--text); }
+.icon-btn.off { opacity: .35; filter: saturate(.25); cursor: default; }
+.icon-btn.off:hover { background: transparent; color: var(--textDim); }
+
+/* ---- hotkey badges ---- */
+.badge { font: 700 10px/1 var(--mono); text-transform: none; letter-spacing: 0; color: var(--hotkey); background: var(--hotkeyBg); border-radius: 4px; padding: 2px 4px; white-space: nowrap; pointer-events: none; }
+.badge.corner { position: absolute; top: -6px; right: -6px; z-index: 1; }
+
+/* ---- snapshots ---- */
+.snapstrip { flex: none; display: flex; gap: 12px; padding: 12px 16px 10px; overflow-x: auto; overflow-y: hidden; align-items: flex-start; }
+.snap { position: relative; flex: none; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+.snap svg { display: block; width: 128px; height: 72px; border-radius: 6px; box-shadow: 0 1px 0 var(--edgeShadow); outline: 2px solid transparent; outline-offset: 2px; }
+.snap:hover svg { outline-color: var(--border); }
+.snap.sel svg { outline-color: var(--info); }
+.snap-name { font: 11px var(--mono); color: var(--textDim); max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snap.sel .snap-name { color: var(--text); }
+.snap-new { flex: none; position: relative; width: 72px; height: 72px; border-radius: 8px; border: 2px dashed var(--border); background: transparent; color: var(--textDim); font-size: 22px; cursor: pointer; }
+.snap-new:hover { background: var(--rowHover); color: var(--text); }
+
+/* ---- main ---- */
+.main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 12px 12px; }
+.sidebar { flex: none; width: 76px; display: flex; flex-direction: column; gap: 12px; }
+.palette { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; }
+.swatch { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(var(--checkA) 0 25%, var(--checkB) 0 50%) 0 0 / 8px 8px; }
+.swatch { position: relative; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--border); cursor: pointer; padding: 0; }
+.swatch.cur { outline: 2px solid var(--info); outline-offset: 2px; }
+.tools { padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tool { position: relative; width: 44px; height: 40px; border: none; border-radius: 8px; background: transparent; color: var(--textDim); cursor: pointer; display: grid; place-items: center; }
+.tool:hover { background: var(--rowHover); color: var(--text); }
+.tool.on { background: var(--surfaceInset); color: var(--info); box-shadow: inset 0 2px 0 var(--edgeShadow); }
+.tool svg { width: 22px; height: 22px; }
+
+.work { flex: 1; min-width: 0; display: flex; flex-direction: row; gap: 12px; }
+.stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+#canvas { position: absolute; inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); overflow: visible; touch-action: none; }
+.stage.tool-box #canvas, .stage.tool-line #canvas, .stage.tool-brush #canvas, .stage.box-select #canvas { cursor: crosshair; }
+.stage.tool-text #canvas { cursor: text; }
+.stage.grabbing #canvas { cursor: move; }
+
+/* ---- svg classes (a diagram, as Render writes it) ---- */
+.page { fill: var(--page); }
+.page-shadow { fill: var(--pageShadow); }
+.halo { stroke: var(--pageHalo); fill: none; }
+.halo-text { stroke: var(--pageHalo); paint-order: stroke; stroke-linejoin: round; }
+.label-bg { fill: var(--page); }
+.dg-text { font-family: 'DM Sans', sans-serif; white-space: pre; }
+/* ---- svg classes (what the application lays over it) ---- */
+.sel-box { fill: none; stroke: var(--select); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.marquee { fill: var(--selectFill); stroke: var(--select); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.handle { fill: var(--handle); stroke: var(--select); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.handle.ctrl { fill: var(--select); }
+.handle-guide { stroke: var(--select); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+.text-editor { position: absolute; margin: 0; padding: 0; border: none; outline: 1px dashed var(--select); outline-offset: 3px; background: transparent; resize: none; overflow: hidden;
+  white-space: pre; line-height: 1.25; font-family: 'DM Sans', sans-serif; caret-color: var(--select); user-select: text; }
+
+/* ---- inputs ---- */
+.input { background: var(--surfaceInset); border: 2px solid var(--border); border-radius: 8px; padding: 3px 8px; height: 28px; outline: none; font-family: var(--mono); font-size: 12px; user-select: text; }
+.input:focus { border-color: var(--info); }
+
+/* ---- status bar ---- */
+.status { flex: none; height: 26px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--surface); font: 11px var(--mono); color: var(--textDim); white-space: nowrap; }
+.chip { font: 700 11px var(--mono); padding: 1px 6px; border-radius: 6px; color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
+.chip.na { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.chip.ctx-grab, .chip.ctx-text-edit, .chip.ctx-dialog { color: var(--pending); background: color-mix(in srgb, var(--pending) 16%, transparent); }
+
+/* ---- dialog ---- */
+.backdrop { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--canvas) 60%, transparent); display: grid; place-items: center; }
+.dialog { width: 420px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 3px 0 var(--edgeShadow); }
+.dialog .input { width: 100%; }
+.dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.dlist { max-height: 300px; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 6px; }
+.drow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font: 12px var(--mono); }
+.drow:hover { background: var(--rowHover); }
+.drow.cur { outline: 2px solid var(--hotkey); outline-offset: -2px; }
+.drow .when { color: var(--textMuted); }
+.dlist .hint { padding: 5px 8px; }
+
+/* ---- keybinds pane ---- */
+/* it floats over the white paper: a border keeps it apart from it in the light theme (as a toast has) */
+.keybinds { position: fixed; right: 16px; bottom: 38px; z-index: 25; max-height: 70vh; overflow-y: auto; padding: 12px 14px; display: flex; gap: 22px; align-items: flex-start; flex-direction: row-reverse;
+  border: 2px solid var(--toastBorder); box-shadow: 0 3px 0 var(--edgeShadow); }
+.kb-col { display: flex; flex-direction: column; gap: 3px; min-width: 190px; }
+.kb-col .label { margin-bottom: 4px; }
+.kb-row { display: grid; grid-template-columns: 78px 1fr; gap: 8px; font-size: 12px; align-items: center; }
+.kb-row.dim { opacity: .35; }
+.kb-row .badge { justify-self: start; }
+
+/* ---- toasts ---- */
+.toasts { position: fixed; right: 16px; bottom: 40px; z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.toast { background: var(--toastBg); border: 2px solid var(--toastBorder); border-left: 5px solid var(--info); border-radius: 10px; padding: 8px 12px; font-size: 12px; max-width: 520px;
+  box-shadow: 0 3px 0 var(--edgeShadow); animation: rise .2s; }
+.toast.done { border-left-color: var(--done); } .toast.danger { border-left-color: var(--danger); }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } }

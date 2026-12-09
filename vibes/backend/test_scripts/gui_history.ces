@@ -1,0 +1,50 @@
+# Gui: undo and redo, and what is never undone
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+
+# nothing to undo or redo is told, not an error; the count of notifs goes up each time
+Gui.undo
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 1}, {"op": "replace", "path": "/notif/text", "value": "nothing to undo"}]
+Gui.redo
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 2}, {"op": "replace", "path": "/notif/text", "value": "nothing to redo"}]
+Gui.get_full_vsj
+> {"notif": {"n": 2, "text": "nothing to redo", "kind": "info"}}
+
+# one event, one step: undo takes back the box, its selection and the dirt
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 500, "y": 100, "w": 200, "h": 100}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"order": [1], "selected": [1]}, "history": {"can_undo": true, "can_redo": true, "undo_label": "add box", "redo_label": "add box"}, "file": {"dirty": true}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"order": [], "selected": []}, "history": {"can_undo": false, "can_redo": true, "undo_label": "", "redo_label": "add box"}, "file": {"dirty": false}}
+Gui.undo
+Gui.get_full_vsj
+> {"notif": {"n": 3, "text": "nothing to undo"}, "canvas": {"order": []}}
+
+# redo makes them again, with their selection
+Gui.redo
+Gui.redo
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2], "selected": [2]}, "history": {"can_redo": false, "undo_label": "add box", "redo_label": ""}}
+Gui.redo
+Gui.get_full_vsj
+> {"notif": {"n": 4, "text": "nothing to redo"}}
+
+# a new step after an undo forgets the redo
+Gui.undo
+Gui.add_text {"x": 5, "y": 5, "text": "hi"}
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2], "elements": {"2": {"type": "text"}}}, "history": {"can_redo": false}}
+
+# the tool and the color in hand are never undone
+Gui.take_tool {"tool": "brush"}
+Gui.pick_color {"index": 1}
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {"tools": {"tool": "brush"}, "palette": {"current": "#ffffff"}, "canvas": {"order": [1]}}

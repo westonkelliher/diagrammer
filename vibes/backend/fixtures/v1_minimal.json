@@ -1,0 +1,84 @@
+{
+ "format": "diagrammer",
+ "version": 1,
+ "current": 1,
+ "snapshots": [
+  {
+   "name": "first",
+   "elements": [
+    {
+     "type": "box",
+     "id": 1,
+     "x": 10,
+     "y": 20,
+     "w": 100,
+     "h": 50,
+     "color": "#112233"
+    },
+    {
+     "type": "line",
+     "id": 2,
+     "p0": {
+      "x": 0,
+      "y": 0
+     },
+     "c1": {
+      "x": 10,
+      "y": 5
+     },
+     "c2": {
+      "x": 30,
+      "y": 10
+     },
+     "m": {
+      "x": 50,
+      "y": 25
+     },
+     "c3": {
+      "x": 70,
+      "y": 35
+     },
+     "c4": {
+      "x": 90,
+      "y": 40
+     },
+     "p3": {
+      "x": 100,
+      "y": 50
+     },
+     "color": "#000000",
+     "width": 4,
+     "label": "calls",
+     "labelOff": {
+      "x": 5,
+      "y": -7
+     },
+     "from_box": 1,
+     "to_box": null
+    }
+   ]
+  },
+  {
+   "name": "second",
+   "elements": [
+    {
+     "type": "box",
+     "id": 1,
+     "x": 10,
+     "y": 220,
+     "w": 100,
+     "h": 50,
+     "color": "#112233"
+    },
+    {
+     "type": "text",
+     "id": 3,
+     "x": 5,
+     "y": 6,
+     "text": "hi",
+     "color": "#000000"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. His words (vibes/backend/specs/gui.ts, proc2 RULINGS.md):
+// > 09-Dec-2026 pretty much anything where state changes for every pixel the mouse is registered as moving (like click drag) can be frontend state
+// > 03-Dec-2026 all GuiState must exist in 1 object.
+// > 03-Dec-2026 no part of the vsj shall ever be considered frontend state.
+// So: ONE object, holding only what is in progress on the page. A gesture is here while the mouse is down (or the
+// text is being typed, or the dialog is open), ends in one event for the backend, and is gone when the answer is in.
+// Nothing here is a copy of the document, the selection, the tool or the color: those are read from the vsj.
+import type { ElementId, Point, SelectMode, Stroke } from "./backend.ts"
+
+// a mouse drag on the canvas. One shape for every kind: a field a kind does not use keeps its starting value
+export type Drag = {
+    kind: "move" | "handle" | "marquee" | "box" | "line" | "brush",
+    start: Point,                // where the button went down, in page coordinates
+    now: Point,                  // where the mouse is
+    moved: boolean,              // it has gone more than 3px from start: before that a press is a click
+    sent: boolean,               // let go: its event is on the way; it stays drawn until the answer is in
+    ids: ElementId[],            // move: the elements it moves
+    click_id: ElementId | null,  // move: it began on an element that was selected already; let go without a move, that one alone is selected
+    id: ElementId | null,        // handle: the box or line
+    handle: string,              // handle: a box's "nw" "ne" "sw" "se", a line's "p0" "c1" "c2" "p3"
+    mode: SelectMode,            // marquee: set, add (shift) or subtract (ctrl)
+    square: boolean,             // box: shift is down
+    points: Stroke,              // brush: the stroke so far
+}
+
+// a grab (g): the selection follows the mouse without a button held, from where the mouse was when g was pressed
+export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean }
+
+// text being typed in the editor over the canvas. id null: a new text at x, y
+export type Typing = { id: ElementId | null, x: number, y: number, text: string, original: string, sent: boolean }
+
+// an open dialog. open: the list of vsj.diagrams with a filter and a cursor. save: a name. discard: the question
+// before unsaved work is dropped, and what was asked for (then)
+export type Dialog = { kind: "open" | "save" | "discard", filter: string, cursor: number, name: string, then: "new" | "open" | null, sent: boolean }
+
+export type Toast = { key: number, text: string, kind: "info" | "done" | "danger" }
+
+export type GuiState = {
+    theme: "dark" | "light",
+    drag: Drag | null,
+    grab: Grab | null,
+    box_select_next: boolean,                 // b was pressed: the next drag is a marquee, whatever is under it
+    typing: Typing | null,
+    dialog: Dialog | null,
+    keybinds_open: boolean,
+    mouse: Point,                             // the last place of the mouse on the page: a grab starts from it
+    last_press: { time: number, id: ElementId | null, at: Point },   // for a double click: the canvas is drawn anew between the two
+    last_key: { combo: string, command: string | null } | null,   // shown in the status bar
+    toasts: Toast[],                          // the notifs on screen: each leaves after 3s
+    next_toast: number,
+}
+
+export function new_gui_state(theme: "dark" | "light"): GuiState {
+    return {
+        theme,
+        drag: null,
+        grab: null,
+        box_select_next: false,
+        typing: null,
+        dialog: null,
+        keybinds_open: false,
+        mouse: { x: 0, y: 0 },
+        last_press: { time: 0, id: null, at: { x: 0, y: 0 } },
+        last_key: null,
+        toasts: [],
+        next_toast: 1,
+    }
+}
+
+export function new_drag(kind: Drag["kind"], at: Point): Drag {
+    return {
+        kind, start: at, now: at, moved: false, sent: false,
+        ids: [], click_id: null, id: null, handle: "", mode: "set", square: false, points: [],
+    }
+}
+
+// the molten-key context the page is in: what the next key is looked up in
+export function context_of(gui: GuiState): string {
+    if (gui.dialog !== null) return "dialog"
+    else if (gui.typing !== null) return "text-edit"
+    else if (gui.grab !== null) return "grab"
+    else return "canvas"
+}

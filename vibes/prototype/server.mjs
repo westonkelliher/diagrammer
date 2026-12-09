@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(HERE, 'web');
 const PORT = Number(process.env.PORT || 3121);
-const DIR = path.resolve(process.env.DIAGRAMS_DIR || path.join(HERE, '..', 'diagrams'));
+const DIR = path.resolve(process.env.DIAGRAMS_DIR || path.join(HERE, '..', '..', 'diagrams'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 
 const send = (res, code, body, type = 'application/json') => {

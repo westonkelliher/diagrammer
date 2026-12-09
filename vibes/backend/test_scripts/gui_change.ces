@@ -1,0 +1,74 @@
+# Gui: moving, resizing, bending, editing, deleting. Each is one undo step.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 500, "y": 100, "w": 200, "h": 100}
+Gui.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 300, "y": 150}}
+Gui.add_text {"x": 120, "y": 300, "text": "hello"}
+
+# a drag of the selection let go: everything selected shifts
+Gui.select {"ids": [1, 2], "mode": "set"}
+Gui.move_selection {"dx": 10, "dy": 20}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"x": 110, "y": 120}, "2": {"x": 510, "y": 120}, "4": {"x": 120, "y": 300}}, "selected": [1, 2]}, "history": {"undo_label": "move 2 elements"}}
+# a drag that went nowhere, and a drag with nothing selected: nothing changes
+Gui.move_selection {"dx": 0, "dy": 0}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"x": 100, "y": 100}, "2": {"x": 500, "y": 100}}, "selected": [1, 2]}, "history": {"undo_label": "select", "redo_label": "move 2 elements"}}
+Gui.select {"ids": [], "mode": "set"}
+Gui.move_selection {"dx": 50, "dy": 50}
+Gui.get_pending_diff
+> []
+
+# a corner handle let go
+Gui.resize_box {"id": 1, "x": 90, "y": 80, "w": 300, "h": 200}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": 90, "y": 80, "w": 300, "h": 200, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}}, "history": {"undo_label": "resize box"}}
+
+# a line handle let go: an end takes its control point along
+Gui.set_line_point {"id": 3, "point": "p3", "x": 310, "y": 140}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 210, "y": 90}, "p3": {"x": 310, "y": 140}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}}}, "history": {"undo_label": "bend line"}}
+Gui.set_line_point {"id": 3, "point": "c1", "x": 50, "y": 80}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 50, "y": 80}, "c2": {"x": 210, "y": 90}, "p3": {"x": 310, "y": 140}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}}}}
+
+# text edited
+Gui.set_text {"id": 4, "text": "world"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"4": {"text": "world"}}}, "history": {"undo_label": "edit text"}}
+# text emptied: the element is gone, and no longer selected
+Gui.select {"ids": [4, 1], "mode": "set"}
+Gui.set_text {"id": 4, "text": ""}
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3], "selected": [1]}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4], "selected": [4, 1], "elements": {"4": {"text": "world"}}}}
+
+# delete: the selected elements are gone and nothing is selected; undo brings back both
+Gui.delete_selection
+Gui.get_full_vsj
+> {"canvas": {"order": [2, 3], "selected": []}, "history": {"undo_label": "delete 2 elements"}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4], "selected": [4, 1]}}
+# delete with nothing selected: nothing changes
+Gui.select {"ids": [], "mode": "set"}
+Gui.delete_selection
+Gui.get_pending_diff
+> []
+
+# refused: a resize of what is no box, a bend of what is no line, an edit of what is no text
+Gui.resize_box {"id": 3, "x": 0, "y": 0, "w": 5, "h": 5}
+! *
+Gui.set_line_point {"id": 1, "point": "p0", "x": 0, "y": 0}
+! *
+Gui.set_text {"id": 1, "text": "x"}
+! *
+Gui.resize_box {"id": 1, "x": 0, "y": 0, "w": -5, "h": 5}
+! *

@@ -1,0 +1,132 @@
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston. What a gesture in progress comes to: pure functions of the vsj and the guiState.
+// draw.ts lays their result over the vsj's elements, and main.ts sends the same numbers when the gesture ends,
+// so what is let go of is what was on screen. The rules are v1's (prototype main.js: pointermove, applyGrab).
+import { Shapes, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
+import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, Point, Rect } from "./backend.ts"
+import type { Drag, GuiState } from "./gui_state.ts"
+
+// the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/elements.ts next_id)
+export const NEW_ID = 0
+
+// page coordinates are kept to a tenth of a pixel, as a brush stroke's points are (Shapes.simplified)
+export function round1(n: number): number {
+    return Math.round(n * 10) / 10
+}
+
+export function is_far(a: Point, b: Point): boolean {
+    return Math.hypot(b.x - a.x, b.y - a.y) > 3
+}
+
+export function drag_delta(drag: Drag): { dx: number, dy: number } {
+    return { dx: round1(drag.now.x - drag.start.x), dy: round1(drag.now.y - drag.start.y) }
+}
+
+// how far a grab has taken the selection: x or y alone when it is held to that axis
+export function grab_delta(gui: GuiState): { dx: number, dy: number } {
+    if (gui.grab === null) return { dx: 0, dy: 0 }
+    let dx = round1(gui.mouse.x - gui.grab.start.x)
+    let dy = round1(gui.mouse.y - gui.grab.start.y)
+    if (gui.grab.axis === "x") dy = 0
+    if (gui.grab.axis === "y") dx = 0
+    return { dx, dy }
+}
+
+// the rect of a box being drawn; a square with shift held
+export function drawn_rect(drag: Drag): Rect {
+    let w = drag.now.x - drag.start.x
+    let h = drag.now.y - drag.start.y
+    if (drag.square) {
+        const side = Math.max(Math.abs(w), Math.abs(h))
+        w = Math.sign(w || 1) * side
+        h = Math.sign(h || 1) * side
+    }
+    const r = val_of(Shapes.rect_of({ a: drag.start, b: { x: drag.start.x + w, y: drag.start.y + h } }))
+    return { x: round1(r.x), y: round1(r.y), w: round1(r.w), h: round1(r.h) }
+}
+
+// the rect of a marquee
+export function marquee_rect(drag: Drag): Rect {
+    return val_of(Shapes.rect_of({ a: drag.start, b: drag.now }))
+}
+
+// the rect a box gets from a drag of its corner <handle>: that corner goes with the mouse, the opposite one stays
+export function resized_rect(box: Box, handle: string, dx: number, dy: number): Rect {
+    let left = box.x
+    let top = box.y
+    let right = box.x + box.w
+    let bottom = box.y + box.h
+    if (handle.includes("w")) left += dx
+    if (handle.includes("e")) right += dx
+    if (handle.includes("n")) top += dy
+    if (handle.includes("s")) bottom += dy
+    return { x: round1(Math.min(left, right)), y: round1(Math.min(top, bottom)), w: round1(Math.abs(right - left)), h: round1(Math.abs(bottom - top)) }
+}
+
+// where a line's <point> is put by a drag of its handle
+export function dragged_point(line: Line, point: LinePoint, dx: number, dy: number): Point {
+    return { x: round1(line[point].x + dx), y: round1(line[point].y + dy) }
+}
+
+export function is_line_point(handle: string): handle is LinePoint {
+    return handle === "p0" || handle === "c1" || handle === "c2" || handle === "p3"
+}
+
+// the element that a drag with the box, line or brush tool is drawing; null when there is none to show yet
+function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
+    const color = vsj.palette.current
+    if (drag.kind === "box" && drag.moved) {
+        const r = drawn_rect(drag)
+        return { id: NEW_ID, type: "box", x: r.x, y: r.y, w: r.w, h: r.h, color, width: DRAW_WIDTH, fill: "none", radius: BOX_RADIUS, dashed: false }
+    } else if (drag.kind === "line" && drag.moved) {
+        const curve = val_of(Shapes.straight({ p0: drag.start, p3: drag.now }))
+        return { id: NEW_ID, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3, color, width: DRAW_WIDTH, kickback: false, dashed: false, label: "", label_off: null }
+    } else if (drag.kind === "brush" && drag.points.length > 0) {
+        return { id: NEW_ID, type: "brush", points: drag.points, color, width: DRAW_WIDTH }
+    } else {
+        return null
+    }
+}
+
+// the elements of the canvas, in order, with the gesture in progress laid over them: the moved ones moved, the
+// resized one resized, the one being drawn last. This is what the canvas shows; the vsj itself is never changed
+export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
+    const drag = gui.drag
+    let moving: ElementId[] = []
+    let dx = 0
+    let dy = 0
+    if (gui.grab !== null) {
+        moving = vsj.canvas.selected
+        const d = grab_delta(gui)
+        dx = d.dx
+        dy = d.dy
+    } else if (drag !== null && drag.kind === "move" && drag.moved) {
+        moving = drag.ids
+        const d = drag_delta(drag)
+        dx = d.dx
+        dy = d.dy
+    }
+
+    const out: DgElement[] = []
+    for (const id of vsj.canvas.order) {
+        let el = vsj.canvas.elements[id]
+        if (el === undefined) continue
+        if (moving.includes(id)) {
+            el = val_of(Shapes.moved({ element: el, dx, dy }))
+        } else if (drag !== null && drag.kind === "handle" && drag.id === id) {
+            const d = drag_delta(drag)
+            if (el.type === "box") {
+                const r = resized_rect(el, drag.handle, d.dx, d.dy)
+                el = { ...el, x: r.x, y: r.y, w: r.w, h: r.h }
+            } else if (el.type === "line" && is_line_point(drag.handle)) {
+                el = val_of(Shapes.with_point({ line: el, point: drag.handle, to: dragged_point(el, drag.handle, d.dx, d.dy) }))
+            }
+        }
+        out.push(el)
+    }
+    if (drag !== null) {
+        const drawn = drawn_element(vsj, drag)
+        if (drawn !== null) out.push(drawn)
+    }
+    return out
+}

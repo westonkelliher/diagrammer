@@ -1,0 +1,51 @@
+# Elements: adding, and what a new element starts with
+
+# a new diagram has one snapshot, 0, with nothing in it
+Elements.of {"snapshot": 0}
+> []
+Elements.last_added
+> []
+Elements.get_all
+> {"by_snapshot": {"0": []}, "next_id": 1}
+
+# a box: width 6, radius 6, no fill, not dashed; ids start at 1
+Elements.add_box {"snapshot": 0, "rect": {"x": 10, "y": 20, "w": 100, "h": 50}, "color": "#112233"}
+Elements.last_added
+> [1]
+Elements.get {"snapshot": 0, "id": 1}
+> {"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}
+
+# a text: size 38, bold, its top left where it was put
+Elements.add_text {"snapshot": 0, "at": {"x": 5, "y": 6}, "text": "hi", "color": "#437162"}
+Elements.get {"snapshot": 0, "id": 2}
+> {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}
+
+# a line: width 6, no kickback, not dashed, no label
+Elements.add_line {"snapshot": 0, "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 20, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000"}
+Elements.get {"snapshot": 0, "id": 3}
+> {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 20, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}
+
+# a brush stroke: width 6, its points as given
+Elements.add_brush {"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}
+Elements.get {"snapshot": 0, "id": 4}
+> {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}
+Elements.last_added
+> [4]
+
+# they are kept in the order added, and the counter is one past the last id
+Elements.of {"snapshot": 0}
+> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 20, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]
+Elements.get_all
+> {"next_id": 5}
+Elements.has {"snapshot": 0, "id": 4}
+> true
+Elements.has {"snapshot": 0, "id": 5}
+> false
+Elements.has {"snapshot": 9, "id": 1}
+> false
+
+# a box of no size and a line of no length are taken (the page does not send them)
+Elements.add_box {"snapshot": 0, "rect": {"x": 7, "y": 7, "w": 0, "h": 0}, "color": "#000000"}
+Elements.add_line {"snapshot": 0, "p0": {"x": 9, "y": 9}, "c1": {"x": 9, "y": 9}, "c2": {"x": 9, "y": 9}, "p3": {"x": 9, "y": 9}, "color": "#000000"}
+Elements.last_added
+> [6]

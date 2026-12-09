@@ -1,0 +1,33 @@
+# Tools: the tool and the color in hand
+
+# it starts with the move tool and black
+Tools.tool
+> "move"
+Tools.color
+> "#000000"
+
+# every tool can be taken
+Tools.take {"tool": "box"}
+Tools.tool
+> "box"
+Tools.take {"tool": "text"}
+Tools.take {"tool": "line"}
+Tools.take {"tool": "brush"}
+Tools.tool
+> "brush"
+Tools.take {"tool": "move"}
+Tools.tool
+> "move"
+
+# what is not a Tool is refused, and the tool in hand stays
+Tools.take {"tool": "lasso"}
+! *
+Tools.tool
+> "move"
+
+# the color in hand does not change the tool
+Tools.use_color {"hex": "#437162"}
+Tools.color
+> "#437162"
+Tools.tool
+> "move"

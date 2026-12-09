@@ -1,0 +1,92 @@
+# Diagram.load_diagram: the fixture pattern. The file's JSON is the argument; the hash pins its content.
+# Run from backend/.
+
+# is it a diagram? null when it is, else why not
+Diagram.fixture_problem {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb"}
+> null
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+> "not a diagrammer file"
+Diagram.fixture_problem {"diagram_fixture": "fixtures/version_3.json", "hash": "bb3dba43a5472c9e7985d8c49b579fb016de24c8ea4c119a1d7ab6664a2bf4e7"}
+> "version 3 is newer than this diagrammer"
+Diagram.fixture_problem {"diagram_fixture": "fixtures/broken_element.json", "hash": "255ed949b7898ebadc81830fbff068d66be7c0113a9c334471326964d4a34e76"}
+> "snapshot 1, element 2: a box without w"
+# the wrong hash or no file is the wrong fixture: a bug, not a problem to tell the user
+Diagram.fixture_problem {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *fixture fixtures/two_snapshots.json: hash is 9a4b6af52ba5, expected 000000000000*
+Diagram.fixture_problem {"diagram_fixture": "fixtures/nothing_here.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *no such file*
+
+# loading what is not a diagram is refused, and so is the wrong hash; there is still no diagram
+Diagram.load_diagram {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+! *
+Diagram.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *hash is*
+Diagram.load_diagram {"diagram_fixture": "fixtures/not_json.txt", "hash": "ce597ce1165d71bc6730406a4eee3e2d61d34e88a99242ada21abfe92a29c580"}
+! *not JSON*
+Diagram.is_started
+> false
+
+# load: the document is the file's; its second snapshot is the one shown, as the file says
+Diagram.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb"}
+Diagram.is_started
+> true
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "after"}]
+Diagram.current_snapshot
+> 1
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}]
+Diagram.palette
+> ["#000000", "#ffffff", "#11223380"]
+# the path is the fixture's, it is clean, nothing is selected, and there is nothing to undo
+Diagram.file_path
+> "fixtures/two_snapshots.json"
+Diagram.is_dirty
+> false
+Diagram.selected
+> []
+Diagram.can_undo
+> false
+# written back it is the same text, byte for byte
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#11223380\"\n ],\n \"current\": 1,\n \"snap_counter\": 2,\n \"next_id\": 6,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 2,\n     \"type\": \"box\",\n     \"x\": 500,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#11223380\",\n     \"width\": 4,\n     \"fill\": \"tint\",\n     \"radius\": 0,\n     \"dashed\": true\n    },\n    {\n     \"id\": 3,\n     \"type\": \"line\",\n     \"p0\": {\n      \"x\": 300,\n      \"y\": 150\n     },\n     \"c1\": {\n      \"x\": 360,\n      \"y\": 150\n     },\n     \"c2\": {\n      \"x\": 440,\n      \"y\": 150\n     },\n     \"p3\": {\n      \"x\": 500,\n      \"y\": 150\n     },\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"kickback\": true,\n     \"dashed\": false,\n     \"label\": \"calls\",\n     \"label_off\": {\n      \"x\": 0,\n      \"y\": -30\n     }\n    },\n    {\n     \"id\": 4,\n     \"type\": \"text\",\n     \"x\": 120,\n     \"y\": 300,\n     \"text\": \"hello\\nworld\",\n     \"color\": \"#000000\",\n     \"size\": 38,\n     \"bold\": true\n    },\n    {\n     \"id\": 5,\n     \"type\": \"brush\",\n     \"points\": [\n      [\n       800,\n       400\n      ],\n      [\n       820,\n       410\n      ],\n      [\n       840,\n       400\n      ]\n     ],\n     \"color\": \"#ffffff\",\n     \"width\": 6\n    }\n   ]\n  },\n  {\n   \"id\": 1,\n   \"name\": \"after\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 400,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 4,\n     \"type\": \"text\",\n     \"x\": 120,\n     \"y\": 300,\n     \"text\": \"hello\\nworld\",\n     \"color\": \"#000000\",\n     \"size\": 38,\n     \"bold\": true\n    }\n   ]\n  }\n ]\n}\n"
+
+# work goes on from the file's counters
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.last_added
+> [6]
+Diagram.is_dirty
+> true
+Diagram.new_snapshot
+Diagram.snapshots
+> [*, *, {"id": 2, "name": "snapshot_2"}]
+
+# undo stops at the loaded state: there is no undo into what was before
+Diagram.undo
+Diagram.undo
+Diagram.can_undo
+> false
+Diagram.is_dirty
+> false
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}]
+
+# loading over work: the other file's document, a new history, nothing selected, clean
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.load_diagram {"diagram_fixture": "fixtures/empty_v2.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+Diagram.elements
+> []
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Diagram.file_path
+> "fixtures/empty_v2.json"
+Diagram.can_undo
+> false
+Diagram.can_redo
+> false
+Diagram.selected
+> []
+Diagram.is_dirty
+> false
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"

@@ -1,0 +1,51 @@
+# Elements: replace, remove, copy_snapshot
+
+Elements.add_box {"snapshot": 0, "rect": {"x": 10, "y": 20, "w": 100, "h": 50}, "color": "#112233"}
+Elements.add_text {"snapshot": 0, "at": {"x": 5, "y": 6}, "text": "hi", "color": "#437162"}
+Elements.add_brush {"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}
+
+# replace: the element with that id is the new one, and it keeps its place in the order
+Elements.replace {"snapshot": 0, "elements": [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Elements.of {"snapshot": 0}
+> [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text"}, {"id": 3, "type": "brush"}]
+
+# replace refuses an id that is not there, another type than it had, and half an element
+Elements.replace {"snapshot": 0, "elements": [{"id": 9, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+! *
+Elements.replace {"snapshot": 0, "elements": [{"id": 1, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]}
+! *
+Elements.replace {"snapshot": 0, "elements": [{"id": 1, "type": "box", "x": 1, "y": 2}]}
+! *
+Elements.replace {"snapshot": 9, "elements": []}
+! *
+
+# copy_snapshot: every element, ids and order kept
+Elements.copy_snapshot {"from": 0, "to": 1}
+Elements.of {"snapshot": 1}
+> [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text"}, {"id": 3, "type": "brush"}]
+# it is a copy: a change of one is not a change of the other
+Elements.replace {"snapshot": 1, "elements": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Elements.get {"snapshot": 0, "id": 1}
+> {"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}
+Elements.get {"snapshot": 1, "id": 1}
+> {"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}
+# copy_snapshot refuses a source that is not there and a target that is
+Elements.copy_snapshot {"from": 7, "to": 2}
+! *
+Elements.copy_snapshot {"from": 0, "to": 1}
+! *
+
+# remove: only from the snapshot named; an id is never used again
+Elements.remove {"snapshot": 0, "ids": [1, 3]}
+Elements.of {"snapshot": 0}
+> [{"id": 2, "type": "text"}]
+Elements.of {"snapshot": 1}
+> [{"id": 1}, {"id": 2}, {"id": 3}]
+Elements.add_box {"snapshot": 0, "rect": {"x": 0, "y": 0, "w": 1, "h": 1}, "color": "#000000"}
+Elements.last_added
+> [4]
+# remove refuses an id that is not in that snapshot, and a snapshot that is not there
+Elements.remove {"snapshot": 0, "ids": [1]}
+! *
+Elements.remove {"snapshot": 9, "ids": [2]}
+! *

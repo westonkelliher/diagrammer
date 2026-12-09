@@ -1,0 +1,80 @@
+// +inc4
+// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// note: not reviewed by weston
+// > [grim GUIDE.md] Many CEs often have a module specifically design to be the LLM's interface to using the CE "in production"/as an end user. Such a module can be designed in terms of "The LLM user's verbs".
+// > 09-Dec-2026 […] dont run via `ce` for web since llms dont need to access it at the same time as human; the llm cli version can run on `ce`
+
+/**** Llm ****/
+/* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, look at it as a picture, save it. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable, never at the same time as a person's window: each loads the file and saves it. A session: `ce --init <build> dg`, `ce dg Llm.load_diagram {"diagram_fixture": "<path>", "hash": "<sha256sum of it>"}`, `Llm.describe`, changes, `Llm.export {"path": "/tmp/x.png"}` (then look at the png), `Llm.save`, `Llm.status`, `ce --close dg`. It never selects and never undoes: its verbs name their elements by id. Diagram still keeps a selection in its instance (what was last added), which nothing here reads and which is not in the file; a wrong step is taken back with `ce --rollback`. Elements are drawn in the palette's first color unless set. Its own state: the last answer of the outside world. */
+import { type ElementId } from "./elements.js";
+import { type Path } from "./fixture.js";
+import { type Description } from "./outline.js";
+import { type PropName, type PropValue } from "./props.js";
+
+/*** datashapes ***/
+type Status = { path: Path | null, dirty: boolean, snapshot: number, last_error: string | null };
+
+/*** state ***/
+var last_error: string | null = null;   // why the last save or export failed; null when it did not
+
+/*** child_modules ***/
+/* @child Diagram diagram.ts */
+/* @child Outline outline.ts */
+/* @expose Diagram.new_diagram Diagram.load_diagram Diagram.load_element */
+/* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.remove Diagram.last_added */
+/* @expose Diagram.new_snapshot Diagram.select_snapshot Diagram.snapshots */
+
+/*** protos ***/
+interface _interface {
+
+    /** reading **/
+
+    describe(): Description;
+    /* .returns: the current snapshot as boxes with titles, arrows from box to box, and loose texts (Outline.describe of Diagram.elements()) */
+
+    status(): Status;
+    /* .returns: the file's path, whether there are unsaved changes, the current snapshot's id, and last_error */
+
+    /** changing **/
+
+    add_box(x: number, y: number, w: number, h: number, title: string | null);
+    /* .effect: adds a box, and with a <title> a text inside its top left corner; Diagram.last_added gives the box's id */
+    /* .errors: <w> or <h> is negative */
+
+    add_text(x: number, y: number, text: string);
+    /* .effect: adds a text with its top left at <x>, <y> */
+    /* .errors: <text> is empty or only whitespace */
+
+    connect(from: ElementId, to: ElementId, label: string | null);
+    /* .effect: adds an arrow from the box <from> to the box <to>, with <label> when given; it stays on those boxes when they move */
+    /* .errors: Diagram.can_connect(<from>, <to>) is false */
+
+    set(id: ElementId, prop: PropName, value: PropValue);
+    /* .effect: sets <prop> of the element <id>: color, width, fill, radius, dashed, text, size, bold, label, kickback, file */
+    /* .errors: what Diagram.set_prop refuses */
+
+    /** the outside world **/
+
+    save();
+    /* .sends fs_write */
+    /* .effect: asks external.ts to write Diagram.file_text() to the diagram's path; the answer comes to saved */
+    /* .errors: the diagram has no path: save_as */
+
+    save_as(path: Path);
+    /* .sends fs_write */
+    /* .effect: asks external.ts to write Diagram.file_text() to <path>; the answer comes to saved */
+
+    saved(path: Path, error: string | null);
+    /* .receives fs_write */
+    /* .effect: last_error becomes <error>; with none, the diagram's path is <path> and it is not dirty */
+
+    export(path: Path);
+    /* .sends export */
+    /* .effect: asks external.ts to write the current snapshot to <path> as a picture: svg or png by the ending of <path>; the answer comes to exported */
+    /* .errors: <path> ends in neither ".svg" nor ".png" */
+
+    exported(path: Path, error: string | null);
+    /* .receives export */
+    /* .effect: last_error becomes <error> */
+
+}

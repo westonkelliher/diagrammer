@@ -1,0 +1,13 @@
+{
+    "name": "diagrammer-backend",
+    "private": true,
+    "type": "module",
+    "//": "makes modules/ and external.ts ESM. The dev dependencies are only for `npm run check` (tsc); ceb brings its own tsx and esbuild",
+    "scripts": {
+        "check": "tsc --noEmit -p ."
+    },
+    "devDependencies": {
+        "@types/node": "^22.0.0",
+        "typescript": "^5.6.0"
+    }
+}

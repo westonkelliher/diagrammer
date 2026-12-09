@@ -1,0 +1,58 @@
+# Shapes: bbox, simplified, and what a marquee selects (touches)
+
+# a box's bbox is its own rect; a brush stroke's holds its points; a line's holds its curve
+Shapes.bbox {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> {"x": 100, "y": 100, "w": 200, "h": 100}
+Shapes.bbox {"element": {"id": 2, "type": "brush", "points": [[1, 2], [5, 9], [3, 4]], "color": "#000000", "width": 6}}
+> {"x": 1, "y": 2, "w": 4, "h": 7}
+Shapes.bbox {"element": {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}}
+> {"x": 0, "y": 0, "w": 300, "h": 150}
+# a text's bbox starts at its top left and is lines x size x 1.25 high (its width is the font's)
+Shapes.bbox {"element": {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}}
+> {"x": 120, "y": 300, "w": *, "h": 47.5}
+Shapes.bbox {"element": {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello\nworld", "color": "#000000", "size": 38, "bold": true}}
+> {"x": 120, "y": 300, "w": *, "h": 95}
+
+# simplified: a point closer than 1.5 to the one kept before it goes; the first and the last stay
+Shapes.simplified {"points": [[0, 0], [1, 0], [2, 0], [10, 0]]}
+> [[0, 0], [2, 0], [10, 0]]
+# the last stays even when it is close
+Shapes.simplified {"points": [[0, 0], [5, 0], [5.5, 0]]}
+> [[0, 0], [5, 0], [5.5, 0]]
+# one point is a stroke
+Shapes.simplified {"points": [[3, 3]]}
+> [[3, 3]]
+# coordinates are rounded to one decimal
+Shapes.simplified {"points": [[0.04, 0.06], [10.26, 3.14]]}
+> [[0, 0.1], [10.3, 3.1]]
+
+# a marquee across a box's edge selects it
+Shapes.touches {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "rect": {"x": 90, "y": 90, "w": 50, "h": 50}}
+> true
+# so does one all round it
+Shapes.touches {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "rect": {"x": 50, "y": 50, "w": 400, "h": 300}}
+> true
+# one wholly inside the box does not: what is in a box can be selected without the box
+Shapes.touches {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "rect": {"x": 150, "y": 120, "w": 20, "h": 20}}
+> false
+# nor does one away from it
+Shapes.touches {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "rect": {"x": 400, "y": 400, "w": 10, "h": 10}}
+> false
+# for anything but a box, overlapping its bbox is enough: inside a stroke's bbox
+Shapes.touches {"element": {"id": 2, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#000000", "width": 6}, "rect": {"x": 810, "y": 402, "w": 5, "h": 5}}
+> true
+# away from a stroke
+Shapes.touches {"element": {"id": 2, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#000000", "width": 6}, "rect": {"x": 700, "y": 300, "w": 50, "h": 50}}
+> false
+# a line counts by the bbox of its curve, even where the curve itself is not
+Shapes.touches {"element": {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, "rect": {"x": 250, "y": 10, "w": 20, "h": 20}}
+> true
+# away from a line
+Shapes.touches {"element": {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, "rect": {"x": 400, "y": 0, "w": 20, "h": 20}}
+> false
+# a text counts by its block
+Shapes.touches {"element": {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}, "rect": {"x": 121, "y": 301, "w": 2, "h": 2}}
+> true
+# above a text
+Shapes.touches {"element": {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}, "rect": {"x": 120, "y": 200, "w": 50, "h": 50}}
+> false
