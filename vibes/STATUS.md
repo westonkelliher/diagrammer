@@ -5,7 +5,7 @@ author: claude
 note: not reviewed by weston. handoff for a fresh coordinator session
 ---
 # diagrammer v2 status
-- **v1**: `vibes/prototype/`, port 3121. Root `./start.sh` still points at it until cutover. Never stop 3121.
+- **v1**: `vibes/prototype/`, port 3121. Still runs; never stop 3121. **Cutover done 09-Dec (weston: "repoint"): root `./start.sh` is a symlink to `vibes/app/start.sh` (v2, port 3122).** 3122 runs the follow-up build (restarted 09-Dec); +4 did not change the page.
 - **v2 core: approved by weston 09-Dec.** Backend CE `vibes/backend/` (`ceb --lint .` and `ceb --test .` from `backend/`). App `vibes/app/` (port 3122; `app/start.sh`, `app/test.sh`).
 - **Reduce modules (core 17 → 10): approved by weston 09-Dec**, committed (`9ffdf99`). Notes: `TODO_reduce_modules.md`.
 - **+1 (v1 parity) is dropped** (weston 09-Dec: "we don't need v1 parity"). It stays in `backend/full/specs`, marked `+inc1`, and is never cut in. With it went the recovery file, and the only way to set a line's label or file (`set_label`, `set_prop`), which +3 and +4 used.
@@ -20,9 +20,9 @@ note: not reviewed by weston. handoff for a fresh coordinator session
 - **Next, in order**, stopping for weston's approval after each:
   1. +2 box-to-box lines (arrows follow their boxes): built, to be approved (`TODO_plus2_links.md`, its "for weston")
   2. +3: built, to be approved (`TODO_plus3_export.md`, its "for weston")
-  2b. the follow-up: built, to be approved (`TODO_followup_attach_hotkeys.md`, its "for weston"); restart 3122 when its work is saved
+  2b. the follow-up: built, to be approved (`TODO_followup_attach_hotkeys.md`, its "for weston")
   3. +4 `Llm` surface on `ce`: built, to be approved (`TODO_plus4_llm.md`, its "for weston")
-  4. what remains: the cutover of the root `start.sh` from v1 to v2, which is weston's
+  4. cutover: done. Nothing further is planned; a frontend agent channel is a v3 idea (`initial_brainstorm.txt`)
 - **Process**: coordinator session (`-cr`). A fresh designer changes specs and writes tests; a separate fresh implementor writes modules and app code. Read `~/dev/grim` README.md, GUIDE.md (rule #1 softened 09-Dec: do not over-split), MODULES.md first.
 - **State split** (weston): backend holds all discrete state incl. undo and selection; the page's one guiState holds only gestures in progress.
 - **Cautions**: tests must never write to `<repo>/diagrams` (`egstagram.json` is real v1 data; saving converts it one way), and never start the real opener (a terminal with emacs): `DIAGRAMMER_OPENER` / `DIAGRAMMER_CHROME` name the stubs. An export of the real app writes `<repo>/diagrams/exports/`. Committed and pushed through 12f9838 (+4: specs, tests, design, modules, `dg`; the follow-up was 86c301d, +3 a0f9791); `diagrams/`, root `README.md` and `initial_brainstorm.txt` are weston's to commit.

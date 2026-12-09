@@ -1,1 +1,1 @@
-vibes/prototype/start.sh
+vibes/app/start.sh
