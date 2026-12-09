@@ -68,6 +68,7 @@ interface _interface {
     add_line(p0: Point, p3: Point, color: Hex);
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
     /* .details: both its ends are looked up (Links.linked): each is on the box whose border is nearest to it, within reach, or free. Both may be on one box */   // +inc2
+    /* .details: a p3 that is on a box is seated on its border (Links.linked, seated), and the line is then Shapes.straight(<p0>, that p3): a line just drawn is straight */   // +inc2
     /* .details: it points at no file (file null) */   // +inc3
 
     add_brush(points: Stroke, color: Hex);
@@ -76,17 +77,17 @@ interface _interface {
 
     move(ids: ElementId[], dx: number, dy: number);
     /* .effect: shifts the elements <ids> by <dx>, <dy> (Shapes.moved) */
-    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again: a free end that is now in reach of a moved box is on it */   // +inc2
+    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends: a p3 that lands on a box is seated on it). Then the lines are linked again: a free end that is now in reach of a moved box is on it, where it is */   // +inc2
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     resize_box(id: ElementId, rect: Rect);
     /* .effect: the box <id> gets <rect> */
-    /* .details: the ends on it follow (Links.followed: an end on its edge stays on that edge, at the same place along it); then the lines are linked again */   // +inc2
+    /* .details: the ends on it follow (Links.followed: an end on its edge stays on that edge, at the same place along it, and a head seated in it as deep); then the lines are linked again */   // +inc2
     /* .errors: <id> is not a box of the current snapshot; <rect> has a negative w or h */
 
     set_line_point(id: ElementId, point: LinePoint, to: Point);
     /* .effect: the line <id> becomes Shapes.with_point(line, <point>, <to>) */
-    /* .details: p0 or p3: that end is looked up afresh where it is put (Links.linked with it): it leaves its box, stays on it, or lands on another; the other end is not touched. c1 or c2: no end moves and nothing is looked up */   // +inc2
+    /* .details: p0 or p3: that end is looked up afresh where it is put (Links.linked with it): it leaves its box, stays on it, or lands on another; the other end is not touched. A p3 on a box is seated on its border (Links.seated): it is not left where it was put. c1 or c2: no end moves and nothing is looked up */   // +inc2
     /* .errors: <id> is not a line of the current snapshot */
 
     set_text(id: ElementId, text: string);
@@ -148,7 +149,7 @@ interface _interface {
     /* .errors: <prop> is not a PropName */
 
     swing_line(id: ElementId, end: "p0" | "p3", to: Point);
-    /* .effect: the line <id> becomes Shapes.swung(line, <end>, <to>): <end> is at <to>, the other end where it was, the curve between them turned and scaled as a whole. <end> is looked up afresh where it is put, as set_line_point does (Links.linked with it): it leaves its box, stays on it, or lands on another. The other end is not touched: it stays on its box, or free */
+    /* .effect: the line <id> becomes Shapes.swung(line, <end>, <to>): <end> is at <to>, the other end where it was, the curve between them turned and scaled as a whole. <end> is looked up afresh where it is put, as set_line_point does (Links.linked with it): it leaves its box, stays on it, or lands on another; a p3 on a box is seated on it. The other end is not touched: it stays on its box, or free */
     /* .errors: <id> is not a line of the current snapshot; <end> is neither "p0" nor "p3" */
 
     straighten_line(id: ElementId);
@@ -176,7 +177,7 @@ interface _interface {
     /** +inc4: for an LLM, which names two boxes and no coordinates **/
 
     connect(from: ElementId, to: ElementId, color: Hex);
-    /* .effect: adds a line from the box <from> to the box <to> in <color>, with the next id: its ends are Links.route's (each 4px outside its box, on the line through the two middles), it is straight (Shapes.straight) and otherwise as add_line makes a line (width draw_width, no kickback, not dashed, no label, no file). from_box is <from> and to_box is <to> from the start. last_added becomes its id */
+    /* .effect: adds a line from the box <from> to the box <to> in <color>, with the next id: its ends are Links.route's (each 4px outside its box, on the line through the two middles), then p3 is seated on <to> (Links.seated: the head's vertex at the inner edge of <to>'s stroke, on that same line), and it is straight (Shapes.straight of p0 and the seated p3) and otherwise as add_line makes a line (width draw_width, no kickback, not dashed, no label, no file). from_box is <from> and to_box is <to> from the start. last_added becomes its id */
     /* .details: neither end is looked up: the caller named the boxes, and an end on a box stays on it though another box's border is nearer (specs/links.ts). From then on it is a line like any other: it follows its boxes, and an end put elsewhere is looked up */
     /* .errors: can_connect(<from>, <to>) is false; <color> is not a Hex */
 

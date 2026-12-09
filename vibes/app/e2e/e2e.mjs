@@ -579,6 +579,8 @@ await idle(page)
     {
         const line = await line_of()
         same("line from box to box: it is on both", [1, 2, [3]], [line.from_box, line.to_box, (await state()).canvas.selected])
+        // 09-Dec (weston: the white round an arrow's end): its head is seated 6 into box 2's left side, its tip through the border
+        near("line from box to box: its head seated on box 2's border, 6 in, the line straight to it", [500, 300, 635.3, 300, 770.7, 300, 906, 300], await drawn(3))
         same("line on two boxes: both end handles are filled, and its boxes stay outlined, tagged from and to", [2, ["1", "2"], ["from", "to"]], [await count("#overlay circle.handle.on"), await targets(), await tags()])
     }
 
@@ -587,17 +589,17 @@ await idle(page)
     await press_and_drag(page, [[200, 300], [200, 380], [200, 450]])
     {
         const line = await line_of()
-        near("box mid drag: the backend's line is as it was", [500, 300, 633.3, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y])
-        near("box mid drag: the canvas shows the line's end and its control point following, the other end staying", [500, 450, 633.3, 450, 766.7, 300, 900, 300], await drawn(3))
+        near("box mid drag: the backend's line is as it was", [500, 300, 635.3, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y])
+        near("box mid drag: the canvas shows the line's end and its control point following, the other end staying", [500, 450, 635.3, 450, 770.7, 300, 906, 300], await drawn(3))
     }
     await page.mouse.up()
     await idle(page)
     {
         const s = await state()
         const line = s.canvas.elements[3]
-        near("box let go: the backend's line followed", [500, 450, 633.3, 450, 766.7, 300, 900, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.p3.x, line.p3.y])
+        near("box let go: the backend's line followed", [500, 450, 635.3, 450, 770.7, 300, 906, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.p3.x, line.p3.y])
         same("box let go: the line is on its boxes still, one step named by the box", [1, 2, "undo: move 1 element"], [line.from_box, line.to_box, await page.locator("#undo").getAttribute("title")])
-        near("box let go: the canvas shows what the backend has", [500, 450, 633.3, 450, 766.7, 300, 900, 300], await drawn(3))
+        near("box let go: the canvas shows what the backend has", [500, 450, 635.3, 450, 770.7, 300, 906, 300], await drawn(3))
     }
     await key(page, "Control+z")
     {
@@ -610,20 +612,20 @@ await idle(page)
     await move_to(page, 600, 600)
     await key(page, "g")
     await move_to(page, 600, 500)
-    near("box grabbed: the canvas shows the line following", [500, 350, 633.3, 350], (await drawn(3)).slice(0, 4))
+    near("box grabbed: the canvas shows the line following", [500, 350, 635.3, 350], (await drawn(3)).slice(0, 4))
     near("box grabbed: the backend's line is as it was", [500, 450], [(await line_of()).p0.x, (await line_of()).p0.y])
     await key(page, "Enter")
-    near("grab confirmed: the backend's line followed", [500, 350, 633.3, 350], [(await line_of()).p0.x, (await line_of()).p0.y, (await line_of()).c1.x, (await line_of()).c1.y])
+    near("grab confirmed: the backend's line followed", [500, 350, 635.3, 350], [(await line_of()).p0.x, (await line_of()).p0.y, (await line_of()).c1.x, (await line_of()).c1.y])
 
     // a resize: the end keeps its place along the edge (box 1 is at 200, 250, 300 x 200; the end is half way down its right edge)
     await press_and_drag(page, [[500, 450], [550, 500], [600, 550]])
-    near("box resized, mid drag: the canvas shows the end half way down the new right edge", [600, 400, 733.3, 400], (await drawn(3)).slice(0, 4))
+    near("box resized, mid drag: the canvas shows the end half way down the new right edge", [600, 400, 735.3, 400], (await drawn(3)).slice(0, 4))
     near("box resized, mid drag: the backend's line is as it was", [500, 350], [(await line_of()).p0.x, (await line_of()).p0.y])
     await page.mouse.up()
     await idle(page)
     {
         const line = await line_of()
-        near("box resized: the backend's line followed", [600, 400, 733.3, 400, 900, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.p3.x, line.p3.y])
+        near("box resized: the backend's line followed", [600, 400, 735.3, 400, 906, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.p3.x, line.p3.y])
         same("box resized: on its boxes still, one step", [1, 2, "undo: resize box"], [line.from_box, line.to_box, await page.locator("#undo").getAttribute("title")])
     }
 
@@ -713,22 +715,23 @@ await idle(page)
     await drag(page, [[200, 200], [350, 200], [500, 200]])
     near("line 2 is drawn", [200, 200, 300, 200, 400, 200, 500, 200], points(await line()))
 
-    // the head: an open path of three points, its edge under it, no triangle
+    // the head: an open path of three points, its edge under it, no triangle. 09-Dec (weston's mark): the head's edge is one closed
+    // shape, filled: the chevron, then a concave curve from each barb's end up to the line (Shapes.line_geom, head_edge)
     {
         const paths = await page.locator(`#diagram g.el[data-id="2"] path`).evaluateAll(els => els.map(el => [el.getAttribute("class") ?? "", el.getAttribute("d"), el.getAttribute("fill"), el.getAttribute("stroke-linejoin") ?? ""]))
         const head = "M480.5 183.5L497 200L480.5 216.5"
-        const at = paths.map(p => `${p[0]}:${p[1] === head ? "head" : "curve"}`)
-        same("line: its edge, its head's edge, the stroke, the head, the two hit targets, in that order", ["halo:curve", "halo:head", ":curve", ":head", "hit:curve", "hit:head"], at)
+        const at = paths.map(p => `${p[0]}:${p[1] === head ? "head" : p[1] === head + "Q480.5 200 468.13 200Q480.5 200 480.5 183.5Z" ? "edge" : "curve"}`)
+        same("line: its edge, its head's filled edge, the stroke, the head, the two hit targets, in that order", ["halo:curve", "halo halo-fill:edge", ":curve", ":head", "hit:curve", "hit:head"], at)
         same("the head is an open path of three points, round joined, not filled; no polygon is on the page", [true, "none", "round", 0],
             [/^M[0-9.]+ [0-9.]+L[0-9.]+ [0-9.]+L[0-9.]+ [0-9.]+$/.test(paths[3][1]), paths[3][2], paths[3][3], await count("polygon")])
-        same("the head's edge is the paper's (the theme's --page), wider than the head", [true, "12", "6"], [
+        same("the head's edge is the paper's (the theme's --page), filled and stroked, wider than the head", [true, "12", "6"], [
             await page.locator(`#diagram g.el[data-id="2"] path.halo`).nth(1).evaluate(el => {
                 const probe = document.createElement("i")
                 probe.style.color = "var(--page)"
                 document.body.append(probe)
                 const paper = getComputedStyle(probe).color
                 probe.remove()
-                return getComputedStyle(el).stroke === paper
+                return getComputedStyle(el).stroke === paper && getComputedStyle(el).fill === paper
             }),
             await page.locator(`#diagram g.el[data-id="2"] path.halo`).nth(1).getAttribute("stroke-width"), await page.locator(`#diagram g.el[data-id="2"] path:not(.halo):not(.hit)`).nth(1).getAttribute("stroke-width")])
         same("the stroke stops under the head (its dash is the shaft, then a gap past the end)", ["297 310", "0"],
@@ -795,7 +798,8 @@ await idle(page)
     {
         const l = await line()
         same("shift drag let go on the box: the end is on it, the other end is free; its handle is filled, its box tagged", [1, null, 1, ["to"]], [l.to_box, l.from_box, await count("#overlay circle.handle.on"), await page.locator("#overlay .link-tag").evaluateAll(els => els.map(el => el.textContent))])
-        near("the end is on the box's edge and the far end stayed", [200, 200, 900, 600], [l.p0.x, l.p0.y, l.p3.x, l.p3.y])
+        // 09-Dec: the end let go on the box's edge is seated 6 into it along the line's direction there (0.87, 0.5)
+        near("the end is seated on the box's edge and the far end stayed", [200, 200, 905.2, 603], [l.p0.x, l.p0.y, l.p3.x, l.p3.y])
     }
 
     // Shift keeps what it meant: a shift click toggles, a shift marquee adds
@@ -932,7 +936,7 @@ await idle(page)
         const stroke = page.locator(`#diagram g.el[data-id="1"] path:not(.halo):not(.hit)`).first()
         same("a dashed line: dashes of 4 and gaps of 3 widths, shifted so that a whole dash ends under the head", ["24 18", "21"], [await stroke.getAttribute("stroke-dasharray"), await stroke.getAttribute("stroke-dashoffset")])
         const kick = await page.locator(`#diagram g.el[data-id="2"] path:not(.hit)`).evaluateAll(els => els.map(el => `${el.getAttribute("class") ?? ""}:${el.getAttribute("d").split("L").length}`))
-        same("a kickback: its stroke and its small open head, each over its edge; still no polygon", [["halo:1", "halo:3", "halo:2", "halo:3", ":1", ":3", ":2", ":3"], 0], [kick, await count("polygon")])
+        same("a kickback: its stroke and its small head, half a chevron (09-Dec: the barb away from the line), each over its edge; still no polygon", [["halo:1", "halo halo-fill:3", "halo:2", "halo:2", ":1", ":3", ":2", ":2"], 0], [kick, await count("polygon")])
         await key(page, "Alt+n")
         same("and a new diagram after it has the ten again", 10, await count(".swatch"))
     }
@@ -977,8 +981,13 @@ await idle(page)
     await page.mouse.up()
     await idle(page)
     same("a small box inside a frame takes the end near its border", [null, 6], [(await el(7)).from_box, (await el(7)).to_box])
-    // an end handle dragged from the small box deep into the frame: no outline, and let go it is free
-    await press_and_drag(page, [[390, 330], [450, 380], [480, 400]])
+    // an end handle dragged from the small box deep into the frame: no outline, and let go it is free. (09-Dec: the end let go
+    // 10px right of the small box was seated in its right side, where the line comes in: its handle is there now)
+    {
+        const end = (await el(7)).p3
+        near("the end let go 10px outside the small box is seated in its border, 6 in", [376.9, 308.1], [end.x, end.y])
+        await press_and_drag(page, [[end.x, end.y], [450, 380], [480, 400]])
+    }
     same("end handle mid drag, deep in the frame: nothing is outlined", [[], 0], [await targets(), await count("#overlay circle.handle.on")])
     await page.mouse.up()
     await idle(page)
@@ -1063,15 +1072,16 @@ await idle(page)
 
     // -- Shift+S makes the selected line straight: one step, none when it is straight already
     await drag(page, [[733.3, 283.3], [733.3, 200], [733.3, 150]])   // line 8's c1, up
-    near("line 8 is bent", [600, 250, 733.3, 150, 866.7, 316.7, 1000, 350], points(await el(8)))
+    // (09-Dec: line 8's head was seated 6 into box 2's left side along the line: p3 1005.8, 351.5; c1 and c2 at its thirds)
+    near("line 8 is bent", [600, 250, 735.3, 150.5, 870.5, 317.7, 1005.8, 351.5], points(await el(8)))
     await key(page, "Shift+S")
-    near("S: straight again, its ends where they were", [600, 250, 733.3, 283.3, 866.7, 316.7, 1000, 350], points(await el(8)))
+    near("S: straight again, its ends where they were", [600, 250, 735.3, 283.8, 870.5, 317.7, 1005.8, 351.5], points(await el(8)))
     same("S: still on its boxes, one step named so, the line still selected", [1, 2, "undo: straighten line", [8], "straighten-line"],
         [(await el(8)).from_box, (await el(8)).to_box, await undo_title(), (await state()).canvas.selected, (await gui()).last_key.command])
     await key(page, "Shift+S")
     same("S again: it is straight, so there is no new step", ["undo: straighten line", "nothing to redo"], [await undo_title(), await page.locator("#redo").getAttribute("title")])
     await key(page, "Control+z")
-    near("one undo: bent as it was", [733.3, 150], [(await el(8)).c1.x, (await el(8)).c1.y])
+    near("one undo: bent as it was", [735.3, 150.5], [(await el(8)).c1.x, (await el(8)).c1.y])
     same("and the step before it is the bend", "undo: bend line", await undo_title())
     await key(page, "Control+Shift+z")
     await key(page, "Control+s")

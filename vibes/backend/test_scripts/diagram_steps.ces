@@ -34,6 +34,7 @@ Diagram.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#000000
 Diagram.undo_label
 > "add text"
 Diagram.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 300, "y": 150}, "color": "#000000"}
+# (09-Dec: p3, on box 1's right edge where the line leaves the box, is seated 6 back inside it along the line: 294.6, 147.3)
 Diagram.undo_label
 > "add line"
 Diagram.add_brush {"points": [[0, 0], [10, 0], [20, 5]], "color": "#000000"}
@@ -62,11 +63,11 @@ Diagram.undo_label
 # (+2: the line's p3 is on the box, so the resize took it along: the bend undone, it is where the resize left it)
 Diagram.undo
 Diagram.elements
-> [*, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 300, "y": 125}, "p3": {"x": 400, "y": 175}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}, *]
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 98.2, "y": 49.1}, "c2": {"x": 296.4, "y": 121.9}, "p3": {"x": 394.6, "y": 171}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}, *]
 # the resize undone: the box and the line are back in the one step
 Diagram.undo
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}, *]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 98.2, "y": 49.1}, "c2": {"x": 196.4, "y": 98.2}, "p3": {"x": 294.6, "y": 147.3}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}, *]
 Diagram.undo
 Diagram.elements
 > [{"id": 1}, {"id": 2}, {"id": 3}]

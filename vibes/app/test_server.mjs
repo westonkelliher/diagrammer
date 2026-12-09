@@ -302,7 +302,8 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     await event("set_line_point", { id: 2, point: "c1", x: 800, y: 200 })
     const straightened = await event("straighten_line", { id: 2 })
     const line = (await vsj()).canvas.elements[2]
-    same("straighten_line: the control points of a line just drawn, the ends and the box kept, one step", [200, { x: 806.7, y: 350 }, { x: 713.3, y: 350 }, { x: 620, y: 350 }, 1, "straighten line"],
+    // (09-Dec: line 2's head, 20 outside the box's right side, was seated 6 into it when drawn: p3 594, 350)
+    same("straighten_line: the control points of a line just drawn, the ends and the box kept, one step", [200, { x: 798, y: 350 }, { x: 696, y: 350 }, { x: 594, y: 350 }, 1, "straighten line"],
         [straightened.status, line.c1, line.c2, line.p3, line.to_box, (await vsj()).history.undo_label])
     const again = await event("straighten_line", { id: 2 })
     same("straighten_line of a straight line: answered, nothing to patch", [200, []], [again.status, again.body.ok])

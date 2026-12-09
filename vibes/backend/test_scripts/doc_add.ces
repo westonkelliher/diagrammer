@@ -20,10 +20,11 @@ Doc.add_text {"at": {"x": 5, "y": 6}, "text": "hi", "color": "#437162"}
 Doc.elements
 > [*, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]
 
-# a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds)
+# a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds). 09-Dec: its p3 is 20 above
+# the box, in reach, so it is seated on the box's top side: square down into it (the line runs past the box), 6 in, and straight to there
 Doc.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000"}
 Doc.elements
-> [*, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 20, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}]
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 8.7}, "c2": {"x": 20, "y": 17.3}, "p3": {"x": 30, "y": 26}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}]
 
 # a brush stroke: width 6, its points as given (these are more than 1.5 apart)
 Doc.add_brush {"points": [[1, 2], [3, 4]], "color": "#ffffff"}
@@ -32,7 +33,7 @@ Doc.last_added
 
 # they are kept in the order added, and the counter is one past the last id
 Doc.elements
-> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 20, "y": 0}, "p3": {"x": 30, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]
+> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}, {"id": 3, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 8.7}, "c2": {"x": 20, "y": 17.3}, "p3": {"x": 30, "y": 26}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]
 Doc.get_state
 > {"elements": {"next_id": 5}}
 Doc.has_element {"id": 4}
@@ -42,10 +43,11 @@ Doc.has_element {"id": 5}
 Doc.has_snapshot {"id": 9}
 > false
 
-# a box of no size and a line of no length are taken (the page does not send them)
+# a box of no size and a line of no length are taken (the page does not send them). The line's p3 is in reach of the box of no size,
+# and seated on it: on its point
 Doc.add_box {"rect": {"x": 7, "y": 7, "w": 0, "h": 0}, "color": "#000000"}
 Doc.add_line {"p0": {"x": 9, "y": 9}, "p3": {"x": 9, "y": 9}, "color": "#000000"}
 Doc.last_added
 > [6]
 Doc.elements
-> [*, *, *, *, {"id": 5, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 6, "type": "line", "p0": {"x": 9, "y": 9}, "c1": {"x": 9, "y": 9}, "c2": {"x": 9, "y": 9}, "p3": {"x": 9, "y": 9}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}]
+> [*, *, *, *, {"id": 5, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 6, "type": "line", "p0": {"x": 9, "y": 9}, "c1": {"x": 8.3, "y": 8.3}, "c2": {"x": 7.7, "y": 7.7}, "p3": {"x": 7, "y": 7}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}]

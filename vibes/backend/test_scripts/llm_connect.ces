@@ -9,21 +9,21 @@ Llm.can_connect {"from": 1, "to": 2}
 Llm.connect {"from": 1, "to": 2, "label": "calls"}
 Llm.last_added
 > [4]
-# straight, from 4 outside the one box to 4 outside the other, in the palette's first color, with its label
+# straight, from 4 outside the one box to 6 into the other (09-Dec: the head seated on its border), in the palette's first color, with its label
 Llm.elements
-> [*, *, *, {"id": 4, "type": "line", "p0": {"x": 304.0, "y": 150.0}, "c1": {"x": 368.0, "y": 150.0}, "c2": {"x": 432.0, "y": 150.0}, "p3": {"x": 496.0, "y": 150.0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [*, *, *, {"id": 4, "type": "line", "p0": {"x": 304.0, "y": 150.0}, "c1": {"x": 371.3, "y": 150.0}, "c2": {"x": 438.7, "y": 150.0}, "p3": {"x": 506.0, "y": 150.0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 # no label: null or ""
 Llm.connect {"from": 1, "to": 3, "label": null}
 Llm.connect {"from": 3, "to": 2, "label": ""}
 Llm.elements
-> [*, *, *, *, {"id": 5, "type": "line", "p0": {"x": 200.0, "y": 204.0}, "c1": {"x": 200.0, "y": 268.0}, "c2": {"x": 200.0, "y": 332.0}, "p3": {"x": 200.0, "y": 396.0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 3, "file": null}, {"id": 6, "type": "line", "p0": {"x": 269.9, "y": 397.6}, "c1": {"x": 356.6, "y": 332.5}, "c2": {"x": 443.4, "y": 267.5}, "p3": {"x": 530.1, "y": 202.4}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 3, "to_box": 2, "file": null}]
+> [*, *, *, *, {"id": 5, "type": "line", "p0": {"x": 200.0, "y": 204.0}, "c1": {"x": 200.0, "y": 271.3}, "c2": {"x": 200.0, "y": 338.7}, "p3": {"x": 200.0, "y": 406.0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 3, "file": null}, {"id": 6, "type": "line", "p0": {"x": 269.9, "y": 397.6}, "c1": {"x": 359.3, "y": 330.5}, "c2": {"x": 448.7, "y": 263.5}, "p3": {"x": 538.1, "y": 196.4}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 3, "to_box": 2, "file": null}]
 Llm.describe
 > [*, *, *, *, *, "arrow 4 #000000: box 1 -> box 2 label \"calls\"", "arrow 5 #000000: box 1 -> box 3", "arrow 6 #000000: box 3 -> box 2"]
 
 # --- it follows its boxes: box 2 moved down by 100 takes the ends on it along
 Llm.move {"ids": [2], "dx": 0, "dy": 100}
 Llm.elements
-> [*, *, *, {"id": 4, "p0": {"x": 304, "y": 150}, "p3": {"x": 496, "y": 250}, "from_box": 1, "to_box": 2}, *, {"id": 6, "p3": {"x": 530.1, "y": 302.4}, "to_box": 2}]
+> [*, *, *, {"id": 4, "p0": {"x": 304, "y": 150}, "p3": {"x": 506, "y": 250}, "from_box": 1, "to_box": 2}, *, {"id": 6, "p3": {"x": 538.1, "y": 296.4}, "to_box": 2}]
 
 # --- an end put elsewhere (set_line_point) is looked up as the window does it: within 24px of a border it is on that box, further it is free
 Llm.set_line_point {"id": 4, "point": "p3", "to": {"x": 400, "y": 600}}

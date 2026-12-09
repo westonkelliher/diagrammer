@@ -56,8 +56,9 @@ export type LineGeom = {
     dash: number[],       // the stroke's stroke-dasharray. Not dashed: [shaft, length + 10]. Dashed: [width x 4, width x 3]
     dash_offset: number,  // its stroke-dashoffset. Not dashed: 0. Dashed: (width x 4 - shaft) modulo (width x 7): a dash ends at the vertex
     kickback: Point[],    // the small arrow going the other way, beside the line near p3: tail, tip; [] when the line has none or is too short (length under head_len + 30 + width)
-    kickback_head: Point[],   // the kickback arrow's head, a chevron of three points as head is: its tip is kickback[1], its stroke max(1.5, width x 0.75); [] when kickback is []
+    kickback_head: Point[],   // the kickback arrow's head, half a chevron: its vertex and its one barb's end, the barb away from the line; its tip is kickback[1], its stroke max(1.5, width x 0.75); [] when kickback is []
     edge: { from: number, to: number } | null,   // the stretch of the curve that has an edge in the paper's color, as lengths along it from p0: from 8 to shaft; null when shaft is not above 8
+    head_edge: string,    // svg path data of the closed shape under the head in the paper's color (filled and stroked wider by Render): the chevron, then concave curves from the barbs' ends to the line above the head
     label_text: string,   // what the label shows: the line's label; when that is "" and the line points at a file, the last part of the file's path; "" when neither
     label_anchor: Point,  // where the label's connector meets the line: 40px before p3 along the line, never before the middle
     label_box: Rect,      // the label's box, centered on its position: the anchor plus label_off, or 34px to the side of the line when label_off is null. w is the width of label_text at size 21 plus 16, h is 31
@@ -88,6 +89,17 @@ function chevron(tip: Point, dir: Point, stroke: number, reach: number): Point[]
         v,
         { x: v.x - (dir.x - n.x) * reach, y: v.y - (dir.y - n.y) * reach },
     ]
+}
+
+// the closed shape of a head's edge (specs/shapes.ts, LineGeom.head_edge): <head> is the chevron (barb's end,
+// vertex, barb's end), <dir> its direction, <reach> its barbs'. B is the head's axis level with the barbs' ends,
+// S further back along it: each barb's end curves into S with B as control, so the flare is concave
+const FLARE = 0.75   // how far above the barbs' ends the edge begins to flare, in reaches
+function head_edge_of(head: Point[], dir: Point, reach: number): string {
+    const v = head[1]
+    const b = { x: v.x - dir.x * reach, y: v.y - dir.y * reach }
+    const s = { x: b.x - dir.x * reach * FLARE, y: b.y - dir.y * reach * FLARE }
+    return `M${pt(head[0])}L${pt(v)}L${pt(head[2])}Q${pt(b)} ${pt(s)}Q${pt(b)} ${pt(head[0])}Z`
 }
 
 // what a line's label shows: its label; with none, the name of the file it points at (what
@@ -302,7 +314,9 @@ export const _module: _interface = {
         // the arrow head: an open chevron whose round tip is p3, along the line's direction there
         const end_dir = Bezier.tangent_at({ curve, t: 1 })
         if (isErr(end_dir)) return end_dir
-        const head = chevron(line.p3, val(end_dir), line.width, 6 + line.width * 1.75)
+        const reach = 6 + line.width * 1.75
+        const head = chevron(line.p3, val(end_dir), line.width, reach)
+        const head_edge = head_edge_of(head, val(end_dir), reach)
 
         // the stroke runs to the head's vertex; dashed, a dash ends there
         const shaft = Math.max(0, length - line.width / 2)
@@ -326,7 +340,10 @@ export const _module: _interface = {
             let n = Math.hypot(tip.x - tail.x, tip.y - tail.y)
             if (n === 0) n = 1
             const k = Math.max(1.5, line.width * 0.75)
-            kickback_head = chevron(tip, { x: (tip.x - tail.x) / n, y: (tip.y - tail.y) / n }, k, 3 + k * 1.5)
+            // half a chevron: the vertex and the barb away from the line. The kickback runs against the
+            // line and lies on the side (d.y, -d.x) of it, which is the side of the chevron's last barb
+            const whole = chevron(tip, { x: (tip.x - tail.x) / n, y: (tip.y - tail.y) / n }, k, 3 + k * 1.5)
+            kickback_head = [whole[1], whole[2]]
         }
 
         const anchor = point_at_length(curve, Math.max(length * 0.5, length - LABEL_BACK))
@@ -345,7 +362,7 @@ export const _module: _interface = {
         const label_box = { x: center.x - w / 2, y: center.y - LABEL_H / 2, w, h: LABEL_H }
 
         return ok({
-            d, length, head, head_len, shaft, dash, dash_offset, kickback: val(kickback), kickback_head, edge,
+            d, length, head, head_len, shaft, dash, dash_offset, kickback: val(kickback), kickback_head, edge, head_edge,
             label_text, label_anchor, label_box,
         })
     },

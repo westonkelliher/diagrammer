@@ -7,10 +7,11 @@ Doc.elements
 Doc.last_added
 > [1]
 
-# add_line is straight: its control points at the thirds
+# add_line is straight: its control points at the thirds. 09-Dec: p3, put on the box's right edge, is on the box and is seated:
+# the line crosses the box and leaves it there, so p3 goes 6 back inside along the line, (-5.4, -2.7) to one decimal
 Doc.add_line {"p0": {"x": 0, "y": 0}, "p3": {"x": 300, "y": 150}, "color": "#000000"}
 Doc.elements
-> [{"id": 1}, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}]
+> [{"id": 1}, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 98.2, "y": 49.1}, "c2": {"x": 196.4, "y": 98.2}, "p3": {"x": 294.6, "y": 147.3}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}]
 
 # add_text; add_brush simplifies the stroke
 Doc.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#437162"}
@@ -35,9 +36,10 @@ Doc.has_element {"id": 5}
 # move shifts every one named, and only those
 Doc.move {"ids": [1, 2], "dx": 10, "dy": -5}
 Doc.elements
-> [{"id": 1, "type": "box", "x": 110, "y": 95, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "line", "p0": {"x": 10, "y": -5}, "c1": {"x": 110, "y": 45}, "c2": {"x": 210, "y": 95}, "p3": {"x": 310, "y": 145}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 3, "x": 120, "y": 300}, {"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}]
+> [{"id": 1, "type": "box", "x": 110, "y": 95, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "line", "p0": {"x": 10, "y": -5}, "c1": {"x": 108.2, "y": 44.1}, "c2": {"x": 206.4, "y": 93.2}, "p3": {"x": 304.6, "y": 142.3}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 3, "x": 120, "y": 300}, {"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}]
 
-# resize_box gives the box a rect (+2: the line's p3 was on the box's right edge, half way down: it is there still, at 50, 30)
+# resize_box gives the box a rect (+2: the line's p3 was 5.4 inside the box's right edge, near half way down: it is 5.4 inside it still,
+# and as far down in proportion, at 44.6, 28.4)
 Doc.resize_box {"id": 1, "rect": {"x": 0, "y": 0, "w": 50, "h": 60}}
 Doc.elements
 > [{"id": 1, "type": "box", "x": 0, "y": 0, "w": 50, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, ...]
@@ -46,7 +48,7 @@ Doc.elements
 Doc.set_line_point {"id": 2, "point": "p0", "to": {"x": 0, "y": 0}}
 Doc.set_line_point {"id": 2, "point": "c2", "to": {"x": 7, "y": 8}}
 Doc.elements
-> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 7, "y": 8}, "p3": {"x": 50, "y": 30}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 1, "file": null}, ...]
+> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 98.2, "y": 49.1}, "c2": {"x": 7, "y": 8}, "p3": {"x": 44.6, "y": 28.4}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 1, "file": null}, ...]
 
 # set_text changes the text
 Doc.set_text {"id": 3, "text": "world"}

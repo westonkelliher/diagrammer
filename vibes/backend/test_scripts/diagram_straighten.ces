@@ -12,11 +12,11 @@ Diagram.set_line_point {"id": 3, "point": "c1", "to": {"x": 400, "y": 50}}
 Diagram.select {"ids": [1], "mode": "set"}
 Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/straight.json"}
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 50}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 50}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 
 Diagram.straighten_line {"id": 3}
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 Diagram.undo_label
 > "straighten line"
 Diagram.is_dirty
@@ -27,7 +27,7 @@ Diagram.selected
 # one undo: bent again
 Diagram.undo
 Diagram.elements
-> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 50}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 50}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 Diagram.undo_label
 > "select"
 Diagram.redo_label
@@ -36,7 +36,7 @@ Diagram.is_dirty
 > false
 Diagram.redo
 Diagram.elements
-> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 
 # straight already: nothing is recorded, and the diagram is no dirtier
 Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/straight.json"}
@@ -63,4 +63,4 @@ Diagram.straighten_line {"id": 9}
 Diagram.undo_label
 > "straighten line"
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]

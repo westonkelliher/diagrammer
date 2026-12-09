@@ -126,6 +126,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .page { fill: var(--page); }
 .page-shadow { fill: var(--pageShadow); }
 .halo { stroke: var(--pageHalo); fill: none; }
+.halo.halo-fill { fill: var(--pageHalo); }
 .halo-text { stroke: var(--pageHalo); paint-order: stroke; stroke-linejoin: round; }
 .label-bg { fill: var(--page); }
 .dg-text { font-family: 'DM Sans', sans-serif; white-space: pre; }

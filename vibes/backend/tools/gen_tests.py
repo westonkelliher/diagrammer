@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
 # 09-Dec +5, a snapshot deleted (weston: "make sure we can delete a snapshot"): doc_, diagram_, gui_, llm_delete_snapshot at the end; vsj_plus3 and vsj_plus5 changed (delete_snapshot is an event now).
+# 09-Dec arrow seat (vibes/DESIGN_CALLS.md, arrow seat, weston: "i want arrow endpoint to look more like this in terms of the white around it"): an arrow's head put on a box
+# is seated on its border (Links.seated, new script links_seated), so every line drawn, dragged or connected onto a box ends 6 into it (D12, LS, arrow()); an end in
+# a box's border keeps its depth when the box is resized (links_followed, doc_links_follow); the head's edge is one filled shape (head_edge) and the kickback's head
+# half a chevron (shapes_line_geom, render).
 # 09-Dec +5 (vibes/TODO_plus5_brainstorm.md, weston's brainstorm): its scripts are at the end ("+5" below). vsj_plus3 changed: set_prop, move_label and rename_snapshot are events now.
 # 09-Dec follow-up (vibes/TODO_followup_attach_hotkeys.md): an end is on the box whose border is nearest, within 24px (it was: the topmost box whose rect,
 # grown by 12px, holds it). links_box_at is rewritten; links_linked, links_followed, doc_links_attach, doc_links_follow, doc_swing, gui_links, diagram_links_load,
@@ -414,9 +418,11 @@ script("shapes_touches", "\n".join([
     touch(TX, (121, 301, 2, 2), True, "a text counts by its block"),
     touch(TX, (120, 200, 50, 50), False, "above a text"),
 ]))
-def geom(head_len, shaft, dash, dash_offset, edge, head="[*, *, *]", kickback="[]", kickback_head="[]", label_text='""'):
-    return ('{"d": *, "length": *, "head": %s, "head_len": %s, "shaft": %s, "dash": %s, "dash_offset": %s, "kickback": %s, "kickback_head": %s, "edge": %s, "label_text": %s, '
-            '"label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}') % (head, head_len, shaft, dash, dash_offset, kickback, kickback_head, edge, label_text)
+def geom(head_len, shaft, dash, dash_offset, edge, head="[*, *, *]", kickback="[]", kickback_head="[]", label_text='""', head_edge="*"):
+    return ('{"d": *, "length": *, "head": %s, "head_len": %s, "shaft": %s, "dash": %s, "dash_offset": %s, "kickback": %s, "kickback_head": %s, "edge": %s, "head_edge": %s, "label_text": %s, '
+            '"label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}') % (head, head_len, shaft, dash, dash_offset, kickback, kickback_head, edge, head_edge, label_text)
+def half(tip, d, width, reach):   # 09-Dec: the kickback's half chevron: the vertex and the barb away from the line (the chevron's last two points)
+    return c(json.loads(chevron(tip, d, width, reach))[1:])
 def chevron(tip, d, width, reach):   # the three points of a head, as specs/shapes.ts gives them. d: the direction, a unit vector along an axis
     n = (-d[1], d[0])
     v = (tip[0] - d[0] * width / 2, tip[1] - d[1] * width / 2)
@@ -438,6 +444,15 @@ script("shapes_line_geom", f"""
 > {geom(24, 297, "[297, 310]", 0, edge(8, 297), chevron((300, 0), (1, 0), 6, 16.5))}
 {gl(H300)}
 > {{"head": [{c(P(280.5, -16.5))}, {c(P(297, 0))}, {c(P(280.5, 16.5))}]}}
+# 09-Dec (weston's mark): the edge under the head is one closed shape: barb's end, vertex, barb's end, then a quadratic to S and one
+# back, both with control B. B is the axis level with the barbs' ends (297 - 16.5 = 280.5), S 16.5 x 0.75 = 12.375 further back (268.13)
+{gl(H300)}
+> {{"head_edge": "M280.5 -16.5L297 0L280.5 16.5Q280.5 0 268.13 0Q280.5 0 280.5 -16.5Z"}}
+# downwards; and width 12 (reach 27: B at 294 - 27 = 267, S 20.25 further back)
+{gl(whole(line(1, (0, 0), (0, 100), (0, 200), (0, 300))))}
+> {{"head_edge": "M16.5 280.5L0 297L-16.5 280.5Q0 280.5 0 268.13Q0 280.5 16.5 280.5Z"}}
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=12)))}
+> {{"head_edge": "M267 -27L294 0L267 27Q267 0 246.75 0Q267 0 267 -27Z"}}
 # width 2: the vertex 1 back, the barbs 9.5; width 12: 6 back, 27. head_len (the size of the head: 9 + width x 2.5) is 14 and 39
 {gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2)))}
 > {geom(14, 299, "[299, 310]", 0, edge(8, 299), chevron((300, 0), (1, 0), 2, 9.5))}
@@ -466,11 +481,13 @@ script("shapes_line_geom", f"""
 > {geom(14, 299, "[8, 6]", 3, edge(8, 299))}
 
 # kickback on a long line: a small arrow of two points, tail then tip, 7 + 6 x 1.5 = 16 to the side, from 300 - 24 - 2 - 6 = 268
-# (clear of the head's barb) back by 34. Its head is a chevron too: stroke 4.5, vertex 2.25 before its tip, reach 3 + 4.5 x 1.5 = 9.75
+# (clear of the head's barb) back by 34. Its head is half a chevron (09-Dec, weston: "only have one side of the chevron (the side that is
+# outside the main line)"): stroke 4.5, vertex 2.25 before its tip, reach 3 + 4.5 x 1.5 = 9.75, and only the barb away from the line
 {gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}
-> {geom(24, 297, "[297, 310]", 0, edge(8, 297), kickback='[{"x": 268, "y": -16}, {"x": 234, "y": -16}]', kickback_head=chevron((234, -16), (-1, 0), 4.5, 9.75))}
+> {geom(24, 297, "[297, 310]", 0, edge(8, 297), kickback='[{"x": 268, "y": -16}, {"x": 234, "y": -16}]', kickback_head=half((234, -16), (-1, 0), 4.5, 9.75))}
+# the vertex, then the barb's end at y -25.75, further from the line (y 0) than the kickback (y -16); the one at y -6.25 is gone
 {gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}
-> {{"kickback_head": [{c(P(246, -6.25))}, {c(P(236.25, -16))}, {c(P(246, -25.75))}]}}
+> {{"kickback_head": [{c(P(236.25, -16))}, {c(P(246, -25.75))}]}}
 # kickback on a line shorter than head_len + 30 + width (60): none, and no head for it
 {gl(xline(40, kickback=True))}
 > {geom(24, 37, "[37, 50]", 0, edge(8, 37))}
@@ -478,7 +495,7 @@ script("shapes_line_geom", f"""
 > {geom(24, 56, "[56, 69]", 0, edge(8, 56))}
 # 60 long: there is one, from 28 back by the smallest of 34, 60 x 0.4 and 28
 {gl(xline(60, kickback=True))}
-> {geom(24, 57, "[57, 70]", 0, edge(8, 57), kickback="[*, *]", kickback_head="[*, *, *]")}
+> {geom(24, 57, "[57, 70]", 0, edge(8, 57), kickback="[*, *]", kickback_head="[*, *]")}
 
 # the edge along a short line: from 8 to the vertex (before 09-Dec a line under 38 had none, and no line had one under its head)
 {gl(xline(34))}
@@ -563,6 +580,13 @@ EDGY = [whole(line(1, (0, 0), (10, 0), (20, 0), (30, 0))), whole(line(2, (0, 50)
 POINTING = [whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), label="calls"), file="/home/weston/dev/app/src/main.ts"),
             whole(line(2, (0, 100), (100, 100), (200, 100), (300, 100)), file="~/notes & <drafts>.md"),
             whole(line(3, (0, 200), (100, 200), (200, 200), (300, 200), label="plain"))]
+def head_svg(edge, fill, paper):   # 09-Dec: page_svg of one plain line 300 long along x, width 6: its edge, the head's filled edge, its stroke, its start, its head
+    head = "M280.5 -16.5L297 0L280.5 16.5"
+    return (paper + '<g><path ' + edge + ' d="M0 0C100 0 200 0 300 0" stroke-width="12" stroke-dasharray="0 8 289 310"/>'
+            '<path ' + fill + ' d="' + head + 'Q280.5 0 268.13 0Q280.5 0 280.5 -16.5Z" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<path d="M0 0C100 0 200 0 300 0" fill="none" stroke="#000000" stroke-width="6" stroke-dasharray="297 310" stroke-dashoffset="0"/>'
+            '<circle cx="0" cy="0" r="3" fill="#000000"/>'
+            '<path d="' + head + '" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>')
 def doc_svg(w, h, paper, inside=""):   # +3: Render.document_svg, as specs/render.ts gives it; <inside> is what page_svg adds after the paper
     n = lambda v: json.dumps(v)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n(w)} {n(h)}" width="{n(w)}" height="{n(h)}"><style>.dg-text{{font-family:"DM Sans",sans-serif;white-space:pre}}</style>'
@@ -602,6 +626,12 @@ Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60,
 # with the paper from css and written in
 Render.page_svg {{"elements": {c(EDGY)}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
 Render.page_svg {{"elements": {c(EDGY)}, "targets": true, "paper": "#ffffff", "hide": null, "hide_label": null}}
+# 09-Dec (weston's mark): the edge under the head is line_geom's head_edge, filled as well as stroked: in the paper written in, or
+# with the classes "halo halo-fill" (the page's css fills it). Given character by character
+Render.page_svg {{"elements": {c([whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))])}, "targets": false, "paper": "#101010", "hide": null, "hide_label": null}}
+> {json.dumps(head_svg('fill="none" stroke="#101010"', 'fill="#101010" stroke="#101010"', '<rect x="0" y="0" width="100%" height="100%" fill="#101010"/>'))}
+Render.page_svg {{"elements": {c([whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))])}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+> {json.dumps(head_svg('class="halo"', 'class="halo halo-fill"', '<rect class="page" x="0" y="0" width="100%" height="100%"/>'))}
 
 # +3: lines that point at a file: with a label of its own, with none (the label is the file's name), and its label left out
 Render.page_svg {{"elements": {c(POINTING)}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
@@ -752,7 +782,7 @@ Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": 
 ''')
 
 # ================================================================ Doc
-DL = line(2, (0, 0), (100, 50), (200, 100), (300, 150))
+DL = whole(line(2, (0, 0), (98.2, 49.1), (196.4, 98.2), (294.6, 147.3)), None, 1)
 script("doc_elements", f'''
 # Doc: the verbs on the elements of the current snapshot
 
@@ -763,7 +793,8 @@ Doc.elements
 Doc.last_added
 > [1]
 
-# add_line is straight: its control points at the thirds
+# add_line is straight: its control points at the thirds. 09-Dec: p3, put on the box's right edge, is on the box and is seated:
+# the line crosses the box and leaves it there, so p3 goes 6 back inside along the line, (-5.4, -2.7) to one decimal
 Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
 Doc.elements
 > [{{"id": 1}}, {c(DL)}]
@@ -791,9 +822,10 @@ Doc.has_element {{"id": 5}}
 # move shifts every one named, and only those
 Doc.move {{"ids": [1, 2], "dx": 10, "dy": -5}}
 Doc.elements
-> [{c(box(1, 110, 95, 200, 100))}, {c(line(2, (10, -5), (110, 45), (210, 95), (310, 145)))}, {{"id": 3, "x": 120, "y": 300}}, {{"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}}]
+> [{c(box(1, 110, 95, 200, 100))}, {c(line(2, (10, -5), (108.2, 44.1), (206.4, 93.2), (304.6, 142.3)))}, {{"id": 3, "x": 120, "y": 300}}, {{"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}}]
 
-# resize_box gives the box a rect (+2: the line's p3 was on the box's right edge, half way down: it is there still, at 50, 30)
+# resize_box gives the box a rect (+2: the line's p3 was 5.4 inside the box's right edge, near half way down: it is 5.4 inside it still,
+# and as far down in proportion, at 44.6, 28.4)
 Doc.resize_box {{"id": 1, "rect": {c(R(0, 0, 50, 60))}}}
 Doc.elements
 > [{c(box(1, 0, 0, 50, 60))}, ...]
@@ -802,7 +834,7 @@ Doc.elements
 Doc.set_line_point {{"id": 2, "point": "p0", "to": {c(P(0, 0))}}}
 Doc.set_line_point {{"id": 2, "point": "c2", "to": {c(P(7, 8))}}}
 Doc.elements
-> [*, {c(whole(line(2, (0, 0), (100, 50), (7, 8), (50, 30)), 1, 1))}, ...]
+> [*, {c(whole(line(2, (0, 0), (98.2, 49.1), (7, 8), (44.6, 28.4)), 1, 1))}, ...]
 
 # set_text changes the text
 Doc.set_text {{"id": 3, "text": "world"}}
@@ -1011,7 +1043,7 @@ Doc.ids_touching {{"rect": {c(R(90, 390, 50, 50))}}}
 # ---- what the modules under Doc tested before they were Doc's own (Elements, Snapshots, Palette; Color.is_hex)
 EB = box(1, 10, 20, 100, 50, color="#112233")
 ET = text(2, 5, 6, "hi", color="#437162")
-EL = line(3, (0, 0), (10, 0), (20, 0), (30, 0))
+EL = line(3, (0, 0), (10, 8.7), (20, 17.3), (30, 26))
 ES = brush(4, [[1, 2], [3, 4]], color="#ffffff")
 script("doc_add", f'''
 # Doc: adding, and what a new element starts with (was Elements: add_*, of, get, has, last_added)
@@ -1036,7 +1068,8 @@ Doc.add_text {{"at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
 Doc.elements
 > [*, {c(ET)}]
 
-# a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds)
+# a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds). 09-Dec: its p3 is 20 above
+# the box, in reach, so it is seated on the box's top side: square down into it (the line runs past the box), 6 in, and straight to there
 Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(30, 0))}, "color": "#000000"}}
 Doc.elements
 > [*, *, {c(EL)}]
@@ -1058,13 +1091,14 @@ Doc.has_element {{"id": 5}}
 Doc.has_snapshot {{"id": 9}}
 > false
 
-# a box of no size and a line of no length are taken (the page does not send them)
+# a box of no size and a line of no length are taken (the page does not send them). The line's p3 is in reach of the box of no size,
+# and seated on it: on its point
 Doc.add_box {{"rect": {c(R(7, 7, 0, 0))}, "color": "#000000"}}
 Doc.add_line {{"p0": {c(P(9, 9))}, "p3": {c(P(9, 9))}, "color": "#000000"}}
 Doc.last_added
 > [6]
 Doc.elements
-> [*, *, *, *, {c(box(5, 7, 7, 0, 0))}, {c(line(6, (9, 9), (9, 9), (9, 9), (9, 9)))}]
+> [*, *, *, *, {c(box(5, 7, 7, 0, 0))}, {c(line(6, (9, 9), (8.3, 8.3), (7.7, 7.7), (7, 7)))}]
 ''')
 script("doc_add_refusals", f'''
 # Doc: what adding and reading refuse (was Elements). Nothing refused uses up an id.
@@ -1553,6 +1587,7 @@ Diagram.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
 Diagram.undo_label
 > "add text"
 Diagram.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
+# (09-Dec: p3, on box 1's right edge where the line leaves the box, is seated 6 back inside it along the line: 294.6, 147.3)
 Diagram.undo_label
 > "add line"
 Diagram.add_brush {{"points": [[0, 0], [10, 0], [20, 5]], "color": "#000000"}}
@@ -1581,11 +1616,11 @@ Diagram.undo_label
 # (+2: the line's p3 is on the box, so the resize took it along: the bend undone, it is where the resize left it)
 Diagram.undo
 Diagram.elements
-> [*, *, {c(whole(line(3, (0, 0), (100, 50), (300, 125), (400, 175)), None, 1))}, *]
+> [*, *, {c(whole(line(3, (0, 0), (98.2, 49.1), (296.4, 121.9), (394.6, 171)), None, 1))}, *]
 # the resize undone: the box and the line are back in the one step
 Diagram.undo
 Diagram.elements
-> [{c(DB1)}, *, {c(whole(line(3, (0, 0), (100, 50), (200, 100), (300, 150)), None, 1))}, *]
+> [{c(DB1)}, *, {c(whole(line(3, (0, 0), (98.2, 49.1), (196.4, 98.2), (294.6, 147.3)), None, 1))}, *]
 Diagram.undo
 Diagram.elements
 > [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
@@ -2287,7 +2322,7 @@ Gui.get_full_vsj
 Gui.take_tool {{"tool": "line"}}
 Gui.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}}}
 Gui.get_full_vsj
-> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2], "elements": {{"2": {c(line(2, (0, 0), (100, 50), (200, 100), (300, 150)))}}}, "selected": [2]}}, "history": {{"undo_label": "add line"}}}}
+> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2], "elements": {{"2": {c(whole(line(2, (0, 0), (98.2, 49.1), (196.4, 98.2), (294.6, 147.3)), None, 1))}}}, "selected": [2]}}, "history": {{"undo_label": "add line"}}}}
 
 # a brush stroke: simplified, not selected, and the brush stays in hand for the next one
 Gui.take_tool {{"tool": "brush"}}
@@ -2457,13 +2492,14 @@ Gui.resize_box {{"id": 1, "x": 90, "y": 80, "w": 300, "h": 200}}
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"1": {c(box(1, 90, 80, 300, 200))}}}}}, "history": {{"undo_label": "resize box"}}}}
 
-# a line handle let go: an end takes its control point along
+# a line handle let go: an end takes its control point along (the line was drawn onto box 1's right edge, so its head was seated 6
+# back inside along the line, 09-Dec: 294.6, 147.3; let go here, 60 inside the grown box, it is free)
 Gui.set_line_point {{"id": 3, "point": "p3", "x": 310, "y": 140}}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (100, 50), (210, 90), (310, 140)))}}}}}, "history": {{"undo_label": "bend line"}}}}
+> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (98.2, 49.1), (211.8, 90.9), (310, 140)))}}}}}, "history": {{"undo_label": "bend line"}}}}
 Gui.set_line_point {{"id": 3, "point": "c1", "x": 50, "y": 80}}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (50, 80), (210, 90), (310, 140)))}}}}}}}
+> {{"canvas": {{"elements": {{"3": {c(line(3, (0, 0), (50, 80), (211.8, 90.9), (310, 140)))}}}}}}}
 
 # text edited
 Gui.set_text {{"id": 4, "text": "world"}}
@@ -2739,7 +2775,11 @@ Gui.get_full_vsj
 LA = box(1, 100, 100, 200, 100)          # x 100..300, y 100..200
 LB = box(2, 600, 100, 200, 100)          # x 600..800
 LL = line(3, (300, 150), (400, 150), (500, 150), (600, 150))
+LS = line(3, (300, 150), (400, 150), (506, 150), (606, 150))   # 09-Dec (seated): LL with its head seated on the second box: p3 6 into it, c2 along
+LSD = line(3, (300, 150), (402, 150), (504, 150), (606, 150))  # the same line as Doc.add_line makes it: straight to the seated p3
 L12 = whole(LL, 1, 2)
+D12 = whole(LSD, 1, 2)   # 09-Dec: the line Doc.add_line (Diagram's, Gui's) makes from (300, 150) to (600, 150): its head seated, 6 into the second box
+D12C = whole(line(3, (300, 150), (400, 150), (504, 150), (606, 150)), 1, 2)   # D12 after c1 is put back to (400, 150)
 LTOP = box(4, 280, 120, 60, 60)          # a box over the line's p0, added later. Before 09-Dec the topmost there; now its border is 20 from p0 and the first box's 0. It is in fixtures/linked.json
 LTIE = box(4, 300, 120, 60, 60)          # 09-Dec: a later box whose left side runs through the line's p0: as near as the first box's border, and on top
 LIN = line(5, (120, 120), (150, 140), (180, 160), (210, 180))   # a line inside the first box, each end 20 from its border
@@ -2892,16 +2932,24 @@ script("links_linked", f"""
 # afresh p3, where there is no box: free. p0 is not looked up
 {linked(whole(LL, 1, 2), ["p3"], [LA, LTIE])}
 > {c(whole(LL, 1, None))}
-# both afresh
+# both afresh: p3, put on the second box's border, is seated there (09-Dec, seated): 6 into it (its stroke's half and the line's), c2 along
 {linked(whole(LL, 1, 2), ["p0", "p3"], [LA, LB, LTIE])}
-> {c(whole(LL, 4, 2))}
+> {c(whole(LS, 4, 2))}
+# seated already: afresh again, it stays where it is
+{linked(whole(LS, 4, 2), ["p3"], [LA, LB, LTIE])}
+> {c(whole(LS, 4, 2))}
 # p3 the same: it stays on its box under a later one, until it is named afresh; and p0 afresh leaves p3 alone
 {linked(whole(LL, 1, 2), [], [LA, LB, LTIE, LTOP3])}
 > {c(whole(LL, 1, 2))}
 {linked(whole(LL, 1, 2), ["p0"], [LA, LB, LTIE, LTOP3])}
 > {c(whole(LL, 4, 2))}
+# afresh, the later box has it, and seats it: the line runs through that box to its right side, so p3 is pushed back
+# into it, 6 before that side (where the line leaves the box is nearer to p3 than where it enters)
 {linked(whole(LL, 1, 2), ["p3"], [LA, LB, LTIE, LTOP3])}
-> {c(whole(LL, 1, 6))}
+> {c(whole(line(3, (300, 150), (400, 150), (494, 150), (594, 150)), 1, 6))}
+# p0 is never seated, though it is put afresh on a border
+{linked(whole(LL), ["p0"], [LA, LB])}
+> {c(whole(LL, 1, 2))}
 
 # a box that is gone: that end is looked up, and is on a box still under it, or free
 {linked(whole(LL, 4, 2), [], [LA, LB])}
@@ -2958,7 +3006,10 @@ script("links_followed", f"""
        ((312, 150), (512, 200), "12px right of the box: still 12px right of it"),
        ((324, 150), (524, 200), "24px right of it, at the end of the reach: still 24px right of it"),
        ((88, 212), (88, 312), "12px left of it and 12px below it: the same distances from the new edges"),
-       ((120, 150), (140, 200), "20 inside its left side: 40 inside now, further than the reach (24). followed does not ask: the end is on its box"),
+       ((120, 150), (120, 200), "20 inside its left side, in the border (within the reach, 24): 20 inside it still (09-Dec), half way down"),
+       ((106, 150), (106, 200), "a head seated 6 into the left side stays 6 into it"),
+       ((130, 150), (160, 200), "30 inside its left side, deeper than the reach: 60 inside now. followed does not ask: the end is on its box"),
+       ((294, 190), (494, 280), "6 inside the right side and 10 above the bottom: the right side is nearer, so 6 inside it, and in proportion down it"),
        ((200, 150), (300, 200), "the middle of the box (an end the build before 09-Dec put there) is the middle still")], (100, 100, 400, 200))}
 
 # --- resized from its top left corner: the left and top edges move too
@@ -2985,6 +3036,60 @@ script("links_followed", f"""
 # p3 the same way, with c2
 {followed([whole(line(7, (900, 800), (870, 770), (330, 180), (300, 150)), None, 1)], [chg(LA, (100, 100, 400, 200))])}
 > [{c(whole(line(7, (900, 800), (870, 770), (530, 230), (500, 200)), None, 1))}]
+# a head seated in the second box's left side, the box twice as wide and twice as high: 6 in still, half way down
+{followed([whole(LS, 1, 2)], [chg(LB, (600, 100, 400, 200))])}
+> [{c(whole(line(3, (300, 150), (400, 150), (506, 200), (606, 200)), 1, 2))}]
+""")
+
+def seated(l, b): return f'Links.seated {{"line": {c(l)}, "box": {c(b)}}}'
+script("links_seated", f"""
+# Links.seated (09-Dec, weston: "i want arrow endpoint to look more like this in terms of the white around it"): an arrow's
+# head put on a box sits on its border. p3 goes where the line, along its direction at p3, crosses the box's outline,
+# then box.width / 2 + line.width / 2 into the box; c2 goes along, so the direction at p3 is kept. p0 and c1 never move.
+# The second box is x 600..800, y 100..200, its stroke 6 wide; the line is 6 wide: 6 in.
+
+# on the left side: 6 in
+{seated(whole(LL, 1, 2), LB)}
+> {c(whole(LS, 1, 2))}
+# short of the border, and past it: slid along the line to the same place
+{seated(whole(line(3, (300, 150), (400, 150), (490, 150), (590, 150)), 1, 2), LB)}
+> {c(whole(line(3, (300, 150), (400, 150), (506, 150), (606, 150)), 1, 2))}
+{seated(whole(line(3, (300, 150), (400, 150), (520, 150), (620, 150)), 1, 2), LB)}
+> {c(whole(line(3, (300, 150), (400, 150), (506, 150), (606, 150)), 1, 2))}
+# the depth is the box's stroke's half and the line's: a 12 wide box and a 2 wide line, 7 in
+{seated(whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150), width=2), 1, 2), dict(LB, width=12))}
+> {c(whole(line(3, (300, 150), (400, 150), (507, 150), (607, 150), width=2), 1, 2))}
+# nothing else of the line changes. This one is 2 wide (4 in) and comes in from above, along (160, -60) made a unit
+{seated(whole(LDRESSED, 1, 2), LB)}
+> {c(whole(dict(LDRESSED, c2=P(443.7, 208.6), p3=P(603.7, 148.6)), 1, 2))}
+
+# at a slant (3, 4, 5): the line comes in along (0.8, 0.6) and goes 6 on along it, (4.8, 3.6)
+{seated(whole(line(3, (360, -30), (440, 30), (520, 90), (600, 150)), None, 2), LB)}
+> {c(whole(line(3, (360, -30), (440, 30), (524.8, 93.6), (604.8, 153.6)), None, 2))}
+# a curve: its direction at p3 (from c2) is what counts, not the way from p0. Here 45 degrees down: 6 x 0.7071 each way, to one decimal
+{seated(whole(line(3, (300, 150), (400, 150), (560, 110), (600, 150)), 1, 2), LB)}
+> {c(whole(line(3, (300, 150), (400, 150), (564.2, 114.2), (604.2, 154.2)), 1, 2))}
+
+# an arrow out of the box towards its right side: where it leaves the box is nearer, so p3 is 6 back inside, before that side
+{seated(whole(line(3, (700, 150), (740, 150), (770, 150), (810, 150)), 2, 2), LB)}
+> {c(whole(line(3, (700, 150), (740, 150), (754, 150), (794, 150)), 2, 2))}
+
+# coming in along a side (straight down the left side): the crossing is 50 away, more than 48: p3 goes square into the
+# nearest side instead, and c2 by as much
+{seated(whole(line(3, (600, 0), (600, 20), (600, 50), (600, 150)), None, 2), LB)}
+> {c(whole(line(3, (600, 0), (600, 20), (606, 50), (606, 150)), None, 2))}
+# outside by a corner, the line passing it by: the side it is beyond (left, as far as above), then square in
+{seated(whole(line(3, (590, 0), (590, 20), (590, 50), (590, 90)), None, 2), LB)}
+> {c(whole(line(3, (590, 0), (590, 20), (606, 60), (606, 100)), None, 2))}
+# a box of no size is a point: p3 goes to it
+{seated(whole(line(3, (300, 150), (400, 150), (500, 150), (590, 150)), 1, 9), box(9, 600, 150, 0, 0))}
+> {c(whole(line(3, (300, 150), (400, 150), (510, 150), (600, 150)), 1, 9))}
+
+# what is refused: a line that is not whole (no from_box, to_box, file); what is no box
+Links.seated {{"line": {c(LL)}, "box": {c(LB)}}}
+! *
+{seated(whole(LL, 1, 2), text(9, 0, 0, "hi"))}
+! *
 """)
 
 # ---------------------------------------------------------------- Doc
@@ -2995,6 +3100,7 @@ def dmove(ids, dx, dy): return f'Doc.move {{"ids": {c(ids)}, "dx": {dx}, "dy": {
 def dresize(id, r): return f'Doc.resize_box {{"id": {id}, "rect": {c(R(*r))}}}'
 L4 = line(4, (300, 400), (400, 400), (500, 400), (600, 400))
 L5 = line(5, (120, 120), (150, 140), (180, 160), (210, 180))
+L5S = line(5, (120, 120), (158.3, 145.6), (196.7, 171.1), (235, 196.7))   # 09-Dec: L5 as Doc.add_line makes it: p3 seated 6 before the bottom side, straight to it
 L6 = line(6, (201, 224), (409, 200), (617, 176), (825, 152))
 B7 = box(7, 250, 380, 100, 100)
 B8 = box(8, 300, 120, 60, 60)
@@ -3005,23 +3111,25 @@ script("doc_links_attach", f"""
 
 {DADD}
 
-# a line drawn from box to box: p0 on the first, p3 on the second
+# a line drawn from box to box: p0 on the first, p3 on the second, and seated on its border (09-Dec): 6 in, the line straight to it
 {dline((300, 150), (600, 150))}
 Doc.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 # drawn on empty paper: both ends free
 {dline((300, 400), (600, 400))}
-# drawn inside one box, each end 20 from its border: both ends on it
+# drawn inside one box, each end 20 from its border: both ends on it. p3 is seated where the line leaves the box (the bottom side,
+# 36 on along it; the left side, where it came in, is 132 back), 6 before that side
 {dline((120, 120), (210, 180))}
 # 24px outside a box (here below the first) is on it; 25px outside (right of the second) is not
 {dline((201, 224), (825, 152))}
 Doc.elements
-> [*, *, *, {c(whole(L4))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}]
+> [*, *, *, {c(whole(L4))}, {c(whole(L5S, 1, 1))}, {c(whole(L6, 1, None))}]
 
-# set_line_point: an end let go on a box is on it; the other end is not touched
+# set_line_point: an end let go on a box is on it; the other end is not touched. Here 5 below the bottom side, the line running along
+# it: seated square into that side, 6 in (09-Dec), c2 along
 {dpoint(4, "p3", (650, 205))}
 Doc.elements
-> [*, *, *, {c(whole(line(4, (300, 400), (400, 400), (550, 205), (650, 205)), None, 2))}, *, *]
+> [*, *, *, {c(whole(line(4, (300, 400), (400, 400), (550, 194), (650, 194)), None, 2))}, *, *]
 # let go elsewhere near its border, here 10 inside the bottom side: still on it
 {dpoint(4, "p3", (700, 190))}
 Doc.elements
@@ -3037,12 +3145,12 @@ Doc.elements
 # from one box to the other
 {dpoint(3, "p0", (700, 120))}
 Doc.elements
-> [*, *, {c(whole(line(3, (700, 120), (800, 120), (500, 150), (600, 150)), 2, 2))}, ...]
+> [*, *, {c(whole(line(3, (700, 120), (802, 120), (504, 150), (606, 150)), 2, 2))}, ...]
 {dpoint(3, "p0", (300, 150))}
 # a control point moves no end: nothing is looked up
 {dpoint(3, "c1", (400, 50))}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 150), (400, 50), (500, 150), (600, 150)), 1, 2))}, ...]
+> [*, *, {c(whole(line(3, (300, 150), (400, 50), (504, 150), (606, 150)), 1, 2))}, ...]
 {dpoint(3, "c1", (400, 150))}
 
 # add_box: a box drawn with its border in reach of a free end takes it (the end is 20 inside its top side)
@@ -3052,34 +3160,34 @@ Doc.elements
 # a box drawn with its border through an end that is on a box does not: the line stays on the first box, though the new one is as near and on top
 Doc.add_box {{"rect": {c(R(300, 120, 60, 60))}, "color": "#000000"}}
 Doc.elements
-> [*, *, {c(L12)}, *, *, *, *, {c(B8)}]
-# nor when the line's other end is let go somewhere: only the end that was put is looked up
+> [*, *, {c(D12C)}, *, *, *, *, {c(B8)}]
+# nor when the line's other end is let go somewhere: only the end that was put is looked up (and seated: back to 606)
 {dpoint(3, "p3", (610, 150))}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 150), (400, 150), (510, 150), (610, 150)), 1, 2))}, ...]
+> [*, *, {c(D12C)}, ...]
 {dpoint(3, "p3", (600, 150))}
 # until the user lets that end go there again: now, of two borders as near, the topmost box has it
 {dpoint(3, "p0", (300, 150))}
 Doc.elements
-> [*, *, {c(whole(LL, 8, 2))}, ...]
+> [*, *, {c(dict(D12C, from_box=8))}, ...]
 
 # remove: the box on top is gone, and the end is on the box it is still in reach of. The line stays where it is
 Doc.remove {{"ids": [8]}}
 Doc.elements
-> [*, *, {c(L12)}, *, *, *, *]
+> [*, *, {c(D12C)}, *, *, *, *]
 # no box in reach: free
 Doc.remove {{"ids": [2]}}
 Doc.elements
-> [{c(LA)}, {c(whole(LL, 1, None))}, {c(whole(L4, 7, None))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}, {c(B7)}]
+> [{c(LA)}, {c(dict(D12C, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L5S, 1, 1))}, {c(whole(L6, 1, None))}, {c(B7)}]
 # a box removed together with a line on it: the other lines that were on it are free
 Doc.remove {{"ids": [1, 5]}}
 Doc.elements
-> [{c(whole(LL))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}]
+> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}]
 
 # a frame drawn round a free end takes nothing: the end of line 4 at (600, 400) is 100 inside its top side
 Doc.add_box {{"rect": {c(R(400, 300, 400, 300))}, "color": "#000000"}}
 Doc.elements
-> [{c(whole(LL))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}, {c(B9)}]
+> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}, {c(B9)}]
 # a small box drawn inside the frame, its left side 10 from that end, takes it
 Doc.add_box {{"rect": {c(R(590, 380, 40, 40))}, "color": "#000000"}}
 Doc.elements
@@ -3097,69 +3205,72 @@ script("doc_links_follow", f"""
 {dline((300, 150), (600, 150))}
 {dline((300, 400), (600, 400))}
 
+# (09-Dec: the first line's head is seated 6 into the second box, at 606, and the line straight to it: c1 402, c2 504)
 # a box moved alone takes the end that is on it, with its control point; the other end stays
 {dmove([1], 0, 60)}
 Doc.elements
-> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, {c(whole(L4))}]
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}, {c(whole(L4))}]
 # both boxes moved: both ends follow, so the whole line goes along
 {dmove([1, 2], 10, 0)}
 Doc.elements
-> [{c(box(1, 110, 160, 200, 100))}, {c(box(2, 610, 100, 200, 100))}, {c(whole(line(3, (310, 210), (410, 210), (510, 150), (610, 150)), 1, 2))}, {c(whole(L4))}]
+> [{c(box(1, 110, 160, 200, 100))}, {c(box(2, 610, 100, 200, 100))}, {c(whole(line(3, (310, 210), (412, 210), (514, 150), (616, 150)), 1, 2))}, {c(whole(L4))}]
 # the boxes and the line moved together: the line shifts once, not twice, and stays on them
 {dmove([1, 2, 3], -10, 0)}
 Doc.elements
-> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, {c(whole(L4))}]
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}, {c(whole(L4))}]
 
-# the line moved alone: its ends are looked up where they land. A little: still on the boxes
+# the line moved alone: its ends are looked up where they land. A little: still on the boxes, and the head, put down afresh, is
+# seated again: back to 606, c2 with it
 {dmove([3], 5, 0)}
 Doc.elements
-> [*, *, {c(whole(line(3, (305, 210), (405, 210), (505, 150), (605, 150)), 1, 2))}, *]
+> [*, *, {c(whole(line(3, (305, 210), (407, 210), (504, 150), (606, 150)), 1, 2))}, *]
 # away: both free
 {dmove([3], 0, 300)}
 Doc.elements
-> [*, *, {c(whole(line(3, (305, 510), (405, 510), (505, 450), (605, 450))))}, *]
+> [*, *, {c(whole(line(3, (305, 510), (407, 510), (504, 450), (606, 450))))}, *]
 # back onto them: on them again
 {dmove([3], -5, -300)}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, *]
+> [*, *, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}, *]
 # the line moved with one of its boxes: that end stays on it, the other is looked up where it lands (here: off its box)
 {dmove([1, 3], 0, 100)}
 Doc.elements
-> [{c(box(1, 100, 260, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, None))}, {c(whole(L4))}]
+> [{c(box(1, 100, 260, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 310), (402, 310), (504, 250), (606, 250)), 1, None))}, {c(whole(L4))}]
 
 # a box moved to where a free end is on its border takes it
 {dmove([2], 0, 100)}
 Doc.elements
-> [*, {c(box(2, 600, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, 2))}, {c(whole(L4))}]
+> [*, {c(box(2, 600, 200, 200, 100))}, {c(whole(line(3, (300, 310), (402, 310), (504, 250), (606, 250)), 1, 2))}, {c(whole(L4))}]
 # and takes it along from then on
 {dmove([2], 50, 0)}
 Doc.elements
-> [*, {c(box(2, 650, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4))}]
+> [*, {c(box(2, 650, 200, 200, 100))}, {c(whole(line(3, (300, 310), (402, 310), (554, 250), (656, 250)), 1, 2))}, {c(whole(L4))}]
 
 # a box moved to where its border runs through an end that is on another box does not take it, and does not move it when it goes
 Doc.add_box {{"rect": {c(R(0, 0, 40, 40))}, "color": "#000000"}}
 {dmove([5], 300, 290)}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 300, 290, 40, 40))}]
+> [*, *, {c(whole(line(3, (300, 310), (402, 310), (554, 250), (656, 250)), 1, 2))}, *, {c(box(5, 300, 290, 40, 40))}]
 # the line moved together with its boxes stays on them, though the borders of other boxes are in reach of both its ends where they land
 Doc.add_box {{"rect": {c(R(630, 240, 40, 40))}, "color": "#000000"}}
 {dmove([1, 2, 3], 0, 10)}
 Doc.elements
-> [{c(box(1, 100, 270, 200, 100))}, {c(box(2, 650, 210, 200, 100))}, {c(whole(line(3, (300, 320), (400, 320), (550, 260), (650, 260)), 1, 2))}, *, *, *]
+> [{c(box(1, 100, 270, 200, 100))}, {c(box(2, 650, 210, 200, 100))}, {c(whole(line(3, (300, 320), (402, 320), (554, 260), (656, 260)), 1, 2))}, *, *, *]
 {dmove([1, 2, 3], 0, -10)}
 {dmove([5], 0, -200)}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 300, 90, 40, 40))}, {c(box(6, 630, 240, 40, 40))}]
+> [*, *, {c(whole(line(3, (300, 310), (402, 310), (554, 250), (656, 250)), 1, 2))}, *, {c(box(5, 300, 90, 40, 40))}, {c(box(6, 630, 240, 40, 40))}]
 
 # resize_box: the end on the right edge, half way down, is there still when the box is bigger.
 # And the bigger box's bottom side is now 20 below the free line's p0 (300, 400), and the box takes it
 {dresize(1, (100, 260, 400, 160))}
 Doc.elements
-> [{c(box(1, 100, 260, 400, 160))}, *, {c(whole(line(3, (500, 340), (600, 340), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4, 1, None))}, *, *]
-# resized back: the first line's end is back, and the line the box took follows it too: its p0 keeps its place in the box
+> [{c(box(1, 100, 260, 400, 160))}, *, {c(whole(line(3, (500, 340), (602, 340), (554, 250), (656, 250)), 1, 2))}, {c(whole(L4, 1, None))}, *, *]
+# resized back: the first line's end is back, and the line the box took follows it too: its p0, 20 above the bottom side (in the
+# border, within the reach), keeps that depth (09-Dec), and its place in proportion along the side
 {dresize(1, (100, 260, 200, 100))}
 Doc.elements
-> [{c(box(1, 100, 260, 200, 100))}, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 347.5), (300, 347.5), (500, 400), (600, 400)), 1, None))}, *, *]
+> [{c(box(1, 100, 260, 200, 100))}, *, {c(whole(line(3, (300, 310), (402, 310), (554, 250), (656, 250)), 1, 2))}, {c(whole(line(4, (200, 340), (300, 340), (500, 400), (600, 400)), 1, None))}, *, *]
 
 # what is refused changes no line
 {dmove([1, 99], 5, 5)}
@@ -3167,17 +3278,17 @@ Doc.elements
 {dresize(3, (0, 0, 10, 10))}
 ! *
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 347.5), (300, 347.5), (500, 400), (600, 400)), 1, None))}, *, *]
+> [*, *, {c(whole(line(3, (300, 310), (402, 310), (554, 250), (656, 250)), 1, 2))}, {c(whole(line(4, (200, 340), (300, 340), (500, 400), (600, 400)), 1, None))}, *, *]
 
-# a box that grows leaves an end inside it further from its border than the reach: line 4's p0, 12.5 above the bottom side, is 50 above it
-# when the box is four times as high. It is on the box all the same, and goes along when the box moves
+# a box that grows keeps an end in its border as deep (09-Dec; before, line 4's p0 went 80 up here, out of the reach): 20 above
+# the bottom side still when the box is four times as high. It goes along when the box moves
 {dresize(1, (100, 260, 200, 400))}
 Doc.elements
-> [{c(box(1, 100, 260, 200, 400))}, *, {c(whole(line(3, (300, 460), (400, 460), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 610), (300, 610), (500, 400), (600, 400)), 1, None))}, *, *]
+> [{c(box(1, 100, 260, 200, 400))}, *, {c(whole(line(3, (300, 460), (402, 460), (554, 250), (656, 250)), 1, 2))}, {c(whole(line(4, (200, 640), (300, 640), (500, 400), (600, 400)), 1, None))}, *, *]
 {dmove([1], 10, 0)}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 460))}, "from_box": 1}}, {c(whole(line(4, (210, 610), (310, 610), (500, 400), (600, 400)), 1, None))}, *, *]
-# until the user lets that end go where it is: it is looked up, and is free
+> [*, *, {{"id": 3, "p0": {c(P(310, 460))}, "from_box": 1}}, {c(whole(line(4, (210, 640), (310, 640), (500, 400), (600, 400)), 1, None))}, *, *]
+# the user lets that end go 50 above the bottom side, deeper than the reach: it is looked up, and is free
 {dpoint(4, "p0", (210, 610))}
 Doc.elements
 > [*, *, *, {c(whole(line(4, (210, 610), (310, 610), (500, 400), (600, 400))))}, *, *]
@@ -3197,30 +3308,31 @@ script("doc_links_snapshots", f"""
 
 {DADD}
 {dline((300, 150), (600, 150))}
+# (09-Dec: its head seated on the second box: D12)
 
 # new_snapshot: the copied line is on the copies of its boxes (the ids are kept)
 Doc.new_snapshot
 Doc.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 # a box moved here takes this snapshot's line along, and not the other snapshot's
 {dmove([1], 0, 60)}
 Doc.elements
-> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}]
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}]
 Doc.elements_of {{"snapshot": 0}}
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 # a box removed here frees this snapshot's line only
 Doc.remove {{"ids": [2]}}
 Doc.elements
-> [*, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, None))}]
+> [*, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, None))}]
 Doc.elements_of {{"snapshot": 0}}
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 # and the other way round
 Doc.select_snapshot {{"id": 0}}
 {dmove([2], 0, 60)}
 Doc.elements
-> [{c(LA)}, {c(box(2, 600, 160, 200, 100))}, {c(whole(line(3, (300, 150), (400, 150), (500, 210), (600, 210)), 1, 2))}]
+> [{c(LA)}, {c(box(2, 600, 160, 200, 100))}, {c(whole(line(3, (300, 150), (402, 150), (504, 210), (606, 210)), 1, 2))}]
 Doc.elements_of {{"snapshot": 1}}
-> [{c(box(1, 100, 160, 200, 100))}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, None))}]
+> [{c(box(1, 100, 160, 200, 100))}, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, None))}]
 
 # set_state takes the lines as they are: line 3 stays on box 1 though box 4 lies over its p0,
 # and line 5, free in both snapshots though it lies inside box 1, is not looked up
@@ -3348,9 +3460,9 @@ for n in ("linked.json", "stale_links.json", "kept_links.json"): H[n] = sha(FX +
 
 # ---------------------------------------------------------------- Diagram
 GADD = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
-L3_DOWN = whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2)
+L3_DOWN = whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2)   # 09-Dec: D12 after box 1 moved down 60
 NEW3 = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
-        "elements": {"by_snapshot": {"0": [LA, LB, L12]}, "next_id": 4}}
+        "elements": {"by_snapshot": {"0": [LA, LB, D12]}, "next_id": 4}}
 script("diagram_links", f"""
 # Diagram, +2: a line that follows its box changes in the same step as the box, so one undo takes both back
 
@@ -3358,7 +3470,7 @@ Diagram.new_diagram
 {GADD}
 Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 # the file says which boxes the line is on
 Diagram.file_text
 > {json.dumps(text_of(file_of(NEW3)))}
@@ -3374,7 +3486,7 @@ Diagram.selected
 # one undo: the box and the line are back; one redo: both are moved again
 Diagram.undo
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.undo_label
 > "add line"
 Diagram.redo
@@ -3385,39 +3497,39 @@ Diagram.undo
 # resize: the same
 Diagram.resize_box {{"id": 1, "rect": {c(R(100, 100, 400, 200))}}}
 Diagram.elements
-> [{c(box(1, 100, 100, 400, 200))}, *, {c(whole(line(3, (500, 200), (600, 200), (500, 150), (600, 150)), 1, 2))}]
+> [{c(box(1, 100, 100, 400, 200))}, *, {c(whole(line(3, (500, 200), (602, 200), (504, 150), (606, 150)), 1, 2))}]
 Diagram.undo_label
 > "resize box"
 Diagram.undo
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 
 # the box deleted: the line stays and its end is free. Undone, the box is back and the line is on it again
 Diagram.remove {{"ids": [1]}}
 Diagram.elements
-> [{c(LB)}, {c(whole(LL, None, 2))}]
+> [{c(LB)}, {c(whole(LSD, None, 2))}]
 Diagram.undo_label
 > "delete 1 element"
 Diagram.undo
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 
 # an end dragged off its box and undone: on it again
 Diagram.set_line_point {{"id": 3, "point": "p3", "to": {c(P(600, 400))}}}
 Diagram.elements
-> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, None))}]
+> [*, *, {c(whole(line(3, (300, 150), (402, 150), (498, 400), (600, 400)), 1, None))}]
 # a box drawn under the free end takes it, in the step that adds the box
 Diagram.add_box {{"rect": {c(R(550, 380, 100, 100))}, "color": "#000000"}}
 Diagram.elements
-> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, 4))}, {c(box(4, 550, 380, 100, 100))}]
+> [*, *, {c(whole(line(3, (300, 150), (402, 150), (498, 400), (600, 400)), 1, 4))}, {c(box(4, 550, 380, 100, 100))}]
 Diagram.undo_label
 > "add box"
 Diagram.undo
 Diagram.elements
-> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, None))}]
+> [*, *, {c(whole(line(3, (300, 150), (402, 150), (498, 400), (600, 400)), 1, None))}]
 Diagram.undo
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.undo_label
 > "add line"
 
@@ -3432,7 +3544,7 @@ Diagram.undo
 Diagram.is_dirty
 > false
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 
 # a new snapshot has its own boxes and lines: moving a box in it leaves the first snapshot's line alone
 Diagram.new_snapshot
@@ -3441,7 +3553,7 @@ Diagram.elements
 > [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(L3_DOWN)}]
 Diagram.select_snapshot {{"id": 0}}
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 """)
 
 eg_lines = [e for e in eg_s0 if e["type"] == "line"]
@@ -3541,7 +3653,7 @@ Gui.take_tool {{"tool": "line"}}
 # a line drawn from box to box: the vsj's line says which
 Gui.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}}}
 Gui.get_full_vsj
-> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2, 3], "elements": {{"3": {c(L12)}}}, "selected": [3]}}}}
+> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2, 3], "elements": {{"3": {c(D12)}}}, "selected": [3]}}}}
 
 # the box dragged and let go: one event, and its patch holds the box and the end of the line that went along
 Gui.select {{"ids": [1], "mode": "set"}}
@@ -3553,7 +3665,7 @@ Gui.get_pending_diff
 # one undo: both back, and the box is still the one selected
 Gui.undo
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"1": {c(LA)}, "3": {c(L12)}}}, "selected": [1]}}, "history": {{"undo_label": "select", "redo_label": "move 1 element"}}}}
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "3": {c(D12)}}}, "selected": [1]}}, "history": {{"undo_label": "select", "redo_label": "move 1 element"}}}}
 Gui.redo
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"1": {{"y": 160}}, "3": {c(L3_DOWN)}}}}}}}
@@ -3561,23 +3673,23 @@ Gui.get_full_vsj
 # a corner handle let go: the end keeps its place on the box's edge
 Gui.resize_box {{"id": 1, "x": 100, "y": 160, "w": 400, "h": 200}}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), 1, 2))}}}}}, "history": {{"undo_label": "resize box"}}}}
+> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (602, 260), (504, 150), (606, 150)), 1, 2))}}}}}, "history": {{"undo_label": "resize box"}}}}
 
 # an end handle let go off its box, and on it again
 Gui.set_line_point {{"id": 3, "point": "p3", "x": 900, "y": 500}}
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"3": {{"p3": {c(P(900, 500))}, "from_box": 1, "to_box": null}}}}}}}}
 Gui.get_pending_diff
-> [*, *, {{"op": "replace", "path": "/canvas/elements/3/c2/x", "value": 800}}, {{"op": "replace", "path": "/canvas/elements/3/c2/y", "value": 500}},
+> [*, *, {{"op": "replace", "path": "/canvas/elements/3/c2/x", "value": 798}}, {{"op": "replace", "path": "/canvas/elements/3/c2/y", "value": 500}},
 > {{"op": "replace", "path": "/canvas/elements/3/p3/x", "value": 900}}, {{"op": "replace", "path": "/canvas/elements/3/p3/y", "value": 500}}, {{"op": "replace", "path": "/canvas/elements/3/to_box", "value": null}}]
 Gui.set_line_point {{"id": 3, "point": "p3", "x": 600, "y": 150}}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), 1, 2))}}}}}}}
+> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (602, 260), (504, 150), (606, 150)), 1, 2))}}}}}}}
 
 # the box deleted: the line stays, its end free; undone, it is on the box again
 Gui.delete_selection
 Gui.get_full_vsj
-> {{"canvas": {{"order": [2, 3], "elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), None, 2))}}}, "selected": []}}, "history": {{"undo_label": "delete 1 element"}}}}
+> {{"canvas": {{"order": [2, 3], "elements": {{"3": {c(whole(line(3, (500, 260), (602, 260), (504, 150), (606, 150)), None, 2))}}}, "selected": []}}, "history": {{"undo_label": "delete 1 element"}}}}
 Gui.undo
 Gui.get_full_vsj
 > {{"canvas": {{"order": [1, 2, 3], "elements": {{"3": {{"from_box": 1, "to_box": 2}}}}, "selected": [1]}}}}
@@ -3771,33 +3883,34 @@ Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
 Doc.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}
 {dline((300, 150), (600, 150))}
 Doc.elements
-> [*, *, {c(L12)}]
+> [*, *, {c(D12)}]
 
 # p3 swung a quarter turn about p0, off its box: it is free; p0 is where it was, on its box
 {dswing(3, "p3", (300, 450))}
 Doc.elements
 > [{c(LA)}, {c(LB)}, {c(l3((300, 150), (300, 250), (300, 350), (300, 450), 1, None))}]
-# let go on the other box, 20 inside its left side (a turn back and a stretch, 300 to 320): it is on it
+# let go on the other box, 20 inside its left side (a turn back and a stretch, 300 to 320): it is on it, and seated (09-Dec): 14
+# back along the line to 606, c2 with it
 {dswing(3, "p3", (620, 150))}
 Doc.elements
-> [*, *, {c(l3((300, 150), (406.7, 150), (513.3, 150), (620, 150), 1, 2))}]
+> [*, *, {c(l3((300, 150), (406.7, 150), (499.3, 150), (606, 150), 1, 2))}]
 # the end on the first box dragged away: free, and the other end stays on the second
 {dswing(3, "p0", (620, 500))}
 Doc.elements
-> [*, *, {c(l3((620, 500), (620, 383.3), (620, 266.7), (620, 150), None, 2))}]
+> [*, *, {c(l3((620, 500), (615.1, 378), (610.9, 272), (606, 150), None, 2))}]
 # within reach of a box's border (24px) it lands on it
 {dswing(3, "p0", (310, 150))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(620, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
 # put on its other end: nothing changes
 Doc.get_state
-{dswing(3, "p0", (620, 150.5))}
+{dswing(3, "p0", (606, 150.5))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(620, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
 # let go in the middle of the first box, 50 from its border: free
 {dswing(3, "p0", (200, 150))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(200, 150))}, "p3": {c(P(620, 150))}, "from_box": null, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(200, 150))}, "p3": {c(P(606, 150))}, "from_box": null, "to_box": 2}}]
 {dswing(3, "p0", (310, 150))}
 # the boxes did not move for any of it
 Doc.elements
@@ -3848,7 +3961,7 @@ Diagram.selected
 # one undo takes all of it back: the two control points, the end, the box it was on
 Diagram.undo
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.undo_label
 > "select"
 Diagram.redo_label
@@ -3892,23 +4005,23 @@ script("gui_swing", f"""
 Gui.take_tool {{"tool": "line"}}
 {GSLINE}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(L12)}}}, "selected": [3]}}}}
+> {{"canvas": {{"elements": {{"3": {c(D12)}}}, "selected": [3]}}}}
 
 # the end on the second box swung down off it: the whole line turned about its other end, in one step
 Gui.swing_line {{"id": 3, "end": "p3", "x": 300, "y": 450}}
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"3": {c(SWUNG3)}}}, "selected": [3]}}, "history": {{"undo_label": "swing line", "can_redo": false}}, "file": {{"dirty": true}}}}
-# swung back onto the second box: the line as it was drawn, on both boxes again; the boxes are as they were
+# swung back onto the second box: on both boxes again, the head seated 6 in (09-Dec), c2 along with it; the boxes are as they were
 Gui.swing_line {{"id": 3, "end": "p3", "x": 600, "y": 150}}
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(L12)}}}}}}}
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(whole(LS, 1, 2))}}}}}}}
 # one undo takes one drag back
 Gui.undo
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"3": {c(SWUNG3)}}}}}, "history": {{"undo_label": "swing line", "redo_label": "swing line"}}}}
 Gui.undo
 Gui.get_full_vsj
-> {{"canvas": {{"elements": {{"3": {c(L12)}}}}}, "history": {{"undo_label": "add line"}}}}
+> {{"canvas": {{"elements": {{"3": {c(D12)}}}}}, "history": {{"undo_label": "add line"}}}}
 Gui.redo
 
 # let go on the end that stays: nothing changes, nothing to patch
@@ -4136,7 +4249,7 @@ Format.decode {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [
 
 # ---------------------------------------------------------------- Diagram: properties are steps; export is none
 PNEW = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
-        "elements": {"by_snapshot": {"0": [LA, LB, whole(LL, 1, 2, file="src/api.ts")]}, "next_id": 4}}
+        "elements": {"by_snapshot": {"0": [LA, LB, whole(LSD, 1, 2, file="src/api.ts")]}, "next_id": 4}}
 def gset(ids, prop, value): return f'Diagram.set_prop {{"ids": {c(ids)}, "prop": "{prop}", "value": {c(value)}}}'
 script("diagram_props", f"""
 # Diagram.set_prop (+3): setting a property is one undo step, "set <prop>"; setting what is there already is none.
@@ -4154,7 +4267,7 @@ Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/props.json"}}
 # a label: one step, the selection as it was (the line just drawn), dirty
 {gset([3], "label", "calls")}
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(dict(L12, label="calls"))}]
+> [{c(LA)}, {c(LB)}, {c(dict(D12, label="calls"))}]
 Diagram.undo_label
 > "set label"
 Diagram.selected
@@ -4167,7 +4280,7 @@ Diagram.undo
 Diagram.undo_label
 > "add line"
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.is_dirty
 > false
 Diagram.redo_label
@@ -4193,7 +4306,7 @@ Diagram.undo_label
 # taken away again
 {gset([3], "file", None)}
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.is_dirty
 > true
 Diagram.undo
@@ -4232,7 +4345,7 @@ Diagram.undo_label
 # a box moved takes the line along; the line keeps its file
 Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
 Diagram.elements
-> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2, file="src/api.ts"))}]
+> [*, *, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2, file="src/api.ts"))}]
 """)
 
 script("diagram_export", f"""
@@ -4434,7 +4547,7 @@ Gui.export {{"format": "svg", "paper": null}}
 ! *
 """)
 
-G3 = whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150)), 1, 2)
+G3 = D12
 def gdiff(label, *ops): return "[" + ", ".join((['{"op": "replace", "path": "/history/undo_label", "value": "%s"}' % label] if label else []) + ['{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}'] + list(ops)) + "]"
 script("gui_pointers", f"""
 # Gui, +3: a line's label and the file it points at. Run from backend/. Nothing here sends to external.ts: opening would start
@@ -4635,7 +4748,7 @@ Doc.elements
 """)
 
 def gstr(id): return f'Diagram.straighten_line {{"id": {id}}}'
-BENT3 = whole(line(3, (300, 150), (400, 50), (500, 150), (600, 150)), 1, 2)
+BENT3 = whole(line(3, (300, 150), (400, 50), (504, 150), (606, 150)), 1, 2)
 script("diagram_straighten", f"""
 # Diagram.straighten_line (09-Dec): one undo step, "straighten line"; a line that is straight already is no step.
 # Run from backend/.
@@ -4654,7 +4767,7 @@ Diagram.elements
 
 {gstr(3)}
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 Diagram.undo_label
 > "straighten line"
 Diagram.is_dirty
@@ -4674,7 +4787,7 @@ Diagram.is_dirty
 > false
 Diagram.redo
 Diagram.elements
-> [*, *, {c(L12)}]
+> [*, *, {c(D12)}]
 
 # straight already: nothing is recorded, and the diagram is no dirtier
 Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/straight.json"}}
@@ -4701,10 +4814,10 @@ Diagram.redo
 Diagram.undo_label
 > "straighten line"
 Diagram.elements
-> [{c(LA)}, {c(LB)}, {c(L12)}]
+> [{c(LA)}, {c(LB)}, {c(D12)}]
 """)
 
-GSTR_LINE = whole(dict(LL, label="calls"), 1, 2, file="src/main.ts")
+GSTR_LINE = whole(dict(LSD, label="calls"), 1, 2, file="src/main.ts")
 script("gui_straighten", f"""
 # Gui.straighten_line (09-Dec weston): Shift+S with one line selected. Run from backend/.
 
@@ -4726,7 +4839,7 @@ Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(GSTR_LINE)}}}, "selected": [3]}}, "history": {{"undo_label": "straighten line", "can_redo": false}}, "file": {{"dirty": true}}}}
 Gui.get_pending_diff
 > [{op("/history/undo_label", "straighten line")}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
-> {op("/canvas/elements/3/c1/y", 150)}, {op("/canvas/elements/3/c2/x", 500)}, {op("/canvas/elements/3/c2/y", 150)}]
+> {op("/canvas/elements/3/c1/x", 402)}, {op("/canvas/elements/3/c1/y", 150)}, {op("/canvas/elements/3/c2/x", 504)}, {op("/canvas/elements/3/c2/y", 150)}]
 # again: it is straight, so nothing changes and there is nothing to patch
 Gui.straighten_line {{"id": 3}}
 Gui.get_pending_diff
@@ -5081,9 +5194,22 @@ def py_route(a, b):       # Links.route as specs/links.ts gives it; None: refuse
     ta, tb = leave(a), leave(b)
     if not L > ta + tb + 8: return None
     return [P(r1(cx + dx * (ta + 4)), r1(cy + dy * (ta + 4))), P(r1(ex - dx * (tb + 4)), r1(ey - dy * (tb + 4)))]
-def arrow(id, a, b, **kw):   # the line Doc.connect adds from box <a> to box <b>
+def py_seat(p3, c2, b, depth):   # Links.seated as specs/links.ts gives it, for a line whose crossing is near: where p3 goes on box <b>
+    dx, dy = p3["x"] - c2["x"], p3["y"] - c2["y"]
+    n = _math.hypot(dx, dy); dx, dy = dx / n, dy / n
+    lo, hi = -_math.inf, _math.inf
+    for o, d, st, sz in ((p3["x"], dx, b["x"], b["w"]), (p3["y"], dy, b["y"], b["h"])):
+        if abs(d) < 1e-9: continue
+        u, v = (st - o) / d, (st + sz - o) / d
+        lo, hi = max(lo, min(u, v)), min(hi, max(u, v))
+    at = lo + depth if abs(lo) <= abs(hi) else hi - depth
+    assert lo < hi and min(abs(lo), abs(hi)) <= 48
+    return P(r1(p3["x"] + dx * at), r1(p3["y"] + dy * at))
+def arrow(id, a, b, **kw):   # the line Doc.connect adds from box <a> to box <b>: Links.route's ends, the head seated on <b> (09-Dec), straight
     p0, p3 = py_route(a, b)
     third = lambda u, v, k: r1(u + (v - u) * k / 3)
+    c2 = P(third(p0["x"], p3["x"], 2), third(p0["y"], p3["y"], 2))
+    p3 = py_seat(p3, c2, b, b["width"] / 2 + 3)
     return whole(line(id, (p0["x"], p0["y"]), (third(p0["x"], p3["x"], 1), third(p0["y"], p3["y"], 1)), (third(p0["x"], p3["x"], 2), third(p0["y"], p3["y"], 2)), (p3["x"], p3["y"]), **kw), a["id"], b["id"])
 def L(proto, **args): return f"Llm.{proto}" + (" " + c(args) if args else "")
 def OKV(v): return "> " + c(v)
@@ -5160,7 +5286,7 @@ Links.box_at {{"point": {c(P(530.1, 202.4))}, "boxes": {c([RC, RB])}}}
 # ---------------------------------------------------------------- Doc.connect, can_connect; Shapes.bbox and text_block passed up
 CN = box(3, 305, 100, 20, 100)             # a sliver whose left side (x 305) is 1px from where the arrow leaves box 1 (304, 150): nearer than box 1's own border
 A12 = arrow(4, RA, RB)
-assert A12 == whole(line(4, (304, 150), (368, 150), (432, 150), (496, 150)), 1, 2)
+assert A12 == whole(line(4, (304, 150), (371.3, 150), (438.7, 150), (506, 150)), 1, 2)   # 09-Dec: the head seated 6 into box 2 (route's p3 was 496, 4 outside it)
 DADD3 = f'Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(500, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(305, 100, 20, 100))}, "color": "#000000"}}'
 script("doc_connect", f"""
 # Doc.connect (+4): an arrow from one box to another, by their ids. Its ends are Links.route's, it is straight, and it is on the two boxes from the start.
@@ -5172,7 +5298,7 @@ Doc.can_connect {{"from": 1, "to": 2}}
 Doc.connect {{"from": 1, "to": 2, "color": "#d93a2b"}}
 Doc.last_added
 > [4]
-# a whole line, as add_line makes one, with the ends of Links.route and the control points at the thirds.
+# a whole line, as add_line makes one, with the ends of Links.route, p3 then seated 6 into box 2 (09-Dec), and the control points at the thirds.
 # from_box is 1 though box 3's border is nearer to p0 (1px, box 1's is 4): the caller named the box, nothing is looked up
 Doc.elements
 > [*, *, *, {c(dict(A12, color="#d93a2b"))}]
@@ -5182,7 +5308,7 @@ Links.box_at {{"point": {c(P(304, 150))}, "boxes": {c([RA, RB, CN])}}}
 # from then on it is a line like any other: it follows its boxes
 Doc.move {{"ids": [2], "dx": 0, "dy": 60}}
 Doc.elements
-> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(496, 210))}, "from_box": 1, "to_box": 2}}]
+> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(506, 210))}, "from_box": 1, "to_box": 2}}]
 # and an end put elsewhere is looked up: p0, put where it was, is on the sliver now
 Doc.set_line_point {{"id": 4, "point": "p0", "to": {c(P(304, 150))}}}
 Doc.elements
@@ -5595,16 +5721,17 @@ script("llm_place", f"""
 {L("add_text", text="hello", at=P(40, 40), in_box=None)}
 {L("place_for", w=200, h=100)}
 > {c(P(HELLO_FREE_X, 40))}
-# an arrow alone: its two boxes removed, it lies from x 244 to 596 at y 90, both ends free. The first place in its row is 80 right of its head
+# an arrow alone: its two boxes removed, it lies from x 244 to 606 at y 90 (its head was seated 6 into the second box, 09-Dec), both
+# ends free. The first place in its row is 80 right of its head (a whole 20)
 {L("new_diagram")}
 {L("add_box", text=None, at=P(40, 40), size={"w": 200, "h": 100})}
 {L("add_box", text=None, at=P(600, 40), size={"w": 200, "h": 100})}
 {L("connect", **{"from": 1, "to": 2, "label": None})}
 {L("remove", ids=[1, 2])}
 {L("describe")}
-> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 596,90"]
+> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 606,90"]
 {L("place_for", w=200, h=100)}
-> {c(P(680, 40))}
+> {c(P(700, 40))}
 
 # --- a page with no free place: null, and add_box and add_text say what to give
 {L("new_diagram")}
@@ -5735,7 +5862,7 @@ script("llm_connect", f"""
 {L("connect", **{"from": 1, "to": 2, "label": "calls"})}
 {L("last_added")}
 > [4]
-# straight, from 4 outside the one box to 4 outside the other, in the palette's first color, with its label
+# straight, from 4 outside the one box to 6 into the other (09-Dec: the head seated on its border), in the palette's first color, with its label
 {L("elements")}
 > [*, *, *, {c(LL4)}]
 # no label: null or ""
@@ -5749,7 +5876,7 @@ script("llm_connect", f"""
 # --- it follows its boxes: box 2 moved down by 100 takes the ends on it along
 {L("move", ids=[2], dx=0, dy=100)}
 {L("elements")}
-> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(496, 250))}, "from_box": 1, "to_box": 2}}, *, {{"id": 6, "p3": {c(P(530.1, 302.4))}, "to_box": 2}}]
+> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(506, 250))}, "from_box": 1, "to_box": 2}}, *, {{"id": 6, "p3": {c(P(538.1, 296.4))}, "to_box": 2}}]
 
 # --- an end put elsewhere (set_line_point) is looked up as the window does it: within 24px of a border it is on that box, further it is free
 {L("set_line_point", id=4, point="p3", to=P(400, 600))}
@@ -6126,7 +6253,7 @@ Doc.snapshots
 """)
 
 # ---------------------------------------------------------------- Diagram.move_label, rename_snapshot: one step each
-GL3 = whole(LL, 1, 2)
+GL3 = D12
 script("diagram_label_rename", f"""
 # Diagram.move_label ("move label") and rename_snapshot ("rename snapshot"), +5: one undo step each; the same again is no step. Run from backend/.
 
@@ -6211,7 +6338,7 @@ Diagram.undo_label
 """)
 
 # ---------------------------------------------------------------- Gui: the edit pane (set_prop), the kickback toggle
-GLINE3 = whole(LL, 1, 2)
+GLINE3 = D12
 script("gui_edit_pane", f"""
 # Gui.set_prop and toggle_kickback (+5): the edit pane on the right sets a property of what is selected, one undo step;
 # k turns the kickback arrow of the selected lines on or off. Run from backend/.

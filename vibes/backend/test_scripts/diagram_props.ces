@@ -14,7 +14,7 @@ Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/props.json"}
 # a label: one step, the selection as it was (the line just drawn), dirty
 Diagram.set_prop {"ids": [3], "prop": "label", "value": "calls"}
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 Diagram.undo_label
 > "set label"
 Diagram.selected
@@ -27,7 +27,7 @@ Diagram.undo
 Diagram.undo_label
 > "add line"
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 Diagram.is_dirty
 > false
 Diagram.redo_label
@@ -42,7 +42,7 @@ Diagram.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
 Diagram.undo_label
 > "set file"
 Diagram.file_text
-> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 4,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 2,\n     \"type\": \"box\",\n     \"x\": 600,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 3,\n     \"type\": \"line\",\n     \"p0\": {\n      \"x\": 300,\n      \"y\": 150\n     },\n     \"c1\": {\n      \"x\": 400,\n      \"y\": 150\n     },\n     \"c2\": {\n      \"x\": 500,\n      \"y\": 150\n     },\n     \"p3\": {\n      \"x\": 600,\n      \"y\": 150\n     },\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"kickback\": false,\n     \"dashed\": false,\n     \"label\": \"\",\n     \"label_off\": null,\n     \"from_box\": 1,\n     \"to_box\": 2,\n     \"file\": \"src/api.ts\"\n    }\n   ]\n  }\n ]\n}\n"
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 4,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 2,\n     \"type\": \"box\",\n     \"x\": 600,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 3,\n     \"type\": \"line\",\n     \"p0\": {\n      \"x\": 300,\n      \"y\": 150\n     },\n     \"c1\": {\n      \"x\": 402,\n      \"y\": 150\n     },\n     \"c2\": {\n      \"x\": 504,\n      \"y\": 150\n     },\n     \"p3\": {\n      \"x\": 606,\n      \"y\": 150\n     },\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"kickback\": false,\n     \"dashed\": false,\n     \"label\": \"\",\n     \"label_off\": null,\n     \"from_box\": 1,\n     \"to_box\": 2,\n     \"file\": \"src/api.ts\"\n    }\n   ]\n  }\n ]\n}\n"
 # set to what it is: no step, and after a save not dirty for it
 Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/props.json"}
 Diagram.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
@@ -53,7 +53,7 @@ Diagram.undo_label
 # taken away again
 Diagram.set_prop {"ids": [3], "prop": "file", "value": null}
 Diagram.elements
-> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
 Diagram.is_dirty
 > true
 Diagram.undo
@@ -92,4 +92,4 @@ Diagram.undo_label
 # a box moved takes the line along; the line keeps its file
 Diagram.move {"ids": [1], "dx": 0, "dy": 60}
 Diagram.elements
-> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 210}, "c1": {"x": 400, "y": 210}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}]
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 210}, "c1": {"x": 402, "y": 210}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}]

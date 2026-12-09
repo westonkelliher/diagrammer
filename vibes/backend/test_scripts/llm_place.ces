@@ -69,16 +69,17 @@ Llm.new_diagram
 Llm.add_text {"text": "hello", "at": {"x": 40, "y": 40}, "in_box": null}
 Llm.place_for {"w": 200, "h": 100}
 > {"x": 220, "y": 40}
-# an arrow alone: its two boxes removed, it lies from x 244 to 596 at y 90, both ends free. The first place in its row is 80 right of its head
+# an arrow alone: its two boxes removed, it lies from x 244 to 606 at y 90 (its head was seated 6 into the second box, 09-Dec), both
+# ends free. The first place in its row is 80 right of its head (a whole 20)
 Llm.new_diagram
 Llm.add_box {"text": null, "at": {"x": 40, "y": 40}, "size": {"w": 200, "h": 100}}
 Llm.add_box {"text": null, "at": {"x": 600, "y": 40}, "size": {"w": 200, "h": 100}}
 Llm.connect {"from": 1, "to": 2, "label": null}
 Llm.remove {"ids": [1, 2]}
 Llm.describe
-> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 596,90"]
+> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 606,90"]
 Llm.place_for {"w": 200, "h": 100}
-> {"x": 680, "y": 40}
+> {"x": 700, "y": 40}
 
 # --- a page with no free place: null, and add_box and add_text say what to give
 Llm.new_diagram

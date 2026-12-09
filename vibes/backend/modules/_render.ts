@@ -35,6 +35,12 @@ function halo_attrs(paper: Paper): string {
     return `fill="none" stroke="${paper}"`
 }
 
+// the attributes of a filled edge in the paper's color: the closed shape under an arrow's head
+function halo_fill_attrs(paper: Paper): string {
+    if (paper === null) return `class="halo halo-fill"`
+    return `fill="${paper}" stroke="${paper}"`
+}
+
 // the attributes of a text, whose edge is its own stroke painted under its fill
 function text_attrs(paper: Paper): string {
     if (paper === null) return `class="dg-text halo-text"`
@@ -131,23 +137,23 @@ function draw_line(el: Line, color: Hex, targets: boolean, paper: Paper): YldRes
     // the head is drawn only when the line is longer than 1px
     const has_head = geom.length > 1
     const head = open_path(geom.head)
-    const has_kick = geom.kickback.length === 2 && geom.kickback_head.length === 3
+    const has_kick = geom.kickback.length === 2 && geom.kickback_head.length === 2
     const kick_w = Math.max(1.5, w * 0.75)
     let kick = ""
     let kick_head = ""
     if (has_kick) {
         // the kickback's own stroke runs from its tail to its head's vertex
-        kick = open_path([geom.kickback[0], geom.kickback_head[1]])
+        kick = open_path([geom.kickback[0], geom.kickback_head[0]])
         kick_head = open_path(geom.kickback_head)
     }
 
     // every edge in the paper's color comes first: along the curve from edge.from to edge.to, under
-    // the whole head, along the kickback arrow and under its head
+    // the whole head (one filled shape: the inside of the chevron too), along the kickback arrow and under its half head
     let out = ""
     if (geom.edge !== null) {
         out += `<path ${halo_attrs(paper)} d="${d}" stroke-width="${f(w + HALO * 2)}" stroke-dasharray="0 ${f(geom.edge.from)} ${f(geom.edge.to - geom.edge.from)} ${f(geom.length + 10)}"/>`
     }
-    if (has_head) out += `<path ${halo_attrs(paper)} d="${head}" stroke-width="${f(w + HALO * 2)}" ${ROUND}/>`
+    if (has_head) out += `<path ${halo_fill_attrs(paper)} d="${geom.head_edge}" stroke-width="${f(w + HALO * 2)}" ${ROUND}/>`
     if (has_kick) {
         out += `<path ${halo_attrs(paper)} d="${kick}" stroke-width="${f(kick_w + HALO * 2)}" ${ROUND}/>`
         out += `<path ${halo_attrs(paper)} d="${kick_head}" stroke-width="${f(kick_w + HALO * 2)}" ${ROUND}/>`

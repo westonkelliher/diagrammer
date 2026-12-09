@@ -9,6 +9,7 @@ note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach ru
 note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pattern and process changed where Llm is named
 note: 09-Dec +5 designed (TODO_plus5_brainstorm.md): the +5 section; lines in +3 and the follow-up that +5 overrules are marked
 note: 09-Dec weston's "split up hotkeys into more sections. make sure we can delete a snapshot": two lines of the +5 section (delete a snapshot, keybind list)
+note: 09-Dec arrow seat (weston: the white round an arrow's end, his mark; the kickback's half head): the section at the end; lines it overrules are marked
 ---
 # v2 design calls
 
@@ -41,7 +42,7 @@ note: 09-Dec weston's "split up hotkeys into more sections. make sure we can del
 - So an end deep inside a box is free, and a frame round finished boxes takes none of their arrows. A link already stored is not looked up again: a file saved before opens as saved, with its ends in the middle of boxes still on them.
 - The link is kept, not worked out again each time: an end is looked up when the user puts it somewhere (line drawn, end let go, line moved without that box). So a box put over an end that is on another box does not take it.
 - A free end is never in reach of a box: a box drawn, moved or resized to within 24px of it takes it; the box deleted, the end is on the box it is still in reach of, or free.
-- Following: a move shifts the end and its control point; a resize keeps its place along the edge (in proportion within the box, the same distance outside it). Unchanged 09-Dec: a box that grows can leave an end inside it deeper than the reach; it stays on its box.
+- Following: a move shifts the end and its control point; a resize keeps its place along the edge (in proportion within the box, the same distance outside it). Unchanged 09-Dec: a box that grows can leave an end inside it deeper than the reach; it stays on its box. (Overruled by the arrow seat: an end within the reach inside a side keeps its depth from it.)
 - A line moved together with its box stays on it; moved without it, that end is looked up where it lands.
 - The lines that followed are part of the box's step: one undo, one revision; the label counts what was named ("move 1 element").
 - A snapshot's lines name that snapshot's boxes; a copied snapshot keeps them.
@@ -53,9 +54,9 @@ note: 09-Dec weston's "split up hotkeys into more sections. make sure we can del
 - A line's `file`: a key after `to_box`, the file stays version 2; missing or bad reads as null. A path is kept as typed (absolute, `~`, or from the diagram's directory); nothing checks it until it is opened. An older build drops the key when it saves.
 - Shown: the label underlined; with no label the label is the file's name. Shift-click the label or `o` opens it (external.ts: gnome-terminal + tmux + emacs -nw). Set with keys and a one-field dialog: TAB or double click for the label, `f` for the file. No buttons (to weston).
 - Export: the snapshot shown, the whole 1600 x 900 page (the same frame for every snapshot; cropping to the content is to weston), on the paper the canvas shows (the page sends its theme's `--page`; always-white is to weston). `diagrams/exports/<diagram>.<snapshot>.<format>`, overwritten; a toast says where.
-- The arrow head is an open chevron: barbs 45 degrees off the line, reach 6 + width x 1.75, stroke the line's width, round. Its vertex is width / 2 before p3, so the round tip is the line's end. The kickback's head the same, and it starts `width` further back to clear the barb.
+- The arrow head is an open chevron: barbs 45 degrees off the line, reach 6 + width x 1.75, stroke the line's width, round. Its vertex is width / 2 before p3, so the round tip is the line's end. The kickback's head the same, and it starts `width` further back to clear the barb. (Arrow seat: the kickback's head is half a chevron, the barb away from the line.)
 - All of a line's drawing is `Shapes.line_geom`'s (head, how far the stroke runs, dashes, edge), so a test reads numbers and Render works nothing out. A line's bbox takes its head in.
-- The edge in the paper's color runs to the head's vertex and under the whole head. A dashed line's pattern is shifted so a whole dash ends at the vertex.
+- The edge in the paper's color runs to the head's vertex and under the whole head (arrow seat: one filled shape, `head_edge`). A dashed line's pattern is shifted so a whole dash ends at the vertex.
 - Shift, one line selected: only the end handles; a drag of one is `Shapes.swung` (turn and scale about the other end; control points rounded; label_off kept) and ends in `Gui.swing_line`, one step "swing line". Let go nearer than 1px to the other end: nothing changes. Shift is read as the drag goes, like the square box. The hint is in the status bar, where the grab's keys are.
 - A new diagram starts with ten colors (black, white, gray, red, orange, green, blue, purple, light yellow, light blue): one per color key. A file keeps its palette; a file without one still reads as black and white.
 - Coordinates the backend works out are rounded to 0.1 (`straight`, `moved`, `with_point`, `swung`, `followed`); what it is given it keeps.
@@ -132,3 +133,14 @@ note: 09-Dec weston's "split up hotkeys into more sections. make sure we can del
 - `vibes/app/server.ts` (node http, port 3122) imports the modules and calls Gui in-process, logging each call to a replayable .ces.
 - Llm runs as its own ce instance from `ceb --build --expose Llm`; never while the window is in use. It never selects or undoes (`ce --rollback`). Its disk work is `backend/dg` (+4).
 - Root start.sh still points at the prototype; re-point it when the core is approved.
+
+## arrow seat (09-Dec; weston's: "i want arrow endpoint to look more like this in terms of the white around it", his mark of the white, the kickback's half head; the rule's numbers are the coordinator's; the rest is claude's)
+- A head the user puts on a box (drawn, dragged, swung, moved without its box, `connect`) is seated: p3 on the box's outline where the line comes in, then box.width / 2 + line.width / 2 into it; c2 shifts with p3, so the head's direction and the curve's shape are kept. p0 is never moved. `Links.seated`, called by `linked` for an afresh p3.
+- "Where the line comes in": the straight line through p3 along the line's direction at p3 (the head's direction; c2, not p0, for a curve). Of where it enters and leaves the rect, the one nearer p3: entering, push on along it; leaving (an arrow from inside), push back. So a slanted line comes in at a slant.
+- Running nearly along a side (no crossing, or one more than 48px, twice the reach, away): the nearest point of the outline, then square into that side. A box of no size: its point.
+- Only a head the user put there: a free head that a box is drawn or moved up to, or one looked up on load, comes to be on the box where it is. Files open as saved.
+- A drawn line (`add_line`, `connect`) is made straight again to the seated p3; other moves only shift c2.
+- Following a resize: an end inside the rect within the reach (24) of its nearest side keeps its depth from that side, and its place in proportion along it; deeper ends still keep their place in proportion.
+- The numbers mean the head's vertex is at the inner edge of the box's stroke and the round tip line.width / 2 past it (6 into a 6-wide border at width 6, the coordinator's target picture).
+- The head's edge (`head_edge`): one closed path, filled and stroked line width + 6 (the halo stays 3 a side, 0.5x the stroke; it matched his picture by eye): barb, vertex, barb, then a quadratic from each barb's end into a point on the axis 0.75 reach above them, control the axis point level with the barbs' ends. Narrow along the line, a concave flare out to the barbs, the inside of the chevron filled.
+- The kickback's head is two points, the vertex and the barb away from the line; its edge stays the plain wide stroke (a fillet on half a head looked wrong).
