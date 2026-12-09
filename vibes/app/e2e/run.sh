@@ -7,6 +7,8 @@
 # env: DIAGRAMS_DIR  a scratch directory (default: a new temp dir). It is written to, so the repo's own diagrams/
 #                    is refused. A copy of the v1 file backend/fixtures/v1_egstagram.json is put in it as
 #                    egstagram.json when it has none; e2e_drawing.json in it is removed first.
+# Chrome for a png export and the terminal that opens a line's file are the stubs of e2e/stubs (they start nothing
+# and write what they were run with to STUB_LOG); REAL_CHROME=1 lets a png export run the real headless chrome.
 # Always stops the server it started.
 set -u -o pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -37,6 +39,9 @@ for p in $(seq 42200 42299); do
 done
 [ -n "$port" ] || { echo "run.sh: no free port from 42200 to 42299" >&2; exit 2; }
 
+export STUB_LOG=$work/stubs.log
+export DIAGRAMMER_OPENER=$here/stubs/opener_stub.sh
+[ -n "${REAL_CHROME:-}" ] || export DIAGRAMMER_CHROME=$here/stubs/chrome_stub.mjs
 PORT=$port DIAGRAMS_DIR=$dir LOG_DIR=$work/logs node "$app/server.ts" > "$work/server.log" 2>&1 &
 server=$!
 cleanup() {

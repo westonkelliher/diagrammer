@@ -4,6 +4,7 @@ last_edited: 2026-12-09
 author: claude
 note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Picture: design/index.html
 note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2_links.md)
+note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 ---
 # v2 design calls
 
@@ -38,15 +39,26 @@ note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2
 - A snapshot's lines name that snapshot's boxes; a copied snapshot keeps them.
 - No new Gui event and no change of the vsj's shape. The page bundles Links: a dragged box takes its arrows along, the box an end would land on is outlined, the handle of an end on a box is filled.
 - The file stays version 2, with two more keys on a line. A v1 file and a file the core saved have every end looked up on load; a file saved since loads as saved; a from_box / to_box that names no box of its snapshot is read as free. A load is never dirty.
-- `file` is a field of the line; shift-click its label or `o` opens it: Gui.open_pointed_file sends, external.ts spawns gnome-terminal + tmux + emacs -nw.
+
+## +3 (09-Dec; weston's: chevron head like the line tool's icon, Shift moves the whole line with a visible hint, more default colors; the rest is claude's)
+- From the dropped +1 only `set_prop` / `prop_fits` (Doc, Diagram) came in: no edit pane, no Field, no label dragging. Gui has `set_label` and `set_file` over it; +4's `set` sits on the same. `Doc.put_copies` is marked +4.
+- A line's `file`: a key after `to_box`, the file stays version 2; missing or bad reads as null. A path is kept as typed (absolute, `~`, or from the diagram's directory); nothing checks it until it is opened. An older build drops the key when it saves.
+- Shown: the label underlined; with no label the label is the file's name. Shift-click the label or `o` opens it (external.ts: gnome-terminal + tmux + emacs -nw). Set with keys and a one-field dialog: TAB or double click for the label, `f` for the file. No buttons (to weston).
+- Export: the snapshot shown, the whole 1600 x 900 page (the same frame for every snapshot; cropping to the content is to weston), on the paper the canvas shows (the page sends its theme's `--page`; always-white is to weston). `diagrams/exports/<diagram>.<snapshot>.<format>`, overwritten; a toast says where.
+- The arrow head is an open chevron: barbs 45 degrees off the line, reach 6 + width x 1.75, stroke the line's width, round. Its vertex is width / 2 before p3, so the round tip is the line's end. The kickback's head the same, and it starts `width` further back to clear the barb.
+- All of a line's drawing is `Shapes.line_geom`'s (head, how far the stroke runs, dashes, edge), so a test reads numbers and Render works nothing out. A line's bbox takes its head in.
+- The edge in the paper's color runs to the head's vertex and under the whole head. A dashed line's pattern is shifted so a whole dash ends at the vertex.
+- Shift, one line selected: only the end handles; a drag of one is `Shapes.swung` (turn and scale about the other end; control points rounded; label_off kept) and ends in `Gui.swing_line`, one step "swing line". Let go nearer than 1px to the other end: nothing changes. Shift is read as the drag goes, like the square box. The hint is in the status bar, where the grab's keys are.
+- A new diagram starts with ten colors (black, white, gray, red, orange, green, blue, purple, light yellow, light blue): one per color key. A file keeps its palette; a file without one still reads as black and white.
+- Coordinates the backend works out are rounded to 0.1 (`straight`, `moved`, `with_point`, `swung`, `followed`); what it is given it keeps.
 
 ## drawing (coordinator's rulings, 09-Dec)
-- Render and a line's geometry are a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings.
+- Render and a line's geometry began as a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings. Since +3 the head, dashes and edge of a line are specified (above) and pinned in Shapes.
 - DM Sans (400, 700) is vendored under vibes/; Shapes' width table is generated from the font files by the implementor.
 - The backend takes boxes of no size and lines of no length; the page does not send a press without a drag.
 
 ## export
-- SVG and PNG. Render.document_svg is pure; external.ts writes it and rasters the PNG with headless chrome. Same path for Gui and Llm.
+- SVG and PNG. Render.document_svg is pure and given character by character; external.ts puts the font into its `<style>`, writes it, and rasters the PNG with headless chrome (no new dependency). Same send (`export_picture`) for Gui and Llm.
 
 ## page
 - One guiState object, one draw(vsj, guiState), real molten-key. No SSE: the diff rides the POST's response.

@@ -1,8 +1,9 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The routes of server.ts without a browser: a server of its own on a free port, a
 // scratch diagrams directory (a temp dir with a copy of the v1 fixture), its session log in the temp dir too.
-// Checks the health route, the page's files, every one of the 24 events, what is refused, the files written and
-// read, and that the session log replays under ceb. Prints PASS/FAIL per check; exits 1 on a failure.
+// Checks the health route, the page's files, every one of the 29 events, what is refused, the files written and
+// read, pictures exported and a line's file opened (chrome and the terminal are the stubs of e2e/stubs: no browser
+// and no window is started), and that the session log replays under ceb. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node test_server.mjs
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -51,7 +52,14 @@ for (let p = 42300; p < 42400; p++) {
 }
 if (port === 0) { console.log("no free port from 42300 to 42399"); process.exit(2) }
 const url = `http://127.0.0.1:${port}`
-const server = spawn("node", [path.join(APP, "server.ts")], { env: { ...process.env, PORT: String(port), DIAGRAMS_DIR: dir, LOG_DIR: logs }, stdio: ["ignore", "pipe", "pipe"] })
+// what the stubs were run with: one JSON line each
+const stub_log = path.join(work, "stubs.log")
+const stubs = () => fs.existsSync(stub_log) ? fs.readFileSync(stub_log, "utf8").trim().split("\n").map(l => JSON.parse(l)) : []
+const server = spawn("node", [path.join(APP, "server.ts")], {
+    env: { ...process.env, PORT: String(port), DIAGRAMS_DIR: dir, LOG_DIR: logs, STUB_LOG: stub_log,
+        DIAGRAMMER_CHROME: path.join(APP, "e2e", "stubs", "chrome_stub.mjs"), DIAGRAMMER_OPENER: path.join(APP, "e2e", "stubs", "opener_stub.sh") },
+    stdio: ["ignore", "pipe", "pipe"],
+})
 let server_out = ""
 server.stdout.on("data", d => { server_out += d })
 server.stderr.on("data", d => { server_out += d })
@@ -105,7 +113,7 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     same("GET of anything else: 404", [404, 404, 404], [(await fetch(`${url}/server.ts`)).status, (await fetch(`${url}/..%2fserver.ts`)).status, (await fetch(`${url}/events/undo`)).status])
 }
 
-// ---- the 24 events, each through its route
+// ---- the 24 events of the core and +2, each through its route (the five of +3 are further down)
 {
     const loaded = await event("page_load")
     same("page_load: the full vsj", [200, ["file", "history", "snapshots", "palette", "tools", "canvas", "diagrams", "notif"]], [loaded.status, Object.keys(loaded.body.ok)])
@@ -157,9 +165,11 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     same("an err of the backend is a bug: 500 and { err }", [500, true], [bad.status, typeof bad.body.err === "string"])
     same("an err changes nothing", before, await vsj())
     same("no such event: 404", 404, (await event("erase_everything", {})).status)
-    same("the receivers, the boot event and the reads are not routes", [404, 404, 404, 404, 404],
+    same("the receivers, the boot event and the reads are not routes", [404, 404, 404, 404, 404, 404, 404, 404, 404],
         [(await event("saved", { path: "/tmp/x", error: null })).status, (await event("diagrams_listed", { files: [], error: null })).status,
-            (await event("startup", { dir: "/tmp" })).status, (await event("get_full_vsj")).status, (await event("get_pending_diff")).status])
+            (await event("exported", { path: "/tmp/x.png", error: null })).status, (await event("pointed_file_opened", { path: "/tmp/x", error: null })).status,
+            (await event("startup", { dir: "/tmp" })).status, (await event("get_full_vsj")).status, (await event("get_pending_diff")).status,
+            (await event("export_path", { format: "png" })).status, (await event("pointed_file", { id: 2 })).status])
     const not_json = await fetch(`${url}/events/add_box`, { method: "POST", body: "{x: 1" })
     same("a body that is not JSON: 400", 400, not_json.status)
     const not_object = await fetch(`${url}/events/add_box`, { method: "POST", body: "[1, 2]" })
@@ -209,6 +219,78 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     same("the v1 file was not written to", fs.readFileSync(path.join(BACKEND, "fixtures", "v1_egstagram.json"), "utf8"), fs.readFileSync(path.join(dir, "egstagram.json"), "utf8"))
 }
 
+// ---- +3: a line's label and file, the whole line swung, pictures, the file opened (the five events)
+{
+    await event("new_diagram")
+    const first = await vsj()
+    same("a new diagram has the ten colors", [10, "#000000", "#ffffff", "#cfe0fc"], [first.palette.colors.length, first.palette.colors[0], first.palette.colors[1], first.palette.colors[9]])
+    await event("add_line", { p0: { x: 100, y: 100 }, p3: { x: 400, y: 100 } })
+    const drawn = (await vsj()).canvas.elements[1]
+    same("add_line: a line points at no file", [null, ""], [drawn.file, drawn.label])
+
+    const swung = await event("swing_line", { id: 1, end: "p3", x: 100, y: 400 })
+    const turned = (await vsj()).canvas.elements[1]
+    same("swing_line: the whole line turns about its other end, one step", [200, { x: 100, y: 100 }, { x: 100, y: 200 }, { x: 100, y: 300 }, { x: 100, y: 400 }, "swing line"],
+        [swung.status, turned.p0, turned.c1, turned.c2, turned.p3, (await vsj()).history.undo_label])
+
+    const labelled = await event("set_label", { id: 1, text: "  reads\nfrom " })
+    same("set_label: trimmed, on one line", [200, "reads from"], [labelled.status, (await vsj()).canvas.elements[1].label])
+    const target = path.join(dir, "notes.json")
+    const pointed = await event("set_file", { id: 1, path: " notes.json " })
+    same("set_file: the path as it was typed, trimmed", [200, "notes.json"], [pointed.status, (await vsj()).canvas.elements[1].file])
+
+    const opened = await event("open_pointed_file", { id: 1 })
+    // the opener is started and left to itself (a terminal stays open): its line comes a moment later
+    for (let i = 0; i < 100 && stubs().filter(s => s.stub === "opener").length === 0; i++) await new Promise(r => setTimeout(r, 50))
+    same("open_pointed_file: the opener is run with the file, from the diagrams directory (never saved), and the page is told",
+        [200, `opened ${target}`, [{ stub: "opener", file: target }]], [opened.status, op_at(opened.body.ok, "/notif/text").value, stubs().filter(s => s.stub === "opener")])
+    await event("set_file", { id: 1, path: "gone/nowhere.txt" })
+    const gone = await event("open_pointed_file", { id: 1 })
+    await new Promise(r => setTimeout(r, 300))
+    same("open_pointed_file of a file that is not there: told, nothing is run", [200, `no such file: ${path.join(dir, "gone", "nowhere.txt")}`, "danger", 1],
+        [gone.status, op_at(gone.body.ok, "/notif/text").value, (await vsj()).notif.kind, stubs().filter(s => s.stub === "opener").length])
+    await event("set_file", { id: 1, path: "" })
+    const none = await event("open_pointed_file", { id: 1 })
+    same("set_file with nothing: no file; open_pointed_file then only tells", [null, "this line points at no file", 1],
+        [(await vsj()).canvas.elements[1].file, op_at(none.body.ok, "/notif/text").value, stubs().filter(s => s.stub === "opener").length])
+    await event("set_file", { id: 1, path: "notes.json" })
+
+    // pictures: the svg is written as it is, the png is that svg rastered by chrome (here: the stub)
+    const before = await vsj()
+    const svg_file = path.join(dir, "exports", "untitled.snapshot_0.svg")
+    const png_file = path.join(dir, "exports", "untitled.snapshot_0.png")
+    const as_svg = await event("export", { format: "svg", paper: "#f2f2f2" })
+    same("export svg: written under exports/, told", [200, `exported ${svg_file}`, true], [as_svg.status, op_at(as_svg.body.ok, "/notif/text").value, fs.existsSync(svg_file)])
+    const svg = fs.readFileSync(svg_file, "utf8")
+    same("the svg: the page's size, the font inside it (both weights), the paper, the label underlined",
+        [true, 2, true, true, true],
+        [svg.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"`), svg.split("@font-face").length - 1,
+            svg.includes("data:font/ttf;base64,"), svg.includes(`fill="#f2f2f2"`), /<text[^>]*text-decoration="underline"[^>]*>reads from</.test(svg)])
+    same("the svg: no hit target, no data-id (nothing of the application)", [false, false], [svg.includes(`class="hit"`), svg.includes("data-id")])
+    const as_png = await event("export", { format: "png", paper: "#f2f2f2" })
+    const png = fs.readFileSync(png_file)
+    const chrome = stubs().filter(s => s.stub === "chrome")
+    same("export png: written under exports/, told; a png of 1600 x 900", [200, `exported ${png_file}`, "89504e470d0a1a0a", 1600, 900],
+        [as_png.status, op_at(as_png.body.ok, "/notif/text").value, png.subarray(0, 8).toString("hex"), png.readUInt32BE(16), png.readUInt32BE(20)])
+    same("export png: chrome was run once, headless, in a window as wide as the page and higher (its screenshot is cut to the page), on the same svg", [1, true, true, true, true, svg],
+        [chrome.length, chrome[0].args.includes("--headless=new"), chrome[0].w === 1600 && chrome[0].h > 900, chrome[0].args.includes("--force-device-scale-factor=1"),
+            chrome[0].args.includes("--hide-scrollbars"), chrome[0].svg])
+    same("export: only the two pictures are in exports/ (no temporary file)", ["untitled.snapshot_0.png", "untitled.snapshot_0.svg"], fs.readdirSync(path.join(dir, "exports")).sort())
+    const after = await vsj()
+    same("an export is no step and changes nothing but the notif", [before.history, before.canvas, before.file], [after.history, after.canvas, after.file])
+    const bad = await event("export", { format: "gif", paper: "#f2f2f2" })
+    same("export of a format that is none: 500 and { err }", [500, true], [bad.status, bad.body.err.includes("format must be svg or png")])
+
+    await event("save_as", { name: "pointed" })
+    const file = JSON.parse(fs.readFileSync(path.join(dir, "pointed.json"), "utf8"))
+    same("the file keeps the line's file, and the ten colors", ["notes.json", 10], [file.snapshots[0].elements[0].file, file.palette.length])
+    fs.copyFileSync(path.join(BACKEND, "fixtures", "empty_v2.json"), path.join(dir, "two.json"))
+    await event("load_diagram", { name: "two" })
+    same("a file saved with two colors opens with two", ["#000000", "#ffffff"], (await vsj()).palette.colors)
+    const listed = op_at((await event("list_diagrams")).body.ok, "/diagrams/files").value
+    same("list_diagrams: exports/ is not a diagram", ["egstagram", "first", "notes", "pointed", "two"], listed.map(f => f.name).sort())
+}
+
 // ---- the session log
 {
     const names = fs.readdirSync(logs).filter(f => f.endsWith(".ces"))
@@ -220,6 +302,9 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     const save_as = calls.findIndex(l => l.startsWith("Gui.save_as "))
     same("a sender's line comes before its receiver's", [true, true], [save_as >= 0, calls[save_as + 1].startsWith("Gui.saved ")])
     same("a listing is answered in the log too", true, calls.some(l => l.startsWith("Gui.diagrams_listed ")))
+    const exported = calls.findIndex(l => l.startsWith("Gui.export "))
+    const opened = calls.findIndex(l => l.startsWith("Gui.open_pointed_file "))
+    same("an export and an opened file are answered in the log too", [true, true], [calls[exported + 1].startsWith("Gui.exported "), calls[opened + 1].startsWith("Gui.pointed_file_opened ")])
     same("load_diagram is logged with the path and the hash", true, calls.some(l => /^Gui\.load_diagram \{"diagram_fixture":".*first\.json","hash":"[0-9a-f]{64}"\}$/.test(l)))
     same("a call that erred is a comment, with its err", [false, true], [calls.some(l => l.includes("hammer")), lines.some(l => l.startsWith("# Gui.take_tool") && l.includes("hammer"))])
     const replay = spawnSync("ceb", ["--test", ".", "--script", log], { cwd: BACKEND, encoding: "utf8" })

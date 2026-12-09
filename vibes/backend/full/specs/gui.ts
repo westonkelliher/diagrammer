@@ -11,6 +11,7 @@
 /**** Gui ****/
 /* .description: the page's verbs: one mut per event the page can fire (.endpoint; the web server has a route for each and fires the rest itself), and the reads the server makes right after. It is one of the two surfaces of the diagrammer (Llm is the other); both are over Diagram. It holds what a person's session has beyond the diagram: the tool in hand and the color new elements are drawn in (the move tool and black at first), and the Vsj; the selection is Diagram's. An event names what a finished gesture did (a drag let go, a key pressed, text committed), and it calls at most one step of Diagram, so one event that changes the diagram or the selection is one undo step. The tool and the color in hand are never undone. Every event ends the same way, called "it answers" below, after its own calls (a notif included) and in this order: Vsj.show_file (Diagram.file_path, is_dirty), Vsj.show_history (Diagram.can_undo, can_redo, undo_label, redo_label), Vsj.show_snapshots (Diagram.snapshots, current_snapshot, and Diagram.snapshot_svg of each), Vsj.show_palette (Diagram.palette, state.color), Vsj.show_tool (state.tool), Vsj.show_canvas (Diagram.page, elements, selected); then pending_diff becomes Vsj.get_diff() and Vsj.settle_diff() is called. The .uses of an event lists these too. What a person can run into (a file that is no diagram, nothing to undo, a name that cannot be a file) is told with Vsj.notify and changes nothing else; an err is always a bug in the page or here. A notif's kind: "danger" when something could not be done for a reason outside the person's control or a wrong input (cannot open, not a file name, an error from outside), "done" for "saved <path>", "info" for the rest ("nothing to undo", "nothing to redo", "no file yet: save as"). The outside world (writing a file, listing the directory) is reached through external.ts by sender and receiver (fs_write: sent { path, content }, answered by saved(path, error); fs_list: sent { dir }, answered by diagrams_listed(files, error); error is null when it worked); reading a diagram is the fixture pattern: the web server puts the path and the hash of the file's content in the event. Its own state: the stashed diff, the diagrams' directory, the tool and the color in hand. */
 // +inc1: it also holds the clipboard, never undone: what was copied and the snapshot it was copied in (a paste into that same snapshot lands 20px down and right, into another one in place)
+// +inc3: five more events and two more answers of the outside world. swing_line is the end of a drag of a line's end with Shift held: the whole line stretches and swings about its other end (Shapes.swung), one undo step. export writes the snapshot shown as a picture (svg or png: external.ts writes the file and rasters the png, sender and receiver "export_picture": external.ts has a function of that name, and export is no name for one). set_label and set_file give a line a label and a file to point at: one undo step each, over Diagram.set_prop, the one thing pulled in from the dropped +inc1 (without its edit pane, the page asks in a dialog of one field). open_pointed_file opens the file a line points at in emacs (sender and receiver "open_file"). What a sender sends can be read without sending it (export_path, pointed_file), so a test pins it. Nothing new in the vsj's shape: a line of canvas.elements carries file, and file._events and canvas._events name the new events
 // +inc2: no new event and nothing new in the vsj's shape. Lines know their boxes (specs/links.ts) inside the events there are: add_line and set_line_point put an end on the box it is let go on; move_selection, resize_box, add_box and delete_selection change the lines on those boxes in the same step, so the event's diff holds the box and the lines that followed it, and one undo takes both back. A line of canvas.elements carries from_box and to_box. What the page does while the gesture is still in progress (the arrows of a box being dragged, the box an end would land on) is its own, drawn with its copy of Links
 import { type Vsj, type JsonPatch, type DiagramFileInfo, type Tool } from "./vsj.js";
 import { type Point } from "./bezier.js";
@@ -235,18 +236,13 @@ interface _interface {
     /* .details: the present counts as saved: nothing can come between a save and its answer (external.ts writes at once and calls back inside the send) */
     /* .uses: Diagram.mark_saved Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
 
-    /** +inc1 (dropped): what else v1 could do **/
+    /** +inc1 (dropped): what else v1 could do (set_label was here: it is +inc3's now) **/
 
     set_prop(prop: PropName, value: PropValue);
     /* .endpoint */
     /* .effect: sets <prop> on the selected elements that have it (one step); a color also becomes the color in hand. A value that cannot be one (Diagram.prop_fits is false): only a notif. It answers */
     /* .details: one control of the edit pane committed: a slider let go, a field left, a toggle clicked */
     /* .errors: if the vsj does not allow the event; nothing selected has <prop> */
-
-    set_label(id: ElementId, text: string);
-    /* .endpoint */
-    /* .effect: the label of the line <id> becomes <text>, line breaks as spaces (one step); it answers */
-    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
 
     move_label(id: ElementId, x: number, y: number);
     /* .endpoint */
@@ -329,27 +325,65 @@ interface _interface {
     /* .details: fired by the web server right after startup, when the file is there: the fixture pattern again */
     /* .errors: what Diagram.load_recovery refuses */
 
-    /** +inc3: export, files a line points at **/
+    /** +inc3: a whole line dragged by one end; export; a line's label and the file it points at **/
 
-    export(format: "svg" | "png");
+    swing_line(id: ElementId, end: "p0" | "p3", x: number, y: number);
     /* .endpoint */
-    /* .sends export */
-    /* .effect: asks external.ts to write the current snapshot as "<state.dir>/exports/<diagram name>.<snapshot name>.<format>" from Diagram.export_svg (a png is rastered from that svg by headless chrome); the answer comes to exported. Changes no state */
-    /* .errors: if the vsj does not allow the event */
+    /* .effect: <end> of the line <id> is put at <x>, <y> and the whole line stretches and swings with it about its other end, which stays (Diagram.swing_line: one undo step, "swing line"). The end is on the box it is let go on, as with set_line_point. It answers */
+    /* .details: 09-Dec weston. The end of a drag of an end's handle with Shift held. The page: while exactly one line is selected and Shift is down, the two control point handles and their guide lines are not drawn (only the ends can be taken); a drag of an end's handle then shows Shapes.swung of the line as it was when the drag began, with the box the end would land on outlined and its handle filled as for any end, and lets go into this event with the place rounded to one decimal. Shift is read as the drag goes, as it is for a square box: let go of before the mouse button, the drag is a plain drag of that end again and ends in set_line_point. Shift down and the drag are the page's guiState; nothing of them comes here but this event. What else Shift does is as it was (a click on an element adds it to the selection or takes it out, a marquee adds, a box is drawn square, a click on a label that points at a file opens it): none of those is a drag of a handle */
+    /* .details: so that it is not forgotten, the status bar's hint (where the keys of a grab are shown) reads, while exactly one line is selected with the move tool and nothing else is going on, a key badge "Shift" and "whole line" (then the line's other keys, the same way: TAB label, f file, o open). With Shift down the badge is lit (the class "on", colors of the theme file) and the hint is "whole line: drag an end". No hint when nothing, something else or more than one element is selected */
+    /* .uses: Vsj.is_event_allowed Diagram.swing_line Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; what Diagram.swing_line refuses */
+
+    export(format: "svg" | "png", paper: Hex);
+    /* .endpoint */
+    /* .sends export_picture */
+    /* .effect: sends { path: export_path(<format>), svg: Diagram.export_svg of the snapshot shown on <paper>, format: <format>, w, h: Diagram.page } to external.ts, which writes the picture and answers exported. A picture of that name that is already there is overwritten. Changes no state */
+    /* .details: what is exported is the whole page of the snapshot shown, as the canvas shows it without what the application lays over it (Diagram.export_svg). <paper> is the paper the page shows, from its theme file (--page; the edges of lines, boxes and text are in it too), so the one place that says what color the paper is stays the theme file, and a white element shows in the picture as it does on screen. svg: external.ts writes <svg> with the data of the font put into its <style> (DM Sans, regular and bold), so the file draws the same anywhere. png: it rasters that same svg with headless chrome, <w> x <h> pixels, and writes that. The page has a button for each beside Save, and C-e (png), C-S-e (svg) */
+    /* .uses: Vsj.is_event_allowed Diagram.file_path Diagram.snapshots Diagram.current_snapshot Diagram.export_svg Diagram.page */
+    /* .errors: if the vsj does not allow the event; <format> is neither "svg" nor "png"; <paper> is not a Hex */
+
+    export_path(format: "svg" | "png"): Path;
+    /* .returns: where export(<format>) writes: "<state.dir>/exports/<diagram>.<snapshot>.<format>". <diagram> is the name of the diagram's file without ".json", "untitled" for a diagram never saved; <snapshot> is the name of the snapshot shown, with every character a file name cannot have (save_as: what is not a letter, a digit, a space, "." "_" or "-") written as "_" ("/tmp/d/exports/egstagram.snapshot_0.png"; the snapshot "auth flow/v2" of pointed.json: "/tmp/d/exports/pointed.auth flow_v2.png") */
+    /* .details: one file per snapshot and format, in a directory of its own beside the diagrams (the open dialog lists only the "*.json" of state.dir itself): exporting again after a change replaces the picture, so what refers to it stays right */
+    /* .uses: Diagram.file_path Diagram.snapshots Diagram.current_snapshot */
+    /* .errors: <format> is neither "svg" nor "png" */
 
     exported(path: Path, error: string | null);
-    /* .receives export */
-    /* .effect: a notif: "exported <path>", or <error>. It answers */
+    /* .receives export_picture */
+    /* .effect: with <error> null (it worked) a notif "exported <path>" (done); otherwise a notif of <error> (danger). Nothing else changes: an export is no step and does not make the diagram dirty or clean. It answers */
+    /* .uses: Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+
+    set_label(id: ElementId, text: string);
+    /* .endpoint */
+    /* .effect: the label of the line <id> becomes <text> with every line break in it a space and no space at either end (Diagram.set_prop: one undo step, "set label"; none when that is the label it has). "" takes the label away. It answers */
+    /* .details: the page asks for the text in a dialog of one field, the label it has filled in: TAB with one line selected, or a double click on a line or its label. Where the label sits is not set here: beside the line (label_off null) unless the file gave it a place */
+    /* .uses: Vsj.is_event_allowed Diagram.has_element Diagram.type_of Diagram.set_prop Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
+
+    set_file(id: ElementId, path: string);
+    /* .endpoint */
+    /* .effect: the line <id> points at the file <path>, taken without the space at either end (Diagram.set_prop: one undo step, "set file"; none when it points there already). A blank <path>: it points at no file. It answers */
+    /* .details: the page asks for the path in a dialog of one field, the path it has filled in: f with one line selected. The path is kept as it was typed: absolute, from "~", or from the directory of the diagram's file. Nothing looks whether there is such a file until it is opened (open_pointed_file). A line that points at a file shows it: its label is underlined, and with no label of its own the label is the file's name (Shapes.line_geom, label_text) */
+    /* .uses: Vsj.is_event_allowed Diagram.has_element Diagram.type_of Diagram.set_prop Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
 
     open_pointed_file(id: ElementId);
     /* .endpoint */
-    /* .sends emacs */
-    /* .effect: asks external.ts to open the file the line <id> points at in emacs (a new terminal window); the answer comes to pointed_file_opened. A line that points at no file: only a notif, and it answers. Changes no state */
-    /* .details: a shift click on the line's label, or `o` with the line selected. A path that is not absolute is taken from the directory of the diagram's file; "~" is the home directory */
+    /* .sends open_file */
+    /* .effect: sends pointed_file(<id>) to external.ts, which opens that file in emacs (a new terminal window) and answers pointed_file_opened. A line that points at no file: nothing is sent, only a notif ("this line points at no file", info), and it answers. Changes no state */
+    /* .details: a shift click on the line's label, or o with the line selected. external.ts makes the path it opens: "~" at the start of <file> is the home directory; a <file> that is not absolute is taken from <base>. A file that is not there is not opened: it answers with the error "no such file: <the path it made>" */
+    /* .uses: Vsj.is_event_allowed Diagram.has_element Diagram.type_of Diagram.elements Diagram.file_path Vsj.notify Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
     /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
 
+    pointed_file(id: ElementId): { file: string, base: Path } | null;
+    /* .returns: what open_pointed_file(<id>) sends: the line's file as it is stored, and the directory a path that is not absolute is taken from: that of the diagram's file (its path up to the last "/"; "." when it has none), state.dir for a diagram never saved. null when the line points at no file */
+    /* .uses: Diagram.has_element Diagram.type_of Diagram.elements Diagram.file_path */
+    /* .errors: <id> is not a line of the current snapshot */
+
     pointed_file_opened(path: Path, error: string | null);
-    /* .receives emacs */
-    /* .effect: an <error> ("no such file: <path>") becomes a notif; it answers */
+    /* .receives open_file */
+    /* .effect: with <error> null a notif "opened <path>" (info); otherwise a notif of <error> (danger). It answers */
+    /* .uses: Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
 
 }

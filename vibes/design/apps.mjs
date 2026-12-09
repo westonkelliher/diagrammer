@@ -2,6 +2,7 @@
 // note: the input of draw.mjs for the design page of diagrammer v2. not reviewed by weston (the five answers on it are his, 09-Dec). `node draw.mjs apps.mjs index.html`
 // note: 09-Dec redrawn for vibes/TODO_reduce_modules.md: core 17 -> 10 modules, full 22 -> 12
 // note: 09-Dec +1 dropped by weston; +2 (box-to-box lines) designed: vibes/TODO_plus2_links.md
+// note: 09-Dec +2 built; +3 (export, lines pointing at files, and weston's asks of that day) designed: vibes/TODO_plus3_export.md
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
@@ -14,11 +15,11 @@ const above = `
 <div class="note"><h5>build order</h5><table>
 <tr><td><em class="inc i0">core</em></td><td><b>Built, approved 09-Dec.</b> 10 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save.</td></tr>
 <tr><td><em class="inc ix">+1</em></td><td><b>Dropped 09-Dec</b> ("we don't need v1 parity"): edit pane, labels, kickback, nudge, copy / paste, palette editing, snapshot rename and delete, the recovery file. It stays in <code>full/specs</code>, marked, and is never built.</td></tr>
-<tr><td><em class="inc i1">+2</em></td><td><b>box-to-box</b>, in progress: specs, tests and this page are done; the modules and the page are next. One new module, <code>Links</code>.</td></tr>
-<tr><td><em class="inc i1">+3</em></td><td><b>image export</b> (SVG, PNG) and <b>lines that point at a file</b> (shift-click the label: emacs). No new module. <span>Setting a line's label and file was +1's: +3 needs its own way.</span></td></tr>
-<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm. <span>Its <code>set</code> and <code>load_element</code> used +1's protos too.</span> Then the root <code>start.sh</code> is re-pointed.</td></tr>
+<tr><td><em class="inc i0">+2</em></td><td><b>box-to-box. Built 09-Dec</b>, to be approved. One new module, <code>Links</code>.</td></tr>
+<tr><td><em class="inc i1">+3</em></td><td><b>image export</b>, <b>lines that point at a file</b>, and what weston asked for on 09-Dec (the note below). In progress: specs, tests and this page are done; the modules and the page are next. No new module.</td></tr>
+<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm. <span>Its <code>set</code> is over <code>set_prop</code>, which +3 pulled in from +1; <code>load_element</code> needs <code>Doc.put_copies</code>, now marked +4.</span> Then the root <code>start.sh</code> is re-pointed.</td></tr>
 </table></div>
-<div class="note"><h5>+2 box-to-box <span class="tag">designed 09-Dec</span></h5>
+<div class="note"><h5>+2 box-to-box <span class="tag">built 09-Dec</span></h5>
 <svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="a line on two boxes; the first box moved and the line's end went along; the first box deleted and the end is free">
 <g><rect class="sb" x="10" y="20" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 37 L134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="son" cx="70" cy="37" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">on two boxes</text></g>
 <g transform="translate(225 0)"><rect class="sg" x="10" y="20" width="60" height="34"/><rect class="sb" x="10" y="56" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 73 C100 73 110 37 134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="son" cx="70" cy="73" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">the box moved: its end went along</text></g>
@@ -32,6 +33,24 @@ const above = `
 <tr><td>snapshots</td><td>A snapshot's lines are on that snapshot's boxes; a copied snapshot keeps them.</td></tr>
 <tr><td>the file</td><td><code>from_box</code>, <code>to_box</code> on the line, after <code>label_off</code>. <b>Still version 2.</b> A v1 file and a file the core saved open as before and get them on the way in; saved again, they have them.</td></tr>
 <tr><td>the shape</td><td><code>Links</code> (stateless: <code>box_at</code>, <code>linked</code>, <code>followed</code>) under <code>Doc</code>, which keeps the lines right inside its verbs; <code>Doc.link_free_ends</code> for a load. <b>No new Gui event, no change of the vsj's shape.</b> The page bundles <code>Links</code> to draw a drag.</td></tr>
+</table></div>
+<div class="note"><h5>+3 export, files, and five asks <span class="tag">designed 09-Dec</span></h5>
+<svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="the arrow head as it was, a filled triangle, and as it is, an open chevron; a line whose underlined label is the file it points at; a line swung by one end with Shift held">
+<g><path class="sl" d="M10 30 L62 30"/><path class="sh" d="M72 30 l-14 -7 v14 z"/><path class="sl" d="M110 30 L170 30 M158 18 L170 30 L158 42" stroke-linecap="round" stroke-linejoin="round"/><text x="10" y="62">was</text><text x="110" y="62">the head now: as the line tool's icon</text><text x="10" y="108">its edge in the paper's color runs under all of it</text></g>
+<g transform="translate(300 0)"><rect class="sb" x="10" y="14" width="44" height="34"/><path class="sl" d="M54 31 L150 31 M140 21 L150 31 L140 41" stroke-linecap="round" stroke-linejoin="round"/><rect class="sg" x="74" y="50" width="62" height="18"/><text x="82" y="63" text-decoration="underline">api.ts</text><text x="10" y="108">points at a file: shift-click opens it</text></g>
+<g transform="translate(490 0)"><path class="sg" d="M14 78 C50 40 90 90 130 60"/><path class="sl" d="M14 78 C18 30 78 50 70 6"/><circle class="son" cx="14" cy="78" r="4"/><circle class="soff" cx="70" cy="6" r="4"/><text x="10" y="108">Shift: the whole line by one end</text></g>
+</svg>
+<table>
+<tr><td>export</td><td><b>PNG</b> and <b>SVG</b> buttons beside Save (C-e, C-S-e): the snapshot shown, the <b>whole page</b> (1600 x 900, so every snapshot is in the same frame), on the paper the canvas shows. Written to <code>diagrams/exports/&lt;diagram&gt;.&lt;snapshot&gt;.png</code>, replaced on the next export; a toast says where. The SVG keeps text as text with DM Sans inside it; the PNG is that SVG through headless chrome. No new dependency.</td></tr>
+<tr><td>a line's file</td><td><code>file</code> on the line, after <code>to_box</code>. <b>Still version 2</b>; older files read as before. The label is underlined, and is the file's name when the line has no label. Shift-click it, or <code>o</code>: emacs in a new terminal. Paths: absolute, <code>~</code>, or from the diagram's directory.</td></tr>
+<tr><td>setting them</td><td>Keys and a one-field dialog, no pane: <code>TAB</code> or a double click on a line for its label, <code>f</code> for its file. Each is one undo step.</td></tr>
+<tr><td>from +1</td><td>Only <code>set_prop</code> / <code>prop_fits</code> (the table of what a property takes). No edit pane, no <code>Field</code>, no label dragging. +4's <code>set</code> sits on the same.</td></tr>
+<tr><td>arrow head</td><td>An <b>open chevron</b>, two barbs 45 degrees off the line with round ends, stroke as wide as the line; the tip is the line's end. The kickback arrow the same. Everywhere a line is drawn, exports too. No file change.</td></tr>
+<tr><td>its edge</td><td>The edge in the paper's color runs to the head and under all of it (it stopped short, and the head had none). A dashed line ends in a whole dash at the head.</td></tr>
+<tr><td>Shift</td><td>One line selected and Shift down: only its two end handles. Dragging one stretches and swings the whole line about the other end: <b>one undo step</b>. The status bar says so while a line is selected.</td></tr>
+<tr><td>colors</td><td>A new diagram starts with <b>ten</b> (it was black and white), one per color key. A saved file keeps its own.</td></tr>
+<tr><td>one decimal</td><td>Every coordinate the backend works out is rounded to 0.1: no <code>762.8333333333334</code> in a file.</td></tr>
+<tr><td>the shape</td><td>No new module. <code>Shapes.line_geom</code> gives all of a line's drawing (head, stroke, dashes, edge), <code>Shapes.swung</code> the Shift drag; <code>Render.document_svg</code>; <code>Diagram.set_prop</code>, <code>swing_line</code>, <code>export_svg</code>; six Gui events, two sends (<code>export_picture</code>, <code>open_file</code>).</td></tr>
 </table></div>
 <div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
 <tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
@@ -61,10 +80,10 @@ const below = `
 <li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype at the cutover, after +4.</li>
 </ul></div>
 </div>
-<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built: core + 2) and <code>vibes/backend/full/specs/</code> (everything).</p>`
+<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3) and <code>vibes/backend/full/specs/</code> (everything).</p>`
 export default [{
     name: "diagrammer v2", dir: "diagrammer/vibes",
-    note: "The core is built and approved; +2 is designed and tested, not built; +3 and +4 are a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
+    note: "The core is built and approved; +2 is built, to be approved; +3 is designed and tested, not built; +4 is a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
     left_out: "tests; the page's files beyond its four parts; the copy the LLM's ce instance has of the same modules (drawn once: the two never run together).",
     above, below,
     processes: [[

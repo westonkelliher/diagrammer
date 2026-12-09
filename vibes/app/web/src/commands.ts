@@ -1,8 +1,8 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The page's commands and their default keys, for the real molten-key (v1 only
 // imitated it). The keys are v1's (prototype main.js, the B(...) lines), for what the core can do; undo and redo
-// are new: C-z and C-S-z, Blender's, as v1's other keys are. Later increments add theirs (the edit pane, copy and
-// paste, nudge, kickback, width, palette editing, snapshot rename and delete).
+// are new: C-z and C-S-z, Blender's, as v1's other keys are. +3: export (C-e png, C-S-e svg) and the keys of one
+// selected line (the context `line`: TAB label, f file, o open the file).
 import type { Group } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY, moltenkey_bindings } from "../molten-key/command_pane/default_bindings.ts"
 
@@ -13,6 +13,7 @@ export const default_bindings: Group[] = [
     moltenkey_bindings,
     { context: "global", parent: MOLTENKEY, keys: [
         ["C-s", "save"], ["C-S-s", "save-as"], ["C-o", "open"], ["M-n", "new-diagram"], ["M-t", "toggle-theme"],
+        ["C-e", "export-png"], ["C-S-e", "export-svg"],
     ] },
     { context: "canvas", parent: "global", keys: [
         ["v", "tool-move"], ["r", "tool-box"], ["t", "tool-text"], ["l", "tool-line"], ["p", "tool-brush"],
@@ -23,6 +24,10 @@ export const default_bindings: Group[] = [
         ["6", "color-6"], ["7", "color-7"], ["8", "color-8"], ["9", "color-9"], ["0", "color-10"],
         ["S-n", "new-snapshot"], [",", "prev-snapshot"], [".", "next-snapshot"],
         ["?", "toggle-keybinds"], ["ESC", "escape"],
+    ] },
+    // the canvas while exactly one line is selected with the move tool: TAB is the line's label here, a text's text in canvas
+    { context: "line", parent: "canvas", keys: [
+        ["TAB", "edit-label"], ["f", "edit-file"], ["o", "open-file"],
     ] },
     { context: "grab", parent: MOLTENKEY, keys: [
         ["x", "grab-x"], ["y", "grab-y"], ["RET", "grab-confirm"], ["SPC", "grab-confirm"], ["ESC", "grab-cancel"],
@@ -43,6 +48,11 @@ export const descriptions: Record<string, string> = {
     "open": "open diagram…",
     "new-diagram": "new diagram",
     "toggle-theme": "dark / light theme",
+    "export-png": "export the snapshot as png",
+    "export-svg": "export the snapshot as svg",
+    "edit-label": "line label…",
+    "edit-file": "file the line points at…",
+    "open-file": "open the line's file in emacs",
     "toggle-keybinds": "show / hide keybinds",
     "tool-move": "move tool",
     "tool-box": "box tool",

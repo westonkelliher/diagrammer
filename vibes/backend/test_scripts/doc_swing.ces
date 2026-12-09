@@ -1,0 +1,49 @@
+# Doc.swing_line (+3): the whole line by one end. The dragged end is looked up afresh where it is put, as set_line_point
+# does; the other end stays where it is and on its box.
+
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_box {"rect": {"x": 600, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000"}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+
+# p3 swung a quarter turn about p0, off its box: it is free; p0 is where it was, on its box
+Doc.swing_line {"id": 3, "end": "p3", "to": {"x": 300, "y": 450}}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 300, "y": 250}, "c2": {"x": 300, "y": 350}, "p3": {"x": 300, "y": 450}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# let go on the other box (a turn back and a stretch, 300 to 350): it is on it
+Doc.swing_line {"id": 3, "end": "p3", "to": {"x": 650, "y": 150}}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 416.7, "y": 150}, "c2": {"x": 533.3, "y": 150}, "p3": {"x": 650, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+# the end on the first box dragged away: free, and the other end stays on the second
+Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 650, "y": 500}}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 650, "y": 500}, "c1": {"x": 650, "y": 383.3}, "c2": {"x": 650, "y": 266.7}, "p3": {"x": 650, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 2, "file": null}]
+# within reach of a box's edge (12px) it lands on it
+Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 310, "y": 150}}
+Doc.elements
+> [*, *, {"id": 3, "p0": {"x": 310, "y": 150}, "p3": {"x": 650, "y": 150}, "from_box": 1, "to_box": 2}]
+# put on its other end: nothing changes
+Doc.get_state
+Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 650, "y": 150.5}}
+Doc.elements
+> [*, *, {"id": 3, "p0": {"x": 310, "y": 150}, "p3": {"x": 650, "y": 150}, "from_box": 1, "to_box": 2}]
+# the boxes did not move for any of it
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *]
+
+# refused: what is no line, no element, no end; a line of another snapshot
+Doc.swing_line {"id": 1, "end": "p3", "to": {"x": 300, "y": 450}}
+! *
+Doc.swing_line {"id": 9, "end": "p3", "to": {"x": 300, "y": 450}}
+! *
+Doc.swing_line {"id": 3, "end": "c2", "to": {"x": 300, "y": 450}}
+! *
+Doc.swing_line {"id": 3, "end": "p3", "to": {"x": 1}}
+! *
+Doc.new_snapshot
+Doc.remove {"ids": [3]}
+Doc.swing_line {"id": 3, "end": "p3", "to": {"x": 300, "y": 450}}
+! *
+Doc.select_snapshot {"id": 0}
+Doc.swing_line {"id": 3, "end": "p3", "to": {"x": 300, "y": 450}}

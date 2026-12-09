@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core and +2 (lines know their boxes).
+# gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
+# 09-Dec +3 (vibes/TODO_plus3_export.md): its scripts are at the end ("+3" below). 20 older scripts changed only in that a whole line has file (whole()); shapes_line_geom, render and
+# diagram_links_load changed where the spec did (a line's edge, label_text; linked.json written back has the new key). fixtures/linked.json and stale_links.json are kept byte for byte as +2 wrote them.
 # 09-Dec +2 (vibes/TODO_plus2_links.md): the scripts of +2 are at the end ("+2" below). Of the core's 44 scripts 11 changed, and only where the
 # spec did: a line that is an argument is a whole line now (whole(): from_box, to_box), and where a line was on a box it follows it.
 # fixtures/two_snapshots.json is kept byte for byte as the core wrote it (no from_box, to_box): it is the old file that must still open.
@@ -26,8 +28,12 @@ def text(id, x, y, t, color="#000000", size=38, bold=True):
 def P(x, y): return {"x": x, "y": y}
 def line(id, p0, c1, c2, p3, color="#000000", width=6, kickback=False, dashed=False, label="", label_off=None):
     return {"id": id, "type": "line", "p0": P(*p0), "c1": P(*c1), "c2": P(*c2), "p3": P(*p3), "color": color, "width": width, "kickback": kickback, "dashed": dashed, "label": label, "label_off": label_off}
-def whole(l, from_box=None, to_box=None):   # +2: a whole line: the box each end is on, or None for a free end. line() alone is a line as the core had it:
-    return dict(l, from_box=from_box, to_box=to_box)   # a pattern that does not say where the ends are, or a line of a file the core wrote
+def whole(l, from_box=None, to_box=None, file=None):   # a whole line: the box each end is on, or None for a free end (+2), and the file it points at (+3).
+    return dict(l, from_box=from_box, to_box=to_box, file=file)   # line() alone is a line as the core had it: a pattern that says neither, or a line of a file the core wrote
+def as_plus2(v):   # +3: a state or a file as +2 wrote it: its lines have from_box and to_box and no file. For the fixtures that must stay byte for byte what they were
+    if isinstance(v, list): return [as_plus2(x) for x in v]
+    if isinstance(v, dict): return {k: as_plus2(x) for k, x in v.items() if not (k == "file" and v.get("type") == "line")}
+    return v
 def brush(id, points, color="#000000", width=6):
     return {"id": id, "type": "brush", "points": points, "color": color, "width": width}
 def R(x, y, w, h): return {"x": x, "y": y, "w": w, "h": h}
@@ -39,8 +45,12 @@ def file_of(state):   # DocState -> the value of a version 2 file
             "snapshots": [{"id": i, "name": row["names"][str(i)], "elements": els["by_snapshot"][str(i)]} for i in row["order"]]}
 
 PAGE = {"w": 1600, "h": 900}
-NEW_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+# the starting palette (09-Dec, weston: "add some more colors to the default set"; it was black and white): what a new diagram has. A file has its own
+START_PALETTE = ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
+NEW_STATE = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
              "elements": {"by_snapshot": {"0": []}, "next_id": 1}}
+# an empty diagram saved before 09-Dec, black and white: fixtures/empty_v2.json, which stays byte for byte what it was. It opens with its two colors
+BW_STATE = dict(NEW_STATE, palette=["#000000", "#ffffff"])
 
 # ---------------------------------------------------------------- fixtures
 # two_snapshots: one of each element type, a labelled line, a color with alpha; the second snapshot is shown
@@ -59,7 +69,7 @@ def two(l3):
 TWO_FREE = two(whole(L3))           # +2: what Format.decode makes of that file: both ends free. Format looks nothing up
 TWO_LINKED = two(whole(L3, 1, 2))   # +2: what loading it gives: the line runs from the first box's right edge to the second's left edge
 TWO_LINKED_TEXT = text_of(file_of(TWO_LINKED))
-NEW_TEXT = text_of(file_of(NEW_STATE))
+NEW_TEXT = text_of(file_of(BW_STATE))
 write(FX + "/two_snapshots.json", TWO_TEXT)
 write(FX + "/empty_v2.json", NEW_TEXT)
 
@@ -371,7 +381,11 @@ script("shapes_touches", "\n".join([
     "# a box's bbox is its own rect; a brush stroke's holds its points; a line's holds its curve",
     f'Shapes.bbox {{"element": {c(BX)}}}', f'> {c(R(100, 100, 200, 100))}',
     f'Shapes.bbox {{"element": {c(brush(2, [[1, 2], [5, 9], [3, 4]]))}}}', f'> {c(R(1, 2, 4, 7))}',
-    f'Shapes.bbox {{"element": {c(LS)}}}', f'> {c(R(0, 0, 300, 150))}',
+    "# a line: its curve and its head (09-Dec: the head is a chevron, and what is selected is what is drawn). A level line 300 long: the barbs reach 16.5 up and down",
+    f'Shapes.bbox {{"element": {c(whole(line(3, (0, 0), (100, 0), (200, 0), (300, 0))))}}}', f'> {c(R(0, -16.5, 300, 33))}',
+    f'Shapes.bbox {{"element": {c(LS)}}}', '> {"x": 0, "y": 0, "w": 300, "h": *}',
+    "# a line not longer than 1px has no head: its curve alone",
+    f'Shapes.bbox {{"element": {c(whole(line(3, (9, 9), (9, 9), (9, 9), (9, 9))))}}}', f'> {c(R(9, 9, 0, 0))}',
     "# a text's bbox starts at its top left and is lines x size x 1.25 high (its width is the font's)",
     f'Shapes.bbox {{"element": {c(TX)}}}', '> {"x": 120, "y": 300, "w": *, "h": 47.5}',
     f'Shapes.bbox {{"element": {c(text(4, 120, 300, "hello\nworld"))}}}', '> {"x": 120, "y": 300, "w": *, "h": 95}', "",
@@ -394,35 +408,120 @@ script("shapes_touches", "\n".join([
     touch(TX, (121, 301, 2, 2), True, "a text counts by its block"),
     touch(TX, (120, 200, 50, 50), False, "above a text"),
 ]))
-GEOM = '{"d": *, "length": *, "head": [*, *, *], "head_len": %s, "kickback": %s, "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}'
-script("shapes_line_geom", f'''
-# Shapes.line_geom: everything needed to draw a line. Its numbers are v1's and mostly not exact in binary,
-# so this pins the parts that are stated: which parts there are, the head's length, when there is a kickback arrow.
+def geom(head_len, shaft, dash, dash_offset, edge, head="[*, *, *]", kickback="[]", kickback_head="[]", label_text='""'):
+    return ('{"d": *, "length": *, "head": %s, "head_len": %s, "shaft": %s, "dash": %s, "dash_offset": %s, "kickback": %s, "kickback_head": %s, "edge": %s, "label_text": %s, '
+            '"label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}') % (head, head_len, shaft, dash, dash_offset, kickback, kickback_head, edge, label_text)
+def chevron(tip, d, width, reach):   # the three points of a head, as specs/shapes.ts gives them. d: the direction, a unit vector along an axis
+    n = (-d[1], d[0])
+    v = (tip[0] - d[0] * width / 2, tip[1] - d[1] * width / 2)
+    return c([P(v[0] - (d[0] + n[0]) * reach + 0, v[1] - (d[1] + n[1]) * reach + 0), P(v[0] + 0, v[1] + 0), P(v[0] - (d[0] - n[0]) * reach + 0, v[1] - (d[1] - n[1]) * reach + 0)])
+def edge(a, b): return '{"from": %s, "to": %s}' % (a, b)
+def hline(length, **kw): return whole(line(1, (0, 0), (length / 3, 0), (length * 2 / 3, 0), (length, 0), **{k: v for k, v in kw.items() if k != "file"}), file=kw.get("file"))
+def xline(length, **kw): return whole(line(1, (0, 0), (10, 0), (length - 10, 0), (length, 0), **kw))
+def gl(l): return f'Shapes.line_geom {{"line": {c(l)}}}'
+H300 = whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))
+script("shapes_line_geom", f"""
+# Shapes.line_geom: everything needed to draw a line. 09-Dec: the head is an open chevron, as the line tool's icon has
+# (it was v1's filled triangle), and where the stroke, its dashes and the edge in the paper's color run is given here,
+# so Render works none of it out. +3: what the label shows.
+# The lines here run along an axis, so lengths along them and the points of a head are exact.
 
-# a plain line: a head of three points, 9 + width x 2.5 long; no kickback arrow; a label box 31 high
-Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0))))}}}
-> {GEOM % ("24", "[]")}
-Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2)))}}}
-> {GEOM % ("14", "[]")}
+# a plain line 300 long, width 6. Its head: the vertex 3 (half the width) before p3, so the round tip is at p3;
+# each barb reaches 6 + 6 x 1.75 = 16.5 back and 16.5 out. The stroke runs to the vertex (297), and so does the edge, from 8
+{gl(H300)}
+> {geom(24, 297, "[297, 310]", 0, edge(8, 297), chevron((300, 0), (1, 0), 6, 16.5))}
+{gl(H300)}
+> {{"head": [{c(P(280.5, -16.5))}, {c(P(297, 0))}, {c(P(280.5, 16.5))}]}}
+# width 2: the vertex 1 back, the barbs 9.5; width 12: 6 back, 27. head_len (the size of the head: 9 + width x 2.5) is 14 and 39
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2)))}
+> {geom(14, 299, "[299, 310]", 0, edge(8, 299), chevron((300, 0), (1, 0), 2, 9.5))}
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=12)))}
+> {geom(39, 294, "[294, 310]", 0, edge(8, 294), chevron((300, 0), (1, 0), 12, 27))}
+# downwards, and to the left: the same, turned
+{gl(whole(line(1, (0, 0), (0, 100), (0, 200), (0, 300))))}
+> {geom(24, 297, "[297, 310]", 0, edge(8, 297), chevron((0, 300), (0, 1), 6, 16.5))}
+{gl(whole(line(1, (300, 0), (200, 0), (100, 0), (0, 0))))}
+> {geom(24, 297, "[297, 310]", 0, edge(8, 297), chevron((0, 0), (-1, 0), 6, 16.5))}
 
-# kickback on a long line: a small arrow of two points, tail then tip
-Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}}}
-> {GEOM % ("24", "[*, *]")}
+# dashed: dashes of 4 widths, gaps of 3, shifted so that a dash ends at the vertex: (24 - 297) modulo 42 is 21,
+# and the dashes are 21 - 42 .. 3, 21 .. 45, ..., 273 .. 297. The gap after it covers the last 3: no stub of a dash in the head
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), dashed=True)))}
+> {geom(24, 297, "[24, 18]", 21, edge(8, 297))}
+# 30 long: one whole dash, 3 .. 27
+{gl(xline(30, dashed=True))}
+> {geom(24, 27, "[24, 18]", 39, edge(8, 27))}
+# 45 long: (24 - 42) modulo 42 is 24: a dash 18 .. 42. 69 long: the vertex (66) is at a dash's end with no shift: 0 .. 24, 42 .. 66
+{gl(xline(45, dashed=True))}
+> {geom(24, 42, "[24, 18]", 24, edge(8, 42))}
+{gl(xline(69, dashed=True))}
+> {geom(24, 66, "[24, 18]", 0, edge(8, 66))}
+# width 2, dashed: 8 and 6; (8 - 299) modulo 14 is 3
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2, dashed=True)))}
+> {geom(14, 299, "[8, 6]", 3, edge(8, 299))}
 
-# kickback on a line shorter than head_len + 30 (here 40 against 54): none
-Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (10, 0), (30, 0), (40, 0), kickback=True)))}}}
-> {GEOM % ("24", "[]")}
+# kickback on a long line: a small arrow of two points, tail then tip, 7 + 6 x 1.5 = 16 to the side, from 300 - 24 - 2 - 6 = 268
+# (clear of the head's barb) back by 34. Its head is a chevron too: stroke 4.5, vertex 2.25 before its tip, reach 3 + 4.5 x 1.5 = 9.75
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}
+> {geom(24, 297, "[297, 310]", 0, edge(8, 297), kickback='[{"x": 268, "y": -16}, {"x": 234, "y": -16}]', kickback_head=chevron((234, -16), (-1, 0), 4.5, 9.75))}
+{gl(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}
+> {{"kickback_head": [{c(P(246, -6.25))}, {c(P(236.25, -16))}, {c(P(246, -25.75))}]}}
+# kickback on a line shorter than head_len + 30 + width (60): none, and no head for it
+{gl(xline(40, kickback=True))}
+> {geom(24, 37, "[37, 50]", 0, edge(8, 37))}
+{gl(xline(59, kickback=True))}
+> {geom(24, 56, "[56, 69]", 0, edge(8, 56))}
+# 60 long: there is one, from 28 back by the smallest of 34, 60 x 0.4 and 28
+{gl(xline(60, kickback=True))}
+> {geom(24, 57, "[57, 70]", 0, edge(8, 57), kickback="[*, *]", kickback_head="[*, *, *]")}
 
-# a labelled line, with and without an offset of its own, answers too
-Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls")))}}}
-> {GEOM % ("24", "[]")}
-Shapes.line_geom {{"line": {c(LN)}}}
-> {GEOM % ("24", "[]")}
+# the edge along a short line: from 8 to the vertex (before 09-Dec a line under 38 had none, and no line had one under its head)
+{gl(xline(34))}
+> {geom(24, 31, "[31, 44]", 0, edge(8, 31))}
+{gl(whole(line(1, (0, 0), (4, 0), (8, 0), (12, 0))))}
+> {geom(24, 9, "[9, 22]", 0, edge(8, 9))}
+# the vertex not past 8: no edge along the line. The head still has its own (it is under the head's three points)
+{gl(whole(line(1, (0, 0), (4, 0), (7, 0), (11, 0))))}
+> {geom(24, 8, "[8, 21]", 0, "null")}
+# shorter than half its width: the stroke has no length (never under 0)
+{gl(whole(line(1, (0, 0), (0.5, 0), (1.5, 0), (2, 0))))}
+> {geom(24, 0, "[0, 12]", 0, "null")}
 
-# a line of no length still answers
-Shapes.line_geom {{"line": {c(whole(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True)))}}}
-> {GEOM % ("24", "[]")}
-''')
+# a labelled line, with and without an offset of its own, answers too; the label shows the line's label
+{gl(whole(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls")))}
+> {geom(24, "*", "[*, *]", 0, "*", label_text='"calls"')}
+{gl(LN)}
+> {geom(24, "*", "[*, *]", 0, "*", label_text='"calls"')}
+
+# a line of no length still answers: no stroke, no edge, no kickback
+{gl(whole(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True)))}
+> {geom(24, 0, "[0, 10]", 0, "null")}
+
+# --- +3: what the label shows. A line that points at a file and has no label shows the file's name: what follows the last "/"
+{gl(dict(H300, file="/home/weston/dev/app/src/main.ts"))}
+> {{"label_text": "main.ts"}}
+{gl(dict(H300, file="~/notes.md"))}
+> {{"label_text": "notes.md"}}
+# a path without "/" is the name; a path that ends in "/" is shown whole
+{gl(dict(H300, file="main.ts"))}
+> {{"label_text": "main.ts"}}
+{gl(dict(H300, file="src/app/"))}
+> {{"label_text": "src/app/"}}
+# a label of its own is what shows, file or not
+{gl(dict(H300, label="calls", file="/home/weston/dev/app/src/main.ts"))}
+> {{"label_text": "calls"}}
+# neither: nothing to show, and the label box is its padding alone
+{gl(H300)}
+> {{"label_text": "", "label_box": {{"w": 16, "h": 31}}}}
+# a file that is blank, or no string, is not a whole line
+{gl(dict(H300, file=""))}
+! *
+{gl(dict(H300, file="  "))}
+! *
+{gl(dict(H300, file=5))}
+! *
+{gl(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))}
+! *
+""")
 
 script("shapes_text", '''
 # Shapes: text widths (was the module TextMetrics). They come from a table the implementor generates from the font,
@@ -453,10 +552,23 @@ Shapes.text_block {"text": "", "size": 20, "bold": false}
 
 # ================================================================ Render
 ALL_EL = [B1, B2, whole(L3), T4, S5]
+EDGY = [whole(line(1, (0, 0), (10, 0), (20, 0), (30, 0))), whole(line(2, (0, 50), (10, 50), (24, 50), (34, 50))),
+        whole(line(3, (0, 100), (100, 100), (200, 100), (300, 100), dashed=True)), whole(line(4, (0, 200), (100, 260), (200, 260), (300, 200), kickback=True, color="#11223380"))]
+POINTING = [whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), label="calls"), file="/home/weston/dev/app/src/main.ts"),
+            whole(line(2, (0, 100), (100, 100), (200, 100), (300, 100)), file="~/notes & <drafts>.md"),
+            whole(line(3, (0, 200), (100, 200), (200, 200), (300, 200), label="plain"))]
+def doc_svg(w, h, paper, inside=""):   # +3: Render.document_svg, as specs/render.ts gives it; <inside> is what page_svg adds after the paper
+    n = lambda v: json.dumps(v)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n(w)} {n(h)}" width="{n(w)}" height="{n(h)}"><style>.dg-text{{font-family:"DM Sans",sans-serif;white-space:pre}}</style>'
+            f'<rect x="0" y="0" width="100%" height="100%" fill="{paper}"/>{inside}</svg>')
+EMPTY_SVG = doc_svg(1600, 900, "#ffffff")
 script("render", f'''
 # Render: elements to SVG markup. A script can compare a string only whole, and the markup is a port of v1
 # that the spec does not give character by character: so these prove only that every kind of element and
 # every option draws without a bug. The structure (layers, data-id groups) needs a test that can read markup.
+# 09-Dec: a line's head (a chevron), its dashes and where its edge runs are pinned in shapes_line_geom (Render takes them from there); that Render draws them,
+# and the underline of a label with a file, is checked in the page's own tests (app/e2e), and seen from here only
+# where a thumbnail changes (gui_pointers). What the spec gives character by character is pinned at the end: the document of an export.
 
 # an empty page, with and without click targets, paper from css and written in
 Render.page_svg {{"elements": [], "targets": false, "paper": null, "hide": null, "hide_label": null}}
@@ -479,10 +591,42 @@ Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, color="red")])}, "targets
 
 # boxes of every fill; a box of no size; a line of no length
 Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60, 0, 50, 50, fill="tint", radius=60), box(3, 7, 7, 0, 0), whole(line(4, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True, label="x"))])}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
+
+# a line's head and edge (09-Dec): a short line (30), another (34), a dashed one, one with a kickback arrow,
+# with the paper from css and written in
+Render.page_svg {{"elements": {c(EDGY)}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c(EDGY)}, "targets": true, "paper": "#ffffff", "hide": null, "hide_label": null}}
+
+# +3: lines that point at a file: with a label of its own, with none (the label is the file's name), and its label left out
+Render.page_svg {{"elements": {c(POINTING)}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c(POINTING)}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c(POINTING)}, "targets": true, "paper": "#ffffff", "hide": null, "hide_label": 2}}
+# a line without file is not a whole line
+Render.page_svg {{"elements": {c([line(1, (0, 0), (100, 0), (200, 0), (300, 0))])}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+! *
+
+# +3: document_svg, the whole SVG document of an export. An empty page is given character by character
+Render.document_svg {{"elements": [], "w": 1600, "h": 900, "paper": "#ffffff"}}
+> {json.dumps(doc_svg(1600, 900, "#ffffff"))}
+Render.document_svg {{"elements": [], "w": 800, "h": 450.5, "paper": "#10101080"}}
+> {json.dumps(doc_svg(800, 450.5, "#10101080"))}
+# with elements it answers (it is page_svg inside)
+Render.document_svg {{"elements": {c(ALL_EL + [dict(POINTING[0], id=6), dict(POINTING[1], id=7)])}, "w": 1600, "h": 900, "paper": "#ffffff"}}
+# refused: an element that is not whole, a page of no size, a paper that is not a Hex (an export has no css to take it from)
+Render.document_svg {{"elements": {c([box(1, 0, 0, 50, 50, color="red")])}, "w": 1600, "h": 900, "paper": "#ffffff"}}
+! *
+Render.document_svg {{"elements": [], "w": 0, "h": 900, "paper": "#ffffff"}}
+! *
+Render.document_svg {{"elements": [], "w": 1600, "h": -1, "paper": "#ffffff"}}
+! *
+Render.document_svg {{"elements": [], "w": 1600, "h": 900, "paper": null}}
+! *
+Render.document_svg {{"elements": [], "w": 1600, "h": 900, "paper": "white"}}
+! *
 ''')
 
 # ================================================================ Format
-EMPTY_FILE = file_of(NEW_STATE)
+EMPTY_FILE = file_of(BW_STATE)
 script("format_problem", f'''
 # Format.problem: why a value is not a diagram, in words for the user; null when it is one
 
@@ -553,7 +697,7 @@ script("format_decode", f'''
 
 # version 2 is read as it is
 Format.decode {{"file": {c(EMPTY_FILE)}}}
-> {c(NEW_STATE)}
+> {c(BW_STATE)}
 Format.decode {{"file": {c(file_of(TWO_STATE))}}}
 > {c(TWO_STATE)}
 
@@ -586,8 +730,8 @@ Format.decode {{"file": {c(BROKEN)}}}
 script("format_encode", f'''
 # Format.encode: the exact text of a version 2 file: JSON indented by one space, the keys in their order, a line break at the end
 
-# a new diagram (this text is fixtures/empty_v2.json)
-Format.encode {{"state": {c(NEW_STATE)}}}
+# an empty diagram (this text is fixtures/empty_v2.json)
+Format.encode {{"state": {c(BW_STATE)}}}
 > {json.dumps(NEW_TEXT)}
 
 # snapshots in row order with their ids and names, elements in the order added with the keys of their type,
@@ -781,13 +925,13 @@ BAD_STATE2 = json.loads(json.dumps(TWO_FREE)); del BAD_STATE2["elements"]["by_sn
 script("doc_state", f'''
 # Doc: the whole document as one value, which is what undo restores and a file holds
 
-# a new document: one empty snapshot, black and white, a 1600 x 900 page, ids from 1
+# a new document: one empty snapshot, the starting palette, a 1600 x 900 page, ids from 1
 Doc.get_state
 > {c(NEW_STATE)}
 Doc.page
 > {c(PAGE)}
 Doc.palette
-> ["#000000", "#ffffff"]
+> {c(START_PALETTE)}
 
 # set_state: the document is exactly that, and get_state gives it back
 Doc.set_state {{"state": {c(TWO_FREE)}}}
@@ -1098,9 +1242,13 @@ def pal(colors): return c(dict(NEW_STATE, palette=colors))
 script("doc_palette", f'''
 # Doc: the palette: its colors in order, never empty (was Palette), and what a Hex is (was Color.is_hex)
 
-# black and white at the start
+# the starting palette: black and white first, as they were, then gray, five hues and two light ones for filling; ten, one for each color key
 Doc.palette
-> ["#000000", "#ffffff"]
+> {c(START_PALETTE)}
+# every one of them is a Hex (set_state takes them)
+Doc.set_state {{"state": {pal(START_PALETTE)}}}
+Doc.palette
+> {c(START_PALETTE)}
 
 # set_state replaces them, order kept, alpha allowed
 Doc.set_state {{"state": {pal(["#437162", "#00193999", "#000000"])}}}
@@ -1329,13 +1477,13 @@ Diagram.snapshots
 Diagram.current_snapshot
 > 0
 Diagram.palette
-> ["#000000", "#ffffff"]
+> {c(START_PALETTE)}
 Diagram.page
 > {c(PAGE)}
 
 # its file text is that of an empty version 2 file
 Diagram.file_text
-> {json.dumps(NEW_TEXT)}
+> {json.dumps(text_of(file_of(NEW_STATE)))}
 
 # a picture of a snapshot answers; of one that is not there, not
 Diagram.snapshot_svg {{"id": 0}}
@@ -2036,7 +2184,7 @@ Gui.get_full_vsj
 > {{"file": {{"name": null, "path": null, "dirty": false}},
 > "history": {{"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""}},
 > "snapshots": {{"order": [0], "current": 0, "by_id": {{"0": {{"name": "snapshot_0", "svg": *}}}}}},
-> "palette": {{"colors": ["#000000", "#ffffff"], "current": "#000000"}},
+> "palette": {{"colors": {c(START_PALETTE)}, "current": "#000000"}},
 > "tools": {{"tool": "move"}},
 > "canvas": {{"w": 1600, "h": 900, "order": [], "selected": []}},
 > "notif": {{"n": 0}}}}
@@ -2161,7 +2309,7 @@ Gui.get_full_vsj
 # new elements are drawn in the color in hand
 Gui.pick_color {{"index": 1}}
 Gui.get_full_vsj
-> {{"palette": {{"colors": ["#000000", "#ffffff"], "current": "#ffffff"}}}}
+> {{"palette": {{"colors": {c(START_PALETTE)}, "current": "#ffffff"}}}}
 {GB2}
 Gui.get_full_vsj
 > {{"canvas": {{"elements": {{"6": {c(box(6, 500, 100, 200, 100, color="#ffffff"))}}}, "selected": [6]}}}}
@@ -2172,7 +2320,7 @@ Gui.get_full_vsj
 # refused: a stroke with no points, a color the palette does not have, a tool that is none
 Gui.add_brush {{"points": []}}
 ! *
-Gui.pick_color {{"index": 2}}
+Gui.pick_color {{"index": 10}}
 ! *
 Gui.pick_color {{"index": -1}}
 ! *
@@ -2495,7 +2643,7 @@ Gui.take_tool {{"tool": "line"}}
 Gui.new_diagram
 Gui.get_full_vsj
 > {{"file": {{"name": null, "path": null, "dirty": false}}, "history": {{"can_undo": false}}, "snapshots": {{"order": [0], "current": 0}},
-> "palette": {{"colors": ["#000000", "#ffffff"], "current": "#000000"}}, "tools": {{"tool": "move"}}, "canvas": {{"order": [], "selected": []}}}}
+> "palette": {{"colors": {c(START_PALETTE)}, "current": "#000000"}}, "tools": {{"tool": "move"}}, "canvas": {{"order": [], "selected": []}}}}
 
 # save without a file yet: told, nothing is sent
 Gui.save
@@ -3063,18 +3211,19 @@ LK1 = [box(1, 100, 160, 200, 100), LB, whole(line(3, (300, 210), (400, 210), (50
        whole(line(5, (120, 180), (150, 200), (180, 220), (210, 240)), 1, 1), LK6]
 LINKED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "before", "1": "after"}, "current": 1, "counter": 2},
                 "elements": {"by_snapshot": {"0": LK0, "1": LK1}, "next_id": 7}}
-LINKED_TEXT = text_of(file_of(LINKED_STATE))
-write(FX + "/linked.json", LINKED_TEXT)
+LINKED_TEXT = text_of(file_of(LINKED_STATE))                    # +3: what loading that file and writing it again gives: every line has file null
+LINKED_TEXT_PLUS2 = text_of(file_of(as_plus2(LINKED_STATE)))    # the file as +2 wrote it: no file key. Kept byte for byte: an old file that must still open
+write(FX + "/linked.json", LINKED_TEXT_PLUS2)
 # stale_links.json: a version 2 file changed by hand: its line says it is on a text and on a box that is not there. Both ends lie on box 1
 STALE = file_of({"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
                  "elements": {"by_snapshot": {"0": [LA, text(2, 120, 300, "hello"), whole(line(3, (120, 120), (150, 140), (180, 160), (210, 180)), 2, 9)]}, "next_id": 4}})
-write(FX + "/stale_links.json", text_of(STALE))
+write(FX + "/stale_links.json", text_of(as_plus2(STALE)))
 for n in ("linked.json", "stale_links.json"): H[n] = sha(FX + "/" + n)
 
 # ---------------------------------------------------------------- Diagram
 GADD = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
 L3_DOWN = whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2)
-NEW3 = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+NEW3 = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
         "elements": {"by_snapshot": {"0": [LA, LB, L12]}, "next_id": 4}}
 script("diagram_links", f"""
 # Diagram, +2: a line that follows its box changes in the same step as the box, so one undo takes both back
@@ -3189,7 +3338,7 @@ Diagram.move {{"ids": [2], "dx": 0, "dy": 60}}
 Diagram.elements
 > [*, {{"id": 2, "y": 160}}, {{"id": 3, "p0": {c(P(300, 150))}, "c1": {c(P(360, 150))}, "c2": {c(P(440, 210))}, "p3": {c(P(500, 210))}, "from_box": 1, "to_box": 2}}, *, *]
 
-# --- a file written since (fixtures/linked.json): it opens as it was saved, and written back it is the same text, byte for byte
+# --- a file written since +2 (fixtures/linked.json): it opens as it was saved. Written back it is the same but for the key +3 adds: every line has file null
 Diagram.load_diagram {fx("linked.json")}
 Diagram.file_text
 > {json.dumps(LINKED_TEXT)}
@@ -3300,6 +3449,941 @@ Gui.load_diagram {fx("two_snapshots.json")}
 Gui.select_snapshot {{"id": 0}}
 Gui.get_full_vsj
 > {{"file": {{"name": "two_snapshots", "dirty": false}}, "canvas": {{"elements": {{"3": {c(whole(L3, 1, 2))}}}}}}}
+""")
+
+
+# ================================================================ +3: export, lines that point at files; and the two fixes of 09-Dec
+# ---------------------------------------------------------------- fixtures of +3
+# pointed.json: a file written since +3, exactly as Format.encode writes it: lines with a file (and a label, or none), a snapshot whose name is no file name
+PT3 = whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150), label="calls"), 1, 2, file="src/api.ts")
+PT4 = whole(line(4, (300, 400), (400, 400), (500, 400), (600, 400)), file="~/dev/app/README.md")
+PT5 = whole(line(5, (300, 500), (400, 500), (500, 500), (600, 500)))
+POINTED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "auth flow/v2", "1": "notes"}, "current": 0, "counter": 2},
+                 "elements": {"by_snapshot": {"0": [LA, LB, PT3, PT4, PT5], "1": [LA, PT4]}, "next_id": 6}}
+POINTED_TEXT = text_of(file_of(POINTED_STATE))
+write(FX + "/pointed.json", POINTED_TEXT)
+H["pointed.json"] = sha(FX + "/pointed.json")
+
+# ---------------------------------------------------------------- coordinates are kept to one decimal (09-Dec)
+def r1(v): return __import__("math").floor(v * 10 + 0.5) / 10   # Math.round(v * 10) / 10
+WIDE = box(1, 100, 100, 300, 90)            # becomes (100, 100, 200, 100): x in it shrinks to two thirds, y grows by a ninth
+def ray2(p0, c1, on=1): return whole(line(7, p0, c1, (870, 770), (900, 800)), on, None)
+def moved(el, dx, dy): return f'Shapes.moved {{"element": {c(el)}, "dx": {dx}, "dy": {dy}}}'
+script("one_decimal", f"""
+# Coordinates are kept to one decimal (09-Dec): what Shapes and Links work out is rounded, Math.round(v x 10) / 10, so no long
+# fraction gets into the document or its file. Before: a drawn line's control points were thirds as they came (762.8333333333334),
+# a moved element had what adding two decimals leaves (100.30000000000001), an end that followed a resize 163.33333333333331.
+
+# --- Shapes.straight: the control points are rounded; the ends are as given
+Shapes.straight {{"p0": {c(P(632.5, 509.7))}, "p3": {c(P(1023.5, 566.9))}}}
+> {c({"p0": P(632.5, 509.7), "c1": P(762.8, 528.8), "c2": P(893.2, 547.8), "p3": P(1023.5, 566.9)})}
+Shapes.straight {{"p0": {c(P(0, 0))}, "p3": {c(P(100, 50))}}}
+> {c({"p0": P(0, 0), "c1": P(33.3, 16.7), "c2": P(66.7, 33.3), "p3": P(100, 50)})}
+Shapes.straight {{"p0": {c(P(0, 0))}, "p3": {c(P(-100, -50))}}}
+> {c({"p0": P(0, 0), "c1": P(-33.3, -16.7), "c2": P(-66.7, -33.3), "p3": P(-100, -50)})}
+
+# --- Shapes.moved: every coordinate it shifts. 100.1 + 0.2 is 100.3
+{moved(box(1, 100.1, 150.2, 200, 100), 0.2, 0.1)}
+> {c(box(1, 100.3, 150.3, 200, 100))}
+{moved(text(2, 100.1, 150.2, "hi"), 0.2, 0.1)}
+> {c(text(2, 100.3, 150.3, "hi"))}
+{moved(whole(line(3, (100.1, 150.2), (130.1, 180.2), (0.1, 0.2), (0.7, 0.7), label="calls", label_off=P(0.123, 5))), 0.2, 0.1)}
+> {c(whole(line(3, (100.3, 150.3), (130.3, 180.3), (0.3, 0.3), (0.9, 0.8), label="calls", label_off=P(0.123, 5))))}
+{moved(brush(4, [[100.1, 150.2], [0.7, 0.7]]), 0.2, 0.1)}
+> {c(brush(4, [[100.3, 150.3], [0.9, 0.8]]))}
+# an element of a version 1 file has long fractions everywhere: moved, it has none (its size is not a coordinate that was shifted)
+{moved(box(1, 160.45046732264393, 76.94303934856754, 247.77, 100), 10, 0)}
+> {c(box(1, 170.5, 76.9, 247.77, 100))}
+
+# --- Shapes.with_point: the end goes where it is put, as given; the control point it takes along is rounded
+Shapes.with_point {{"line": {c(whole(line(3, (100.1, 150.2), (130.1, 180.2), (870, 770), (900, 800))))}, "point": "p0", "to": {c(P(100.3, 150.3))}}}
+> {c(whole(line(3, (100.3, 150.3), (130.3, 180.3), (870, 770), (900, 800))))}
+Shapes.with_point {{"line": {c(whole(line(3, (900, 800), (870, 770), (130.1, 180.2), (100.1, 150.2))))}, "point": "p3", "to": {c(P(100.3, 150.3))}}}
+> {c(whole(line(3, (900, 800), (870, 770), (130.3, 180.3), (100.3, 150.3))))}
+
+# --- Links.followed: an end that follows its box, and its control point.
+# A box 300 x 90 becomes 200 x 100: an end 50 in and 30 down goes to 100 + 33.33.., 100 + 33.33..: 133.3, 133.3.
+# Its control point shifts by what the end moved after the rounding (-16.7, 3.3)
+{followed([ray2((150, 130), (180, 160))], [chg(WIDE, (100, 100, 200, 100))])}
+> [{c(ray2((133.3, 133.3), (163.3, 163.3)))}]
+# 100 in and 60 down: 166.66.. is 166.7, the same for y
+{followed([ray2((200, 160), (230, 190))], [chg(WIDE, (100, 100, 200, 100))])}
+> [{c(ray2((166.7, 166.7), (196.7, 196.7)))}]
+# p3 the same way, with c2; the other end, which is free, is not touched, long fraction or not
+{followed([whole(line(7, (900.123456, 800), (870, 770), (180, 160), (150, 130)), None, 1)], [chg(WIDE, (100, 100, 200, 100))])}
+> [{c(whole(line(7, (900.123456, 800), (870, 770), (163.3, 163.3), (133.3, 133.3)), None, 1))}]
+# an end outside the box keeps its distance from the edge, rounded: 10.04 right of the right edge is 310
+{followed([ray2((410.04, 150), (440, 180))], [chg(WIDE, (100, 100, 200, 100))])}
+> [{c(ray2((310, 155.6), (340, 185.6)))}]
+# a move: 100.1 + 0.2 is 100.3 here too
+{followed([ray2((100.1, 150.2), (130.1, 180.2))], [chg(WIDE, (100.2, 100.1, 300, 90))])}
+> [{c(ray2((100.3, 150.3), (130.3, 180.3)))}]
+# an end on a changed box is rounded also where it does not move: a line from a version 1 file, whose box moved down by 60
+{followed([ray2((160.45046732264393, 150), (190.45046732264393, 180))], [chg(WIDE, (100, 160, 300, 90))])}
+> [{c(ray2((160.5, 210), (190.5, 240)))}]
+# a line with no end on a changed box is as it was, long fractions and all
+{followed([whole(line(8, (160.45046732264393, 500.123456), (190, 530), (870, 770), (900, 800)))], [chg(WIDE, (100, 100, 200, 100))])}
+> [{c(whole(line(8, (160.45046732264393, 500.123456), (190, 530), (870, 770), (900, 800))))}]
+# whole numbers and one decimal come back as they are
+{followed([ray2((150.5, 130), (180.5, 160))], [chg(WIDE, (100, 100, 300, 180))])}
+> [{c(ray2((150.5, 160), (180.5, 190)))}]
+
+# --- in Doc: a line drawn from a third of the way along a box's top edge. Its control points are rounded as it is drawn
+Doc.add_box {{"rect": {c(R(100, 100, 300, 90))}, "color": "#000000"}}
+{dline((200, 100), (900, 800))}
+Doc.elements
+> [*, {c(whole(line(2, (200, 100), (433.3, 333.3), (666.7, 566.7), (900, 800)), 1, None))}]
+# the box resized to 200 wide: the end is at 166.7, not 166.66666666666669, and its control point went 33.3 along
+{dresize(1, (100, 100, 200, 90))}
+Doc.elements
+> [{c(box(1, 100, 100, 200, 90))}, {c(whole(line(2, (166.7, 100), (400, 333.3), (666.7, 566.7), (900, 800)), 1, None))}]
+# moved by two decimals: the box, and the end on it
+{dmove([1], 0.2, 0.1)}
+Doc.elements
+> [{c(box(1, 100.2, 100.1, 200, 90))}, {c(whole(line(2, (166.9, 100.1), (400.2, 333.4), (666.7, 566.7), (900, 800)), 1, None))}]
+# and the file has what the document has
+Doc.get_state
+> {{"elements": {{"by_snapshot": {{"0": [{{"x": 100.2, "y": 100.1}}, {{"p0": {c(P(166.9, 100.1))}, "c1": {c(P(400.2, 333.4))}}}]}}}}}}
+""")
+
+# ---------------------------------------------------------------- a whole line dragged by one end (09-Dec weston: Shift)
+SW = whole(line(3, (100, 100), (200, 50), (300, 150), (400, 100)))
+def sw(p0, c1, c2, p3, base=SW): return dict(base, p0=P(*p0), c1=P(*c1), c2=P(*c2), p3=P(*p3))
+def swung(l, end, to): return f'Shapes.swung {{"line": {c(l)}, "end": "{end}", "to": {c(P(*to))}}}'
+SWL = dict(sw((100, 100), (200, 50), (300, 150), (400, 100), whole(line(3, (0, 0), (0, 0), (0, 0), (0, 0), color="#11223380", width=4, kickback=True, dashed=True, label="calls", label_off=P(0, -30)), 1, 2, file="src/api.ts")))
+script("shapes_swung", f"""
+# Shapes.swung (+3, 09-Dec weston): a line dragged by one end with Shift held. The other end stays, and the curve between them
+# keeps its shape: its control points are turned and scaled about the end that stays, by the one turn and scale that take
+# the dragged end from where it was to where it is put. The line here: from (100, 100) to (400, 100), bent up then down.
+
+# pulled out to twice its length: every point twice as far from p0
+{swung(SW, "p3", (700, 100))}
+> {c(sw((100, 100), (300, 0), (500, 200), (700, 100)))}
+# swung a quarter turn about p0, the length kept
+{swung(SW, "p3", (100, 400))}
+> {c(sw((100, 100), (150, 200), (50, 300), (100, 400)))}
+# both at once: a quarter turn and twice the length
+{swung(SW, "p3", (100, 700))}
+> {c(sw((100, 100), (200, 300), (0, 500), (100, 700)))}
+# pushed in to a third: the control points are rounded to one decimal
+{swung(SW, "p3", (200, 100))}
+> {c(sw((100, 100), (133.3, 83.3), (166.7, 116.7), (200, 100)))}
+# the end goes where it is put, as given: it is the page that rounds what it sends
+{swung(SW, "p3", (700.04, 100))}
+> {c(sw((100, 100), (300, 0), (500, 200), (700.04, 100)))}
+
+# the other end dragged: p3 stays, and everything turns about it. p0 from left of p3 to below it
+{swung(SW, "p0", (400, 400))}
+> {c(sw((400, 400), (350, 300), (450, 200), (400, 100)))}
+# and back out to twice the length, the other way round
+{swung(SW, "p0", (1000, 100))}
+> {c(sw((1000, 100), (800, 200), (600, 0), (400, 100)))}
+
+# nothing else of the line changes: its color, width, dashes, kickback, label and the label's offset, the boxes its ends
+# are on (Doc looks the dragged end up afresh, not Shapes), the file it points at
+{swung(SWL, "p3", (100, 400))}
+> {c(sw((100, 100), (150, 200), (50, 300), (100, 400), SWL))}
+
+# put nearer than 1px to the end that stays: the line as it was (let go there it would be a point, and its shape gone)
+{swung(SW, "p3", (100, 100))}
+> {c(SW)}
+{swung(SW, "p3", (100.5, 100.5))}
+> {c(SW)}
+{swung(SW, "p0", (400.9, 100))}
+> {c(SW)}
+# 1px away is far enough: a line 1 long, the shape it was
+{swung(SW, "p3", (101, 100))}
+> {c(sw((100, 100), (100.3, 99.8), (100.7, 100.2), (101, 100)))}
+# a line whose ends are at one place has no turn or scale to take: the end takes its control point along, as with_point does
+{swung(sw((100, 100), (130, 100), (100, 130), (100, 100)), "p3", (200, 150))}
+> {c(sw((100, 100), (130, 100), (200, 180), (200, 150)))}
+{swung(sw((100, 100), (130, 100), (100, 130), (100, 100)), "p0", (200, 150))}
+> {c(sw((200, 150), (230, 150), (100, 130), (100, 100)))}
+
+# refused: a control point is no end, a line that is not whole, a place that is no point
+{swung(SW, "c1", (700, 100))}
+! *
+{swung(SW, "", (700, 100))}
+! *
+{swung(line(3, (100, 100), (200, 50), (300, 150), (400, 100)), "p3", (700, 100))}
+! *
+Shapes.swung {{"line": {c(SW)}, "end": "p3", "to": {{"x": 700}}}}
+! *
+Shapes.swung {{"line": {c(LA)}, "end": "p3", "to": {c(P(700, 100))}}}
+! *
+""")
+
+def dswing(id, end, to): return f'Doc.swing_line {{"id": {id}, "end": "{end}", "to": {c(P(*to))}}}'
+def l3(p0, c1, c2, p3, a, b): return whole(line(3, p0, c1, c2, p3), a, b)
+script("doc_swing", f"""
+# Doc.swing_line (+3): the whole line by one end. The dragged end is looked up afresh where it is put, as set_line_point
+# does; the other end stays where it is and on its box.
+
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}
+{dline((300, 150), (600, 150))}
+Doc.elements
+> [*, *, {c(L12)}]
+
+# p3 swung a quarter turn about p0, off its box: it is free; p0 is where it was, on its box
+{dswing(3, "p3", (300, 450))}
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(l3((300, 150), (300, 250), (300, 350), (300, 450), 1, None))}]
+# let go on the other box (a turn back and a stretch, 300 to 350): it is on it
+{dswing(3, "p3", (650, 150))}
+Doc.elements
+> [*, *, {c(l3((300, 150), (416.7, 150), (533.3, 150), (650, 150), 1, 2))}]
+# the end on the first box dragged away: free, and the other end stays on the second
+{dswing(3, "p0", (650, 500))}
+Doc.elements
+> [*, *, {c(l3((650, 500), (650, 383.3), (650, 266.7), (650, 150), None, 2))}]
+# within reach of a box's edge (12px) it lands on it
+{dswing(3, "p0", (310, 150))}
+Doc.elements
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(650, 150))}, "from_box": 1, "to_box": 2}}]
+# put on its other end: nothing changes
+Doc.get_state
+{dswing(3, "p0", (650, 150.5))}
+Doc.elements
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(650, 150))}, "from_box": 1, "to_box": 2}}]
+# the boxes did not move for any of it
+Doc.elements
+> [{c(LA)}, {c(LB)}, *]
+
+# refused: what is no line, no element, no end; a line of another snapshot
+{dswing(1, "p3", (300, 450))}
+! *
+{dswing(9, "p3", (300, 450))}
+! *
+{dswing(3, "c2", (300, 450))}
+! *
+Doc.swing_line {{"id": 3, "end": "p3", "to": {{"x": 1}}}}
+! *
+Doc.new_snapshot
+Doc.remove {{"ids": [3]}}
+{dswing(3, "p3", (300, 450))}
+! *
+Doc.select_snapshot {{"id": 0}}
+{dswing(3, "p3", (300, 450))}
+""")
+
+def gswing(id, end, to): return f'Diagram.swing_line {{"id": {id}, "end": "{end}", "to": {c(P(*to))}}}'
+SWUNG3 = l3((300, 150), (300, 250), (300, 350), (300, 450), 1, None)
+script("diagram_swing", f"""
+# Diagram.swing_line (+3): the whole line by one end is one undo step, "swing line", whatever of the line changed
+# (three points and the box an end is on). Run from backend/.
+
+{gswing(3, "p3", (300, 450))}
+! *no diagram yet*
+
+Diagram.new_diagram
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/swing.json"}}
+
+{gswing(3, "p3", (300, 450))}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(SWUNG3)}]
+Diagram.undo_label
+> "swing line"
+Diagram.is_dirty
+> true
+# the selection is as it was: the line need not be selected
+Diagram.selected
+> [1]
+# one undo takes all of it back: the two control points, the end, the box it was on
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.undo_label
+> "select"
+Diagram.redo_label
+> "swing line"
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.elements
+> [*, *, {c(SWUNG3)}]
+
+# put on its other end: the line is as it was, and nothing is recorded
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/swing.json"}}
+{gswing(3, "p3", (300.4, 150))}
+Diagram.is_dirty
+> false
+Diagram.elements
+> [*, *, {c(SWUNG3)}]
+# put where it is: the same
+{gswing(3, "p3", (300, 450))}
+Diagram.is_dirty
+> false
+Diagram.can_redo
+> false
+
+# refused, and nothing recorded
+{gswing(1, "p3", (300, 450))}
+! *
+{gswing(3, "c1", (300, 450))}
+! *
+Diagram.undo_label
+> "swing line"
+""")
+
+GSLINE = 'Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}'
+script("gui_swing", f"""
+# Gui.swing_line (+3, 09-Dec weston): the end of a drag of a line's end with Shift held. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GSLINE}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(L12)}}}, "selected": [3]}}}}
+
+# the end on the second box swung down off it: the whole line turned about its other end, in one step
+Gui.swing_line {{"id": 3, "end": "p3", "x": 300, "y": 450}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(SWUNG3)}}}, "selected": [3]}}, "history": {{"undo_label": "swing line", "can_redo": false}}, "file": {{"dirty": true}}}}
+# swung back onto the second box: the line as it was drawn, on both boxes again; the boxes are as they were
+Gui.swing_line {{"id": 3, "end": "p3", "x": 600, "y": 150}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(L12)}}}}}}}
+# one undo takes one drag back
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(SWUNG3)}}}}}, "history": {{"undo_label": "swing line", "redo_label": "swing line"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(L12)}}}}}, "history": {{"undo_label": "add line"}}}}
+Gui.redo
+
+# let go on the end that stays: nothing changes, nothing to patch
+Gui.swing_line {{"id": 3, "end": "p3", "x": 300, "y": 150.3}}
+Gui.get_pending_diff
+> []
+
+# the other end: p0 off its box, p3 stays where it is
+Gui.swing_line {{"id": 3, "end": "p0", "x": 300, "y": 750}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(l3((300, 750), (300, 650), (300, 550), (300, 450), None, None))}}}}}}}
+
+# a bug of the page: no end, no line, no number
+Gui.swing_line {{"id": 3, "end": "c1", "x": 300, "y": 450}}
+! *
+Gui.swing_line {{"id": 1, "end": "p3", "x": 300, "y": 450}}
+! *
+Gui.swing_line {{"id": 3, "end": "p3", "x": "300", "y": 450}}
+! *
+""")
+
+# ---------------------------------------------------------------- Doc: properties
+PADD = f'''Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+{dline((300, 150), (600, 150))}
+Doc.add_brush {{"points": [[800, 400], [820, 410], [840, 400]], "color": "#000000"}}'''
+PB, PT, PS = box(1, 100, 100, 200, 100), text(2, 120, 300, "hello"), brush(4, [[800, 400], [820, 410], [840, 400]])
+PL = whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150)), 1, None)
+def dset(ids, prop, value): return f'Doc.set_prop {{"ids": {c(ids)}, "prop": "{prop}", "value": {c(value)}}}'
+def fits(prop, value, want): return f'Doc.prop_fits {{"prop": "{prop}", "value": {c(value)}}}\n> {c(want)}'
+FITS = [("color", "#112233", True), ("color", "#11223380", True), ("color", "red", False), ("color", "#AABBCC", False), ("color", 5, False), ("color", None, False),
+        ("width", 6, True), ("width", 0, True), ("width", 2.5, True), ("width", 1000, True), ("width", "6", False), ("width", None, False), ("width", True, False),
+        ("fill", "none", True), ("fill", "tint", True), ("fill", "solid", True), ("fill", "striped", False), ("fill", True, False),
+        ("radius", 0, True), ("radius", 100, True), ("radius", "6", False),
+        ("dashed", True, True), ("dashed", False, True), ("dashed", 1, False), ("dashed", "true", False),
+        ("size", 38, True), ("size", "38", False), ("bold", False, True), ("bold", 0, False),
+        ("label", "calls", True), ("label", "", True), ("label", "two\nlines", True), ("label", None, False), ("label", 5, False),
+        ("kickback", True, True), ("kickback", "yes", False),
+        ("file", "/home/weston/dev/app/src/main.ts", True), ("file", "~/notes.md", True), ("file", "src/main.ts", True), ("file", None, True),
+        ("file", "", False), ("file", "   ", False), ("file", 5, False), ("file", True, False)]
+script("doc_props", f"""
+# Doc.set_prop, prop_fits (+3): the one way to change a property of an element once it is drawn.
+# The table (specs/doc.ts): which types have a property, and what fits it. A text's text is not in it (set_text).
+
+# --- prop_fits: whether a value is of the kind of a property. A number of any size fits: set_prop keeps it in range
+{chr(10).join(fits(*f) for f in FITS)}
+# what is no property
+Doc.prop_fits {{"prop": "text", "value": "hello"}}
+! *
+Doc.prop_fits {{"prop": "x", "value": 5}}
+! *
+
+{PADD}
+Doc.elements
+> [{c(PB)}, {c(PT)}, {c(PL)}, {c(PS)}]
+
+# --- a line's label and file (what the page sets: Gui.set_label, set_file). Nothing else of the line changes
+{dset([3], "label", "calls")}
+Doc.elements
+> [*, *, {c(dict(PL, label="calls"))}, *]
+{dset([3], "file", "src/api.ts")}
+Doc.elements
+> [*, *, {c(dict(PL, label="calls", file="src/api.ts"))}, *]
+# a label is stored as given, line breaks and spaces too; "" is no label; null is no file
+{dset([3], "label", " two\nlines ")}
+Doc.elements
+> [*, *, {{"id": 3, "label": " two\\nlines ", "file": "src/api.ts"}}, *]
+{dset([3], "label", "")}
+{dset([3], "file", None)}
+Doc.elements
+> [{c(PB)}, {c(PT)}, {c(PL)}, {c(PS)}]
+
+# --- a property is set on those of the ids whose type has it; the others are left as they are
+# color: all four types
+{dset([1, 2, 3, 4], "color", "#11223380")}
+Doc.elements
+> [{c(dict(PB, color="#11223380"))}, {c(dict(PT, color="#11223380"))}, {c(dict(PL, color="#11223380"))}, {c(dict(PS, color="#11223380"))}]
+{dset([1, 2, 3, 4], "color", "#000000")}
+# width: box, line, brush; not a text. A number is kept within 1 to 24
+{dset([1, 2, 3, 4], "width", 30)}
+Doc.elements
+> [{c(dict(PB, width=24))}, {c(PT)}, {c(dict(PL, width=24))}, {c(dict(PS, width=24))}]
+{dset([1, 3, 4], "width", 0)}
+Doc.elements
+> [{{"width": 1}}, {c(PT)}, {{"width": 1}}, {{"width": 1}}]
+{dset([1, 3, 4], "width", 2.5)}
+Doc.elements
+> [{{"width": 2.5}}, *, {{"width": 2.5}}, {{"width": 2.5}}]
+{dset([1, 3, 4], "width", 6)}
+# fill and radius (0 to 60): a box
+{dset([1, 2, 3, 4], "fill", "tint")}
+{dset([1, 2, 3, 4], "radius", 100)}
+Doc.elements
+> [{c(dict(PB, fill="tint", radius=60))}, {c(PT)}, {c(PL)}, {c(PS)}]
+{dset([1], "radius", -5)}
+{dset([1], "fill", "solid")}
+Doc.elements
+> [{c(dict(PB, fill="solid", radius=0))}, *, *, *]
+{dset([1], "fill", "none")}
+{dset([1], "radius", 6)}
+# dashed: box, line
+{dset([1, 2, 3, 4], "dashed", True)}
+Doc.elements
+> [{c(dict(PB, dashed=True))}, {c(PT)}, {c(dict(PL, dashed=True))}, {c(PS)}]
+{dset([1, 3], "dashed", False)}
+# size (8 to 120) and bold: a text
+{dset([1, 2, 3, 4], "size", 500)}
+{dset([1, 2, 3, 4], "bold", False)}
+Doc.elements
+> [{c(PB)}, {c(dict(PT, size=120, bold=False))}, {c(PL)}, {c(PS)}]
+{dset([2], "size", 1)}
+Doc.elements
+> [*, {{"size": 8}}, *, *]
+{dset([2], "size", 38)}
+{dset([2], "bold", True)}
+# kickback, label, file: a line
+{dset([1, 2, 3, 4], "kickback", True)}
+{dset([1, 2, 3, 4], "label", "calls")}
+{dset([1, 2, 3, 4], "file", "~/notes.md")}
+Doc.elements
+> [{c(PB)}, {c(PT)}, {c(dict(PL, kickback=True, label="calls", file="~/notes.md"))}, {c(PS)}]
+
+# --- refused, and nothing changes: no ids; an id that is not there; none of them has the property; a value that does not fit; no such property
+{dset([], "color", "#112233")}
+! *
+{dset([3, 99], "label", "x")}
+! *
+{dset([2], "width", 6)}
+! *
+{dset([1, 2, 4], "label", "x")}
+! *
+{dset([3], "color", "red")}
+! *
+{dset([3], "width", "6")}
+! *
+{dset([3], "file", "")}
+! *
+{dset([3], "file", "  ")}
+! *
+{dset([3], "label", None)}
+! *
+{dset([2], "text", "bye")}
+! *
+Doc.elements
+> [{c(PB)}, {c(PT)}, {c(dict(PL, kickback=True, label="calls", file="~/notes.md"))}, {c(PS)}]
+
+# --- a new snapshot keeps the label and the file; set there, the first snapshot's line keeps its own
+Doc.new_snapshot
+Doc.elements
+> [*, *, {{"id": 3, "label": "calls", "file": "~/notes.md"}}, *]
+{dset([3], "file", "src/other.ts")}
+Doc.select_snapshot {{"id": 0}}
+Doc.elements
+> [*, *, {{"id": 3, "file": "~/notes.md"}}, *]
+# a moved line keeps both, and so does one that follows its box
+{dmove([3], 0, 300)}
+{dmove([1], 5, 5)}
+Doc.elements
+> [*, *, {{"id": 3, "label": "calls", "file": "~/notes.md", "kickback": true}}, *]
+
+# --- the file is part of the document: get_state has it, set_state takes it, and refuses a line whose file is blank, no string, or missing
+Doc.get_state
+> {{"elements": {{"by_snapshot": {{"0": [*, *, {{"id": 3, "file": "~/notes.md"}}, *], "1": [*, *, {{"id": 3, "file": "src/other.ts"}}, *]}}}}}}
+Doc.set_state {{"state": {c(POINTED_STATE)}}}
+Doc.get_state
+> {c(POINTED_STATE)}
+Doc.set_state {{"state": {c(dict(NEW_STATE, elements={"by_snapshot": {"0": [dict(PL, from_box=None, file="")]}, "next_id": 4}))}}}
+! *
+Doc.set_state {{"state": {c(dict(NEW_STATE, elements={"by_snapshot": {"0": [dict(PL, from_box=None, file=5)]}, "next_id": 4}))}}}
+! *
+Doc.set_state {{"state": {c(dict(NEW_STATE, elements={"by_snapshot": {"0": [as_plus2(dict(PL, from_box=None))]}, "next_id": 4}))}}}
+! *
+Doc.get_state
+> {c(POINTED_STATE)}
+# a line just drawn points at no file
+{dline((0, 800), (50, 850))}
+Doc.elements
+> [*, *, *, *, *, {{"id": 6, "label": "", "file": null}}]
+""")
+
+# ---------------------------------------------------------------- Format: the file key
+def pfile(l): return {"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 0, "snap_counter": 1, "next_id": 9,
+                      "snapshots": [{"id": 0, "name": "a", "elements": [LA, l]}]}
+def file_is(v): return f'> {{"elements": {{"by_snapshot": {{"0": [*, {{"id": 3, "file": {c(v)}}}]}}}}}}'
+script("format_pointers", f"""
+# Format, +3: the file a line points at. Still version 2: one more key on a line, after to_box
+
+# encode: null for a line that points at none, else the path as it is (this text is fixtures/pointed.json)
+Format.encode {{"state": {c(POINTED_STATE)}}}
+> {json.dumps(POINTED_TEXT)}
+# and decoded it is the same document
+Format.decode {{"file": {c(file_of(POINTED_STATE))}}}
+> {c(POINTED_STATE)}
+
+# decode: a path is kept as it is, null is null
+Format.decode {{"file": {c(pfile(whole(LL, 1, None, file="~/dev/app/README.md")))}}}
+{file_is("~/dev/app/README.md")}
+Format.decode {{"file": {c(pfile(whole(LL, 1, None)))}}}
+{file_is(None)}
+# a file written before +3 has no such key (fixtures/linked.json; the core's two_snapshots.json has not from_box either): null
+Format.decode {{"file": {c(pfile(as_plus2(whole(LL, 1, None))))}}}
+{file_is(None)}
+Format.decode {{"file": {c(file_of(as_plus2(LINKED_STATE)))}}}
+> {c(LINKED_STATE)}
+Format.decode {{"file": {c(file_of(TWO_STATE))}}}
+> {c(TWO_FREE)}
+# what is no path is read as null: a blank string, a number, a list. Such a file is still a diagram
+Format.decode {{"file": {c(pfile(whole(LL, 1, None, file="")))}}}
+{file_is(None)}
+Format.decode {{"file": {c(pfile(whole(LL, 1, None, file="   ")))}}}
+{file_is(None)}
+Format.decode {{"file": {c(pfile(whole(LL, 1, None, file=5)))}}}
+{file_is(None)}
+Format.decode {{"file": {c(pfile(whole(LL, 1, None, file=["a"])))}}}
+{file_is(None)}
+Format.problem {{"file": {c(pfile(whole(LL, 1, None, file=5)))}}}
+> null
+
+# version 1 had no such thing: null (and a v1 line that has the key keeps a path, as any field it has)
+Format.decode {{"file": {c(V1_LINKS)}}}
+> {{"elements": {{"by_snapshot": {{"0": [*, {{"id": 3, "file": null}}]}}}}}}
+Format.decode {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [LA, dict(LL, file="src/api.ts")]}]})}}}
+> {{"elements": {{"by_snapshot": {{"0": [*, {{"id": 3, "file": "src/api.ts", "from_box": null}}]}}}}}}
+""")
+
+# ---------------------------------------------------------------- Diagram: properties are steps; export is none
+PNEW = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+        "elements": {"by_snapshot": {"0": [LA, LB, whole(LL, 1, 2, file="src/api.ts")]}, "next_id": 4}}
+def gset(ids, prop, value): return f'Diagram.set_prop {{"ids": {c(ids)}, "prop": "{prop}", "value": {c(value)}}}'
+script("diagram_props", f"""
+# Diagram.set_prop (+3): setting a property is one undo step, "set <prop>"; setting what is there already is none.
+# Run from backend/.
+
+# before there is a diagram: refused, as every step
+{gset([1], "color", "#112233")}
+! *no diagram yet*
+
+Diagram.new_diagram
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/props.json"}}
+
+# a label: one step, the selection as it was (the line just drawn), dirty
+{gset([3], "label", "calls")}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(dict(L12, label="calls"))}]
+Diagram.undo_label
+> "set label"
+Diagram.selected
+> [3]
+Diagram.is_dirty
+> true
+# the same label again: nothing changed, nothing recorded
+{gset([3], "label", "calls")}
+Diagram.undo
+Diagram.undo_label
+> "add line"
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "set label"
+Diagram.redo
+Diagram.elements
+> [*, *, {{"id": 3, "label": "calls"}}]
+Diagram.undo
+
+# a file: "set file". The file's text has it after to_box
+{gset([3], "file", "src/api.ts")}
+Diagram.undo_label
+> "set file"
+Diagram.file_text
+> {json.dumps(text_of(file_of(PNEW)))}
+# set to what it is: no step, and after a save not dirty for it
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/props.json"}}
+{gset([3], "file", "src/api.ts")}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "set file"
+# taken away again
+{gset([3], "file", None)}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.is_dirty
+> false
+
+# several elements, one step; a number kept in range. Selecting something else first: the selection is not touched by the step
+Diagram.select {{"ids": [1], "mode": "set"}}
+{gset([1, 2, 3], "width", 99)}
+Diagram.elements
+> [{{"id": 1, "width": 24}}, {{"id": 2, "width": 24}}, {{"id": 3, "width": 24}}]
+Diagram.undo_label
+> "set width"
+Diagram.selected
+> [1]
+Diagram.undo
+Diagram.elements
+> [{{"id": 1, "width": 6}}, {{"id": 2, "width": 6}}, {{"id": 3, "width": 6, "file": "src/api.ts"}}]
+
+# prop_fits is Doc's, passed up: what a surface asks before it sets
+Diagram.prop_fits {{"prop": "file", "value": ""}}
+> false
+Diagram.prop_fits {{"prop": "file", "value": "~/notes.md"}}
+> true
+
+# refused: what Doc.set_prop refuses, and no step
+{gset([3], "file", "")}
+! *
+{gset([1], "label", "x")}
+! *
+{gset([99], "color", "#112233")}
+! *
+Diagram.undo_label
+> "select"
+
+# a box moved takes the line along; the line keeps its file
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2, file="src/api.ts"))}]
+""")
+
+script("diagram_export", f"""
+# Diagram.export_svg (+3): a snapshot as a whole SVG document: the whole page on the paper it is given (the page sends the
+# one it shows, from its theme file). A yld: exporting is no step.
+# Run from backend/.
+
+# a new diagram: the empty page, character by character (Render.document_svg)
+Diagram.new_diagram
+Diagram.export_svg {{"snapshot": 0, "paper": "#ffffff"}}
+> {json.dumps(EMPTY_SVG)}
+
+# the paper is written in: another paper, another document
+Diagram.export_svg {{"snapshot": 0, "paper": "#f4f1ea"}}
+> {json.dumps(doc_svg(1600, 900, "#f4f1ea"))}
+# what is no Hex is refused, and so is none at all
+Diagram.export_svg {{"snapshot": 0, "paper": "white"}}
+! *
+Diagram.export_svg {{"snapshot": 0, "paper": null}}
+! *
+
+# with elements it answers, and nothing has changed for it: no step, not dirty, nothing selected that was not
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+{gset([3], "file", "src/api.ts")}
+Diagram.add_text {{"at": {c(P(120, 300))}, "text": "hello\\nworld", "color": "#000000"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/export.json"}}
+Diagram.export_svg {{"snapshot": 0, "paper": "#ffffff"}}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "add text"
+Diagram.selected
+> [4]
+
+# any snapshot can be exported, shown or not: a copy that was emptied is the empty page; the first is not
+Diagram.new_snapshot
+Diagram.remove {{"ids": [1, 2, 3, 4]}}
+Diagram.export_svg {{"snapshot": 1, "paper": "#ffffff"}}
+> {json.dumps(EMPTY_SVG)}
+Diagram.export_svg {{"snapshot": 0, "paper": "#ffffff"}}
+Diagram.current_snapshot
+> 1
+# no such snapshot
+Diagram.export_svg {{"snapshot": 7, "paper": "#ffffff"}}
+! *
+
+# a loaded diagram exports too: every kind of element, lines with files and labels
+Diagram.load_diagram {fx("two_snapshots.json")}
+Diagram.export_svg {{"snapshot": 0, "paper": "#ffffff"}}
+Diagram.export_svg {{"snapshot": 1, "paper": "#ffffff"}}
+Diagram.load_diagram {fx("pointed.json")}
+Diagram.export_svg {{"snapshot": 0, "paper": "#ffffff"}}
+Diagram.is_dirty
+> false
+""")
+
+script("diagram_pointers_load", f"""
+# Diagram.load_diagram, +3: a file with lines that point at files. Run from backend/.
+
+# a file written since +3 (fixtures/pointed.json) opens as it was saved, and written back it is the same text, byte for byte
+Diagram.load_diagram {fx("pointed.json")}
+Diagram.file_text
+> {json.dumps(POINTED_TEXT)}
+Diagram.is_dirty
+> false
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(PT3)}, {c(PT4)}, {c(PT5)}]
+# the line follows its box and keeps its label and file
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150), label="calls"), 1, 2, file="src/api.ts"))}, *, *]
+# a file from before +3 (fixtures/linked.json, two_snapshots.json, a version 1 file): every line points at no file, and it is not dirty for the new key
+Diagram.load_diagram {fx("linked.json")}
+Diagram.elements
+> [*, *, {{"id": 3, "file": null}}, *, {{"id": 5, "file": null}}, {{"id": 6, "file": null}}]
+Diagram.is_dirty
+> false
+Diagram.load_diagram {fx("v1_minimal.json")}
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> [*, {{"id": 2, "label": "calls", "file": null}}]
+""")
+
+# ---------------------------------------------------------------- Vsj, Gui
+script("vsj_plus3", f"""
+# Vsj, +3: the new events are allowed; a line of the canvas carries its file
+
+Vsj.is_event_allowed {{"event_name": "export"}}
+> true
+Vsj.is_event_allowed {{"event_name": "swing_line"}}
+> true
+Vsj.is_event_allowed {{"event_name": "set_label"}}
+> true
+Vsj.is_event_allowed {{"event_name": "set_file"}}
+> true
+Vsj.is_event_allowed {{"event_name": "open_pointed_file"}}
+> true
+# the answers of the outside world and the reads are no events of the page; what was +1's is not there
+Vsj.is_event_allowed {{"event_name": "exported"}}
+> false
+Vsj.is_event_allowed {{"event_name": "pointed_file_opened"}}
+> false
+Vsj.is_event_allowed {{"event_name": "export_path"}}
+> false
+Vsj.is_event_allowed {{"event_name": "set_prop"}}
+> false
+Vsj.is_event_allowed {{"event_name": "move_label"}}
+> false
+Vsj.get_full_vsj
+> {{"file": {{"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "set_label", "set_file", "open_pointed_file"]}}}}
+
+Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, PT4])}, "selected": []}}
+Vsj.get_full_vsj
+> {{"canvas": {{"order": [1, 4], "elements": {{"4": {c(PT4)}}}}}}}
+Vsj.settle_diff
+Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, dict(PT4, file=None)])}, "selected": []}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/canvas/elements/4/file", "value": null}}]
+""")
+
+GLINE = 'Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}'
+def op(path, value): return '{"op": "replace", "path": "%s", "value": %s}' % (path, c(value))
+def notif(n, text_, kind): return f'[{{"op": "replace", "path": "/notif/n", "value": {n}}}, {{"op": "replace", "path": "/notif/text", "value": {c(text_)}}}, {{"op": "replace", "path": "/notif/kind", "value": "{kind}"}}]'
+script("gui_export", f"""
+# Gui, +3: export. Run from backend/. Nothing here sends to external.ts: export would write a picture, so what it
+# would send is read (export_path, and Diagram.export_svg in diagram_export), and only what it is answered with is played.
+
+{START}
+# a diagram never saved is "untitled"; the snapshot shown gives the rest; one file per format, under exports/ of the diagrams' directory
+Gui.export_path {{"format": "png"}}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.png"
+Gui.export_path {{"format": "svg"}}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.svg"
+# reading it changes nothing
+Gui.get_pending_diff
+> []
+
+# the snapshot shown is the one exported
+{GB1}
+Gui.new_snapshot
+Gui.export_path {{"format": "png"}}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_1.png"
+Gui.select_snapshot {{"id": 0}}
+Gui.export_path {{"format": "png"}}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.png"
+
+# a saved diagram gives its name, without ".json", wherever its file is: the pictures go beside the diagrams' directory, not beside the file
+Gui.saved {{"path": "/tmp/elsewhere/my diagram.json", "error": null}}
+Gui.export_path {{"format": "svg"}}
+> "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.svg"
+
+# the outside world answers that the picture is written: told, and nothing else changes (no step, not dirty)
+Gui.exported {{"path": "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png", "error": null}}
+Gui.get_pending_diff
+> [{op("/notif/n", 2)}, {op("/notif/text", "exported /tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png")}]
+Gui.get_full_vsj
+> {{"file": {{"name": "my diagram", "dirty": false}}, "history": {{"undo_label": "show snapshot"}}}}
+# it answers that it could not: told
+Gui.exported {{"path": "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png", "error": "could not export: no chrome"}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/notif/n", "value": 3}}, {{"op": "replace", "path": "/notif/text", "value": "could not export: no chrome"}}, {{"op": "replace", "path": "/notif/kind", "value": "danger"}}]
+Gui.get_full_vsj
+> {{"file": {{"dirty": false}}}}
+
+# a snapshot's name that could not be a file name: what save_as would not take is written as "_"
+Gui.load_diagram {fx("pointed.json")}
+Gui.export_path {{"format": "png"}}
+> "/tmp/diagrammer-test-dir/exports/pointed.auth flow_v2.png"
+Gui.select_snapshot {{"id": 1}}
+Gui.export_path {{"format": "svg"}}
+> "/tmp/diagrammer-test-dir/exports/pointed.notes.svg"
+
+# what is no format is a bug of the page
+Gui.export_path {{"format": "jpg"}}
+! *
+Gui.export {{"format": "jpg", "paper": "#ffffff"}}
+! *
+Gui.export {{"format": "", "paper": "#ffffff"}}
+! *
+# and a paper that is no Hex (the page sends the one of its theme file)
+Gui.export {{"format": "png", "paper": "white"}}
+! *
+Gui.export {{"format": "svg", "paper": null}}
+! *
+""")
+
+G3 = whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150)), 1, 2)
+def gdiff(label, *ops): return "[" + ", ".join((['{"op": "replace", "path": "/history/undo_label", "value": "%s"}' % label] if label else []) + ['{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}'] + list(ops)) + "]"
+script("gui_pointers", f"""
+# Gui, +3: a line's label and the file it points at. Run from backend/. Nothing here sends to external.ts: opening would start
+# emacs, so what open_pointed_file would send is read (pointed_file), and only what it is answered with is played.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GLINE}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(G3)}}}, "selected": [3]}}}}
+
+# --- set_label: one undo step. Line breaks are spaces, the space at either end is dropped. The thumbnail is drawn anew: it shows the label
+Gui.set_label {{"id": 3, "text": "  calls\\nthe api "}}
+Gui.get_pending_diff
+> {gdiff("set label", op("/canvas/elements/3/label", "calls the api"))}
+# the label it has: no step, nothing to patch
+Gui.set_label {{"id": 3, "text": "calls the api"}}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(G3)}}}, "selected": [3]}}, "history": {{"undo_label": "add line", "redo_label": "set label"}}}}
+Gui.redo
+# "" takes it away
+Gui.set_label {{"id": 3, "text": " \\n "}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(G3)}}}}}, "history": {{"undo_label": "set label"}}}}
+
+# --- set_file: one undo step. The path is kept as typed, without the space at either end. With no label of its own the
+# line now shows the file's name: the thumbnail changes with it
+Gui.set_file {{"id": 3, "path": " ~/dev/app/src/api.ts "}}
+Gui.get_pending_diff
+> {gdiff("set file", op("/canvas/elements/3/file", "~/dev/app/src/api.ts"))}
+Gui.set_file {{"id": 3, "path": "~/dev/app/src/api.ts"}}
+Gui.get_pending_diff
+> []
+# a label of its own on a line that points at a file: the label shows, underlined
+Gui.set_label {{"id": 3, "text": "calls"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(dict(G3, label="calls", file="~/dev/app/src/api.ts"))}}}}}}}
+# the file changed under a label that stays: a step, and the picture is the same (no thumbnail in the patch)
+Gui.set_file {{"id": 3, "path": "src/api.ts"}}
+Gui.get_pending_diff
+> [{op("/history/undo_label", "set file")}, {op("/canvas/elements/3/file", "src/api.ts")}]
+# the file taken away from a labelled line: the underline goes, so the thumbnail is drawn anew
+Gui.set_file {{"id": 3, "path": "   "}}
+Gui.get_pending_diff
+> {gdiff("", op("/canvas/elements/3/file", None))}
+Gui.set_file {{"id": 3, "path": ""}}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"label": "calls", "file": "src/api.ts"}}}}}}, "history": {{"undo_label": "set file", "redo_label": "set file"}}}}
+
+# the line need not be the one selected, and the selection stays
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.set_label {{"id": 3, "text": "posts"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"label": "posts", "file": "src/api.ts"}}}}, "selected": [1]}}}}
+
+# what is no line of the snapshot shown is a bug of the page
+Gui.set_label {{"id": 1, "text": "x"}}
+! *
+Gui.set_file {{"id": 1, "path": "x"}}
+! *
+Gui.set_label {{"id": 99, "text": "x"}}
+! *
+Gui.set_file {{"id": 99, "path": "x"}}
+! *
+Gui.open_pointed_file {{"id": 1}}
+! *
+Gui.pointed_file {{"id": 99}}
+! *
+
+# --- what open_pointed_file sends: the file as it is stored, and the directory a path that is not absolute is taken from.
+# A diagram never saved: the diagrams' directory
+Gui.pointed_file {{"id": 3}}
+> {{"file": "src/api.ts", "base": "/tmp/diagrammer-test-dir"}}
+# a saved one: the directory of its file
+Gui.saved {{"path": "/tmp/elsewhere/d/my diagram.json", "error": null}}
+Gui.pointed_file {{"id": 3}}
+> {{"file": "src/api.ts", "base": "/tmp/elsewhere/d"}}
+Gui.saved {{"path": "here.json", "error": null}}
+Gui.pointed_file {{"id": 3}}
+> {{"file": "src/api.ts", "base": "."}}
+# a line that points at no file: null, and opening it only tells so
+Gui.take_tool {{"tool": "line"}}
+Gui.add_line {{"p0": {c(P(300, 400))}, "p3": {c(P(600, 400))}}}
+Gui.pointed_file {{"id": 4}}
+> null
+Gui.open_pointed_file {{"id": 4}}
+Gui.get_pending_diff
+> {notif(3, "this line points at no file", "info")}
+
+# --- the outside world answers: opened, or why not
+Gui.pointed_file_opened {{"path": "/tmp/elsewhere/d/src/api.ts", "error": null}}
+Gui.get_pending_diff
+> [{op("/notif/n", 4)}, {op("/notif/text", "opened /tmp/elsewhere/d/src/api.ts")}]
+Gui.pointed_file_opened {{"path": "/tmp/elsewhere/d/src/api.ts", "error": "no such file: /tmp/elsewhere/d/src/api.ts"}}
+Gui.get_pending_diff
+> {notif(5, "no such file: /tmp/elsewhere/d/src/api.ts", "danger")}
+
+# --- a file with pointing lines opens with them; its directory is where their paths are taken from
+Gui.load_diagram {fx("pointed.json")}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5], "elements": {{"3": {c(PT3)}, "4": {c(PT4)}, "5": {c(PT5)}}}}}}}
+Gui.pointed_file {{"id": 3}}
+> {{"file": "src/api.ts", "base": "fixtures"}}
+Gui.pointed_file {{"id": 4}}
+> {{"file": "~/dev/app/README.md", "base": "fixtures"}}
+Gui.pointed_file {{"id": 5}}
+> null
 """)
 
 

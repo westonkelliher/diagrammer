@@ -5,7 +5,13 @@
 // > 09-Dec-2026 […] dont run via `ce` for web since llms dont need to access it at the same time as human; the llm cli version can run on `ce`
 // > [initial_brainstorm.txt] lines carry from_box, to_box under the hood / so it's easier for an LLM to read
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a snapshot as boxes and arrows was the module Outline (one yld); it is describe here
-// note: 09-Dec weston dropped increment 1: set (over Diagram.set_prop, with PropName and PropValue) and the exposed Diagram.load_element (over Doc.put_copies) stood on +inc1 protos. To be settled when +4 is designed
+// note: 09-Dec weston dropped increment 1, which set (Diagram.set_prop, PropName, PropValue) and the exposed Diagram.load_element (Doc.put_copies) stood on. Settled with +3 (vibes/TODO_plus3_export.md); what each verb sits on now:
+//   set: Diagram.set_prop, Doc.prop_fits, PropName, PropValue: +inc3 (pulled in for a line's label and file). The table has no "text": a text's text is Diagram.set_text, exposed here
+//   connect: Diagram.connect, Doc.connect, Links.route (+inc4, as before), then Diagram.set_prop("label") for its <label>: two steps, which an LLM never undoes
+//   load_element: Doc.put_copies, re-marked +inc4 (it was +inc1's paste); nothing else of +inc1 comes with it
+//   export: Diagram.export_svg(snapshot, paper) (an LLM has no theme file: +4 says which paper, white unless weston wants another) and the "export_picture" send of +inc3 ({ path, svg, format, w, h }, answered by exported(path, error)): external.ts writes the svg and rasters the png for both surfaces
+//   describe: Line.file is +inc3; add_box, add_text, load_diagram, save: the core
+//   still open for +4: external.ts acts only when someone has connected the receivers, which a ce instance does not do yet
 
 /**** Llm ****/
 /* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, look at it as a picture, save it. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable, never at the same time as a person's window: each loads the file and saves it. A session: `ce --init <build> dg`, `ce dg Llm.load_diagram {"diagram_fixture": "<path>", "hash": "<sha256sum of it>"}`, `Llm.describe`, changes, `Llm.export {"path": "/tmp/x.png"}` (then look at the png), `Llm.save`, `Llm.status`, `ce --close dg`. It never selects and never undoes: its verbs name their elements by id. Diagram still keeps a selection in its instance (what was last added), which nothing here reads and which is not in the file; a wrong step is taken back with `ce --rollback`. Elements are drawn in the palette's first color unless set. Its own state: the last answer of the outside world. */
@@ -57,7 +63,7 @@ interface _interface {
     /* .errors: Diagram.can_connect(<from>, <to>) is false */
 
     set(id: ElementId, prop: PropName, value: PropValue);
-    /* .effect: sets <prop> of the element <id>: color, width, fill, radius, dashed, text, size, bold, label, kickback, file */
+    /* .effect: sets <prop> of the element <id>: color, width, fill, radius, dashed, size, bold, label, kickback, file (Doc's table; a text's text is set_text) */
     /* .errors: what Diagram.set_prop refuses */
 
     /** the outside world **/
@@ -76,12 +82,12 @@ interface _interface {
     /* .effect: last_error becomes <error>; with none, the diagram's path is <path> and it is not dirty */
 
     export(path: Path);
-    /* .sends export */
-    /* .effect: asks external.ts to write the current snapshot to <path> as a picture: svg or png by the ending of <path>; the answer comes to exported */
+    /* .sends export_picture */
+    /* .effect: asks external.ts to write the current snapshot to <path> as a picture (Diagram.export_svg; the "export_picture" send of specs/gui.ts): svg or png by the ending of <path>; the answer comes to exported */
     /* .errors: <path> ends in neither ".svg" nor ".png" */
 
     exported(path: Path, error: string | null);
-    /* .receives export */
+    /* .receives export_picture */
     /* .effect: last_error becomes <error> */
 
 }

@@ -18,13 +18,19 @@ export const DEFAULT_COLOR = "#000000"
 // a new diagram's page and palette (specs/doc.ts): document data, not colors of the application
 export const PAGE_W = 1600
 export const PAGE_H = 900
-export const NEW_PALETTE = ["#000000", "#ffffff"]
+// NEW_PALETTE: what a new diagram starts with (Doc): black, white, gray, red, orange, green, blue,
+// purple, then two light ones for filling. FILE_PALETTE: what a file without a palette is read
+// with (Format): black and white, as v1 had it. A file keeps its palette; no load changes one
+export const NEW_PALETTE = ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
+export const FILE_PALETTE = ["#000000", "#ffffff"]
 
 // -- the fields of each element type, in the order of specs/shapes.ts -- //
 const isSize = (x: unknown): boolean => isNum(x) && x >= 0
 const isFill = (x: unknown): boolean => x === "none" || x === "tint" || x === "solid"
 const isPointOrNull = (x: unknown): boolean => x === null || isPoint(x)
 const isIdOrNull = (x: unknown): boolean => x === null || isCount(x)
+// the file a line points at: null, or a path, which is never blank (empty or only whitespace)
+export const isFileOrNull = (x: unknown): boolean => x === null || (isStr(x) && x.trim() !== "")
 export function isStroke(x: unknown): x is [number, number][] {
     if (!Array.isArray(x)) return false
     for (const p of x) {
@@ -53,6 +59,7 @@ const LINE_FIELDS: Field[] = [
     { key: "kickback", good: isBool }, { key: "dashed", good: isBool },
     { key: "label", good: isStr }, { key: "label_off", good: isPointOrNull },
     { key: "from_box", good: isIdOrNull }, { key: "to_box", good: isIdOrNull },
+    { key: "file", good: isFileOrNull },
 ]
 const BRUSH_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "brush" },

@@ -1,0 +1,114 @@
+# Gui, +3: a line's label and the file it points at. Run from backend/. Nothing here sends to external.ts: opening would start
+# emacs, so what open_pointed_file would send is read (pointed_file), and only what it is answered with is played.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 600, "y": 100, "w": 200, "h": 100}
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [3]}}
+
+# --- set_label: one undo step. Line breaks are spaces, the space at either end is dropped. The thumbnail is drawn anew: it shows the label
+Gui.set_label {"id": 3, "text": "  calls\nthe api "}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "set label"}, {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}, {"op": "replace", "path": "/canvas/elements/3/label", "value": "calls the api"}]
+# the label it has: no step, nothing to patch
+Gui.set_label {"id": 3, "text": "calls the api"}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [3]}, "history": {"undo_label": "add line", "redo_label": "set label"}}
+Gui.redo
+# "" takes it away
+Gui.set_label {"id": 3, "text": " \n "}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}, "history": {"undo_label": "set label"}}
+
+# --- set_file: one undo step. The path is kept as typed, without the space at either end. With no label of its own the
+# line now shows the file's name: the thumbnail changes with it
+Gui.set_file {"id": 3, "path": " ~/dev/app/src/api.ts "}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "set file"}, {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}, {"op": "replace", "path": "/canvas/elements/3/file", "value": "~/dev/app/src/api.ts"}]
+Gui.set_file {"id": 3, "path": "~/dev/app/src/api.ts"}
+Gui.get_pending_diff
+> []
+# a label of its own on a line that points at a file: the label shows, underlined
+Gui.set_label {"id": 3, "text": "calls"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": "~/dev/app/src/api.ts"}}}}
+# the file changed under a label that stays: a step, and the picture is the same (no thumbnail in the patch)
+Gui.set_file {"id": 3, "path": "src/api.ts"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "set file"}, {"op": "replace", "path": "/canvas/elements/3/file", "value": "src/api.ts"}]
+# the file taken away from a labelled line: the underline goes, so the thumbnail is drawn anew
+Gui.set_file {"id": 3, "path": "   "}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}, {"op": "replace", "path": "/canvas/elements/3/file", "value": null}]
+Gui.set_file {"id": 3, "path": ""}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"label": "calls", "file": "src/api.ts"}}}, "history": {"undo_label": "set file", "redo_label": "set file"}}
+
+# the line need not be the one selected, and the selection stays
+Gui.select {"ids": [1], "mode": "set"}
+Gui.set_label {"id": 3, "text": "posts"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"label": "posts", "file": "src/api.ts"}}, "selected": [1]}}
+
+# what is no line of the snapshot shown is a bug of the page
+Gui.set_label {"id": 1, "text": "x"}
+! *
+Gui.set_file {"id": 1, "path": "x"}
+! *
+Gui.set_label {"id": 99, "text": "x"}
+! *
+Gui.set_file {"id": 99, "path": "x"}
+! *
+Gui.open_pointed_file {"id": 1}
+! *
+Gui.pointed_file {"id": 99}
+! *
+
+# --- what open_pointed_file sends: the file as it is stored, and the directory a path that is not absolute is taken from.
+# A diagram never saved: the diagrams' directory
+Gui.pointed_file {"id": 3}
+> {"file": "src/api.ts", "base": "/tmp/diagrammer-test-dir"}
+# a saved one: the directory of its file
+Gui.saved {"path": "/tmp/elsewhere/d/my diagram.json", "error": null}
+Gui.pointed_file {"id": 3}
+> {"file": "src/api.ts", "base": "/tmp/elsewhere/d"}
+Gui.saved {"path": "here.json", "error": null}
+Gui.pointed_file {"id": 3}
+> {"file": "src/api.ts", "base": "."}
+# a line that points at no file: null, and opening it only tells so
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 400}, "p3": {"x": 600, "y": 400}}
+Gui.pointed_file {"id": 4}
+> null
+Gui.open_pointed_file {"id": 4}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 3}, {"op": "replace", "path": "/notif/text", "value": "this line points at no file"}, {"op": "replace", "path": "/notif/kind", "value": "info"}]
+
+# --- the outside world answers: opened, or why not
+Gui.pointed_file_opened {"path": "/tmp/elsewhere/d/src/api.ts", "error": null}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 4}, {"op": "replace", "path": "/notif/text", "value": "opened /tmp/elsewhere/d/src/api.ts"}]
+Gui.pointed_file_opened {"path": "/tmp/elsewhere/d/src/api.ts", "error": "no such file: /tmp/elsewhere/d/src/api.ts"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 5}, {"op": "replace", "path": "/notif/text", "value": "no such file: /tmp/elsewhere/d/src/api.ts"}, {"op": "replace", "path": "/notif/kind", "value": "danger"}]
+
+# --- a file with pointing lines opens with them; its directory is where their paths are taken from
+Gui.load_diagram {"diagram_fixture": "fixtures/pointed.json", "hash": "ae28387810fef3cee062bbce9566f666eda9e246f132127e7b32ea56b21ca375"}
+Gui.get_full_vsj
+> {"canvas": {"order": [1, 2, 3, 4, 5], "elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}, "4": {"id": 4, "type": "line", "p0": {"x": 300, "y": 400}, "c1": {"x": 400, "y": 400}, "c2": {"x": 500, "y": 400}, "p3": {"x": 600, "y": 400}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": "~/dev/app/README.md"}, "5": {"id": 5, "type": "line", "p0": {"x": 300, "y": 500}, "c1": {"x": 400, "y": 500}, "c2": {"x": 500, "y": 500}, "p3": {"x": 600, "y": 500}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}}}}
+Gui.pointed_file {"id": 3}
+> {"file": "src/api.ts", "base": "fixtures"}
+Gui.pointed_file {"id": 4}
+> {"file": "~/dev/app/README.md", "base": "fixtures"}
+Gui.pointed_file {"id": 5}
+> null

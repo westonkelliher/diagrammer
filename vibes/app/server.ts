@@ -4,10 +4,12 @@
 //   GET  /health                  { ok, app, pid, port, diagrams_dir }
 //   GET  / and the page's files   web/index.html, theme.css, app.css, dist/app.js, the DM Sans files
 //   POST /events/page_load        Gui.page_load, then { ok: Gui.get_full_vsj() }
-//   POST /events/<event>          one of Gui's other 23 endpoint events, then { ok: Gui.get_pending_diff() }
+//   POST /events/<event>          one of Gui's other 28 endpoint events, then { ok: Gui.get_pending_diff() }
 // An err of the backend is always a bug (of the page or of the backend): it is answered { err } with status 500.
 // Every proto call goes through logged_call, which writes it to this run's session log (logs/<time>.ces):
 //   cd vibes/backend && ceb --test . --script <log>       replays it
+// An export writes its picture to <DIAGRAMS_DIR>/exports/ and a line's file is opened in emacs: both are
+// backend/external.ts, which also reads DIAGRAMMER_CHROME and DIAGRAMMER_OPENER (a test sets both to stubs).
 // env: PORT (3122), DIAGRAMS_DIR (<repo>/diagrams), LOG_DIR (vibes/app/logs)
 import * as http from "node:http"
 import * as fs from "node:fs"
@@ -36,7 +38,7 @@ const LOG = path.join(LOG_DIR, STARTED.replace(/[:.]/g, "-") + ".ces")
 fs.writeFileSync(LOG, `# diagrammer v2 session ${STARTED}\n# replay: cd ${path.join(VIBES, "backend")} && ceb --test . --script ${LOG}\n`
     + `# a load_diagram line replays only while its file still holds what it held then (the hash)\n`)
 
-// A sender (Gui.save, save_as, list_diagrams) calls its receiver before it returns, so calls nest. The log must
+// A sender (Gui.save, save_as, list_diagrams, export, open_pointed_file) calls its receiver before it returns, so calls nest. The log must
 // have the sender's line first: every call takes its place in `waiting` before it runs, and the lines are
 // written when the outermost call has returned. A call that erred changed nothing: it is written as a comment.
 let depth = 0
@@ -68,7 +70,7 @@ function logged_call(proto: string, args: Json | null): Result {
     return result
 }
 
-// the one place that names Gui's protos: the 24 endpoint events, the boot event, the two receivers, the two reads
+// the one place that names Gui's protos: the 29 endpoint events, the boot event, the four receivers, the two reads
 function call_gui(proto: string, a: Json | null): Result {
     const args = a as any
     if (proto === "startup") return Gui.startup(args)
@@ -100,6 +102,13 @@ function call_gui(proto: string, a: Json | null): Result {
     else if (proto === "save") return Gui.save(null)
     else if (proto === "save_as") return Gui.save_as(args)
     else if (proto === "saved") return Gui.saved(args)
+    else if (proto === "swing_line") return Gui.swing_line(args)
+    else if (proto === "export") return Gui.export(args)
+    else if (proto === "exported") return Gui.exported(args)
+    else if (proto === "set_label") return Gui.set_label(args)
+    else if (proto === "set_file") return Gui.set_file(args)
+    else if (proto === "open_pointed_file") return Gui.open_pointed_file(args)
+    else if (proto === "pointed_file_opened") return Gui.pointed_file_opened(args)
     else return { err: `no proto Gui.${proto}` }
 }
 
@@ -107,7 +116,8 @@ function call_gui(proto: string, a: Json | null): Result {
 // the events that take no arguments: whatever the page sent with them is dropped
 const NO_ARGS = ["select_all", "delete_selection", "new_snapshot", "undo", "redo", "new_diagram", "list_diagrams", "save"]
 const WITH_ARGS = ["take_tool", "pick_color", "select", "select_touching", "add_box", "add_line", "add_brush", "add_text",
-    "move_selection", "resize_box", "set_line_point", "set_text", "select_snapshot", "save_as"]
+    "move_selection", "resize_box", "set_line_point", "set_text", "select_snapshot", "save_as",
+    "swing_line", "export", "set_label", "set_file", "open_pointed_file"]
 
 // a name the page may ask to open: what Gui.save_as takes as a file name (specs/gui.ts), so never a path
 function is_file_name(name: unknown): name is string {
@@ -230,6 +240,8 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
 connect({
     saved: (file, error) => { logged_call("saved", { path: file, error }) },
     diagrams_listed: (files, error) => { logged_call("diagrams_listed", { files, error }) },
+    exported: (file, error) => { logged_call("exported", { path: file, error }) },
+    pointed_file_opened: (file, error) => { logged_call("pointed_file_opened", { path: file, error }) },
 })
 
 const server = http.createServer((req, res) => {

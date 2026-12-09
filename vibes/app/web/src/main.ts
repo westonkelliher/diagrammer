@@ -9,10 +9,10 @@ import { apply_patch } from "./patch.ts"
 import { draw, dialog_files } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_far, round1 } from "./gesture.ts"
+import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line } from "./gesture.ts"
 import { default_bindings } from "./commands.ts"
 import { TEXT_SIZE } from "./backend.ts"
-import type { Vsj, JsonPatch, ElementId, Point } from "./backend.ts"
+import type { Vsj, JsonPatch, ElementId, Point, Line } from "./backend.ts"
 import { bind_groups, set_context, combo_of, press_chord } from "../molten-key/command_pane/keys.ts"
 
 type Result<T> = { ok: T } | { err: string, down?: boolean }   // down: the server could not be reached at all
@@ -33,7 +33,7 @@ const gui: GuiState = new_gui_state(stored_theme)
 // any change of the vsj or of the guiState ends here
 function refresh() {
     if (vsj === null) return
-    set_context(context_of(gui))   // what the next key is looked up in, and which key caps show
+    set_context(context_of(gui, selected_line(vsj) !== null))   // what the next key is looked up in, and which key caps show
     draw(vsj, gui)
 }
 
@@ -175,6 +175,17 @@ function settle_gestures() {
     gui.box_select_next = false
 }
 
+// -- the Shift key -- //
+// held, not pressed: guiState knows it from the key going down and up and from every mouse event (a key let go
+// while another window had the focus is seen at the next mouse move). A drag of a handle reads it as it goes
+function set_shift(down: boolean) {
+    if (gui.shift === down) return
+    gui.shift = down
+    const drag = gui.drag
+    if (drag !== null && !drag.sent && drag.kind === "handle") drag.swing = down
+    refresh()
+}
+
 // -- the mouse on the canvas -- //
 const canvas = part("canvas") as unknown as SVGSVGElement
 
@@ -209,6 +220,7 @@ function on_pointer_down(e: PointerEvent) {
     e.preventDefault()   // keep the focus where it is (the text editor, mostly)
     const p = to_page(e)
     gui.mouse = p
+    set_shift(e.shiftKey)
     if (gui.grab !== null) {
         if (e.button === 2) cancel_grab()
         else confirm_grab()
@@ -240,6 +252,7 @@ function on_pointer_down(e: PointerEvent) {
             const drag = new_drag("handle", p)
             drag.id = Number(handle.getAttribute("data-id"))
             drag.handle = handle.getAttribute("data-handle") ?? ""
+            drag.swing = e.shiftKey
             gui.drag = drag
             refresh()
             return
@@ -251,10 +264,21 @@ function on_pointer_down(e: PointerEvent) {
         }
         const el = vsj.canvas.elements[id]
         if (el === undefined) return
-        if (is_double_press(id, p) && el.type === "text") {
-            // the first press of the two selected it
-            start_typing(id, el.x, el.y, el.text)
+        const on_label = group !== null && group.getAttribute("data-part") === "label"
+        if (e.shiftKey && on_label && group !== null && group.classList.contains("file")) {
+            // the label of a line that points at a file is a link: a shift click opens the file
+            fire("open_pointed_file", { id }, null)
             return
+        }
+        if (is_double_press(id, p)) {
+            // the first press of the two selected it
+            if (el.type === "text") {
+                start_typing(id, el.x, el.y, el.text)
+                return
+            } else if (el.type === "line" && !e.shiftKey && !e.ctrlKey) {
+                open_line_dialog("label", el)
+                return
+            }
         }
         if (e.shiftKey) {
             fire("select", { ids: [id], mode: "toggle" }, null)
@@ -263,8 +287,8 @@ function on_pointer_down(e: PointerEvent) {
         // as in Blender, a press selects at once; the drag that may follow moves what is selected then
         const was_selected = vsj.canvas.selected.includes(id)
         if (!was_selected) fire("select", { ids: [id], mode: "set" }, null)
-        // a line's label: dragging it apart from its line comes with labels (+1); for now a press on it selects the line
-        if (group !== null && group.getAttribute("data-part") === "label") return
+        // a line's label: a press on it selects the line; it is not dragged apart from its line
+        if (on_label) return
         const drag = new_drag("move", p)
         if (was_selected) {
             drag.ids = [...vsj.canvas.selected]
@@ -300,6 +324,7 @@ function on_pointer_move(e: PointerEvent) {
     if (vsj === null || canvas.getScreenCTM() === null) return
     const p = to_page(e)
     gui.mouse = p
+    set_shift(e.shiftKey)
     if (gui.grab !== null) {
         if (!gui.grab.sent) refresh()
         return
@@ -319,6 +344,7 @@ function on_pointer_move(e: PointerEvent) {
     drag.now = p
     if (!drag.moved && is_far(drag.start, p)) drag.moved = true
     if (drag.kind === "box") drag.square = e.shiftKey
+    if (drag.kind === "handle") drag.swing = e.shiftKey
     if (drag.kind === "brush") drag.points.push([p.x, p.y])
     refresh()
 }
@@ -326,8 +352,10 @@ function on_pointer_move(e: PointerEvent) {
 // the end of a drag: the one event it comes to, or none when it did nothing
 function on_pointer_up(e: PointerEvent) {
     if (vsj === null) return
+    set_shift(e.shiftKey)
     const drag = gui.drag
     if (drag === null || drag.sent || e.button !== 0) return
+    if (drag.moved) gui.last_press.time = 0   // a press that became a drag is not the first of a double click
     const done = () => { if (gui.drag === drag) gui.drag = null }
     const none = () => { gui.drag = null; refresh() }
 
@@ -384,8 +412,15 @@ function on_pointer_up(e: PointerEvent) {
             const r = resized_rect(el, drag.handle, d.dx, d.dy)
             drag.sent = true
             fire("resize_box", { id: el.id, x: r.x, y: r.y, w: r.w, h: r.h }, done)
+        } else if (el.type === "line" && is_line_end(drag.handle) && e.shiftKey) {
+            // shift is down as the end is let go: the whole line went with it. What is sent is what was shown
+            const to = dragged_point(el, drag.handle, d.dx, d.dy)
+            drag.swing = true
+            drag.sent = true
+            fire("swing_line", { id: el.id, end: drag.handle, x: to.x, y: to.y }, done)
         } else if (el.type === "line" && is_line_point(drag.handle)) {
             const to = dragged_point(el, drag.handle, d.dx, d.dy)
+            drag.swing = false
             drag.sent = true
             fire("set_line_point", { id: el.id, point: drag.handle, x: to.x, y: to.y }, done)
         } else {
@@ -396,7 +431,18 @@ function on_pointer_up(e: PointerEvent) {
 
 // -- dialogs -- //
 function new_dialog(kind: Dialog["kind"]): Dialog {
-    return { kind, filter: "", cursor: 0, name: "", then: null, sent: false }
+    return { kind, filter: "", cursor: 0, name: "", then: null, id: null, sent: false }
+}
+
+// the dialog of one field for a line's label or the file it points at, filled with what the line has
+function open_line_dialog(kind: "label" | "file", line: Line) {
+    settle_gestures()
+    const dialog = new_dialog(kind)
+    dialog.id = line.id
+    if (kind === "label") dialog.name = line.label
+    else if (line.file !== null) dialog.name = line.file
+    gui.dialog = dialog
+    refresh()
 }
 
 // the files are listed first, so the dialog opens on what is there now
@@ -436,6 +482,13 @@ function confirm_dialog() {
         if (file === undefined) return
         dialog.sent = true
         fire("load_diagram", { name: file.name }, close)
+    } else if (dialog.kind === "label") {
+        // the backend trims it and takes "" as no label; the label it has is no step
+        dialog.sent = true
+        fire("set_label", { id: dialog.id, text: dialog.name }, close)
+    } else if (dialog.kind === "file") {
+        dialog.sent = true
+        fire("set_file", { id: dialog.id, path: dialog.name }, close)
     } else {
         // the unsaved work is given up
         if (dialog.then === "new") {
@@ -491,6 +544,39 @@ async function file_command(command: "new-diagram" | "open" | "save" | "save-as"
     }
 }
 
+// the paper the canvas shows, as the export takes it: the theme's --page, which is a Hex there. null when it is
+// something else (a theme file changed to a color the backend does not take)
+function paper_color(): string | null {
+    let paper = getComputedStyle(document.documentElement).getPropertyValue("--page").trim().toLowerCase()
+    if (/^#[0-9a-f]{3}$/.test(paper)) paper = `#${paper[1]}${paper[1]}${paper[2]}${paper[2]}${paper[3]}${paper[3]}`
+    if (!/^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(paper)) return null
+    return paper
+}
+
+// the snapshot shown as a picture. It waits for what is on its way first, so the picture has it
+async function export_picture(format: "png" | "svg") {
+    settle_gestures()
+    await last_post
+    if (vsj === null || gui.dialog !== null) return
+    const paper = paper_color()
+    if (paper === null) {
+        add_toast("cannot export: the theme's --page is not a #rrggbb color", "danger")
+        refresh()
+        return
+    }
+    fire("export", { format, paper }, null)
+}
+
+// the keys of one selected line: its label, the file it points at, opening that file
+function line_command(command: "edit-label" | "edit-file" | "open-file") {
+    if (vsj === null) return
+    const line = selected_line(vsj)
+    if (line === null) return
+    if (command === "edit-label") open_line_dialog("label", line)
+    else if (command === "edit-file") open_line_dialog("file", line)
+    else fire("open_pointed_file", { id: line.id }, null)
+}
+
 function take_tool(tool: string) {
     settle_gestures()
     fire("take_tool", { tool }, null)
@@ -538,6 +624,9 @@ function run_command(command: string) {
     else if (command === "save-as") file_command("save-as")
     else if (command === "open") file_command("open")
     else if (command === "new-diagram") file_command("new-diagram")
+    else if (command === "export-png") export_picture("png")
+    else if (command === "export-svg") export_picture("svg")
+    else if (command === "edit-label" || command === "edit-file" || command === "open-file") line_command(command)
     else if (command === "toggle-theme") {
         if (gui.theme === "dark") gui.theme = "light"
         else gui.theme = "dark"
@@ -603,6 +692,7 @@ function run_command(command: string) {
 // a key press is a key combo for molten-key; one that is not bound in the current context is the browser's
 // (a letter typed into the text editor or a dialog's field)
 function on_key_down(e: KeyboardEvent) {
+    if (e.key === "Shift") set_shift(true)
     if (vsj === null || e.isComposing) return
     const combo = combo_of(e)
     if (combo === null) return
@@ -656,7 +746,7 @@ function on_dialog_input(e: Event) {
     const dialog = gui.dialog
     const input = e.target as HTMLInputElement
     if (dialog === null || input.id !== "dialog-input") return
-    if (dialog.kind === "save") {
+    if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file") {
         dialog.name = input.value
     } else if (dialog.kind === "open") {
         dialog.filter = input.value
@@ -684,6 +774,8 @@ async function boot() {
     window.addEventListener("pointercancel", cancel_drag)
     window.addEventListener("resize", refresh)
     window.addEventListener("keydown", on_key_down, true)
+    window.addEventListener("keyup", e => { if (e.key === "Shift") set_shift(false) }, true)
+    window.addEventListener("blur", () => set_shift(false))
     document.addEventListener("click", on_click)
     // a button never takes the focus from the keys (or from the text editor)
     document.addEventListener("mousedown", e => { if ((e.target as Element).closest("button") !== null) e.preventDefault() })

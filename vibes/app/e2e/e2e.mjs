@@ -1,7 +1,9 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. diagrammer v2 end to end: the real page in headless chrome, driven with real mouse
 // and key events; after each step the DOM and the backend's state (asked of the server) are checked.
-// The last part is +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized).
+// Then +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized). The last part is
+// +3: the arrow head, ten colors, a line's label and file, Shift takes the whole line, pictures (chrome and the
+// terminal are the stubs run.sh names: no browser and no window is started).
 // run.sh starts the server on a scratch diagrams directory and stops it. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node e2e.mjs <url> <diagrams dir>      the dir holds egstagram.json, a copy of a v1 file
 import fs from "node:fs"
@@ -54,7 +56,7 @@ const v1_hash = file_hash("egstagram.json")
     same("start: no elements, one snapshot, move tool, black in hand", [[], 1, "move", "#000000"],
         [s.canvas.order, s.snapshots.order.length, s.tools.tool, s.palette.current])
     same("start: the header says untitled, not dirty", ["untitled", "dot"], [await text_of("#file-name"), await page.locator("#dirty").getAttribute("class")])
-    same("start: one thumbnail, two swatches, five tools", [1, 2, 5], [await count(".snap"), await count(".swatch"), await count(".tool")])
+    same("start: one thumbnail, ten swatches, five tools", [1, 10, 5], [await count(".snap"), await count(".swatch"), await count(".tool")])
     same("start: the move tool is on, in the canvas context", ["tool-move", "canvas"], [await tool_on(), await text_of("#status-context")])
     same("start: DM Sans is loaded in both weights", true, await page.evaluate(() => document.fonts.check("400 20px 'DM Sans'") && document.fonts.check("700 20px 'DM Sans'")))
     same("start: key caps are on the controls", ["r", "C-s", "1"],
@@ -627,6 +629,293 @@ await idle(page)
     same("box deleted: the line stays, both its ends free", [[1, 3], null, null], [(await state()).canvas.order, (await line_of()).from_box, (await line_of()).to_box])
     await key(page, "Control+z")
     same("undone: the box is back and the line is on it", [[1, 2, 3], 2, 2], [(await state()).canvas.order, (await line_of()).from_box, (await line_of()).to_box])
+}
+
+// ---- +3: the arrow head, ten colors, one line's keys (label, file, open), Shift takes the whole line, pictures
+{
+    const stub_lines = (kind) => {
+        const log = process.env.STUB_LOG ?? ""
+        if (log === "" || !fs.existsSync(log)) return []
+        return fs.readFileSync(log, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(l => l.stub === kind)
+    }
+    // the opener is started and left to itself: its line comes a moment after the event is answered
+    const opened_files = async (n) => {
+        for (let i = 0; i < 100 && stub_lines("opener").length < n; i++) await page.waitForTimeout(50)
+        return stub_lines("opener").map(l => l.file)
+    }
+    const line = async () => (await state()).canvas.elements[2]
+    const points = (l) => [l.p0.x, l.p0.y, l.c1.x, l.c1.y, l.c2.x, l.c2.y, l.p3.x, l.p3.y]
+    const drawn = async (id) => (await page.locator(`#diagram g.el[data-id="${id}"]:not(.lbl) path`).first().getAttribute("d")).match(/-?[0-9.]+/g).map(Number)
+    const hint = async () => (await text_of("#status-hint")).trim()
+    // a click on the line itself, a third of the way along it (away from its handles and its label)
+    const click_line = async () => {
+        const l = await line()
+        const at = (a, b, c, d) => 0.343 * a + 0.441 * b + 0.189 * c + 0.027 * d
+        await click_at(page, at(l.p0.x, l.c1.x, l.c2.x, l.p3.x), at(l.p0.y, l.c1.y, l.c2.y, l.p3.y))
+    }
+    const handles = async () => [await count("#overlay circle.handle"), await count("#overlay circle.handle.ctrl"), await count("#overlay .handle-guide")]
+    const last_toast = () => page.locator(".toast").last().textContent()
+    const label = page.locator(`#diagram g.el.lbl[data-id="2"]`)
+    const click_label = async (modifiers = []) => {
+        const at = await label.boundingBox()
+        for (const m of modifiers) await page.keyboard.down(m)
+        await page.mouse.move(at.x + at.width / 2, at.y + at.height - 8)
+        await page.mouse.down()
+        await page.mouse.up()
+        for (const m of modifiers) await page.keyboard.up(m)
+        await idle(page)
+    }
+
+    await key(page, "Alt+n")
+    await key(page, "Enter")   // discard what the last part left
+    {
+        const s = await state()
+        same("+3: a new diagram has ten colors, black in hand", [[], 10, "#000000"], [s.canvas.order, s.palette.colors.length, s.palette.current])
+        const boxes = await page.locator(".swatch").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] }))
+        const rail = await page.locator(".sidebar").evaluate(el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, el.scrollHeight <= el.clientHeight] })
+        same("ten swatches: five rows of two, all inside the rail, which does not have to scroll at this height", [10, 2, 5, true, true],
+            [boxes.length, new Set(boxes.map(b => b[0])).size, new Set(boxes.map(b => b[1])).size, boxes.every(b => b[0] >= rail[0] && b[1] >= rail[1] && b[2] <= rail[2] && b[3] <= rail[3]), rail[4]])
+        same("the tenth swatch has the key 0", "0", await text_of(`[data-color="9"] .badge`))
+        await key(page, "0")
+        same("0: the tenth color is in hand", ["#cfe0fc", "9"], [(await state()).palette.current, await page.locator(".swatch.cur").getAttribute("data-color")])
+        await key(page, "1")
+        same("the header has PNG and SVG beside Save, with their keys", ["C-e", "C-S-e"], [await text_of(`[data-cmd="export-png"] .badge`), await text_of(`[data-cmd="export-svg"] .badge`)])
+    }
+
+    // box 1 and line 2 (free, straight, 200,200 to 500,200)
+    await key(page, "r")
+    await drag(page, [[900, 500], [1050, 600], [1200, 700]])
+    await click_at(page, 1500, 100)
+    same("nothing selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
+    await click_at(page, 900, 550)
+    same("a box selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
+    await key(page, "l")
+    await drag(page, [[200, 200], [350, 200], [500, 200]])
+    near("line 2 is drawn", [200, 200, 300, 200, 400, 200, 500, 200], points(await line()))
+
+    // the head: an open path of three points, its edge under it, no triangle
+    {
+        const paths = await page.locator(`#diagram g.el[data-id="2"] path`).evaluateAll(els => els.map(el => [el.getAttribute("class") ?? "", el.getAttribute("d"), el.getAttribute("fill"), el.getAttribute("stroke-linejoin") ?? ""]))
+        const head = "M480.5 183.5L497 200L480.5 216.5"
+        const at = paths.map(p => `${p[0]}:${p[1] === head ? "head" : "curve"}`)
+        same("line: its edge, its head's edge, the stroke, the head, the two hit targets, in that order", ["halo:curve", "halo:head", ":curve", ":head", "hit:curve", "hit:head"], at)
+        same("the head is an open path of three points, round joined, not filled; no polygon is on the page", [true, "none", "round", 0],
+            [/^M[0-9.]+ [0-9.]+L[0-9.]+ [0-9.]+L[0-9.]+ [0-9.]+$/.test(paths[3][1]), paths[3][2], paths[3][3], await count("polygon")])
+        same("the head's edge is the paper's (the theme's --page), wider than the head", [true, "12", "6"], [
+            await page.locator(`#diagram g.el[data-id="2"] path.halo`).nth(1).evaluate(el => {
+                const probe = document.createElement("i")
+                probe.style.color = "var(--page)"
+                document.body.append(probe)
+                const paper = getComputedStyle(probe).color
+                probe.remove()
+                return getComputedStyle(el).stroke === paper
+            }),
+            await page.locator(`#diagram g.el[data-id="2"] path.halo`).nth(1).getAttribute("stroke-width"), await page.locator(`#diagram g.el[data-id="2"] path:not(.halo):not(.hit)`).nth(1).getAttribute("stroke-width")])
+        same("the stroke stops under the head (its dash is the shaft, then a gap past the end)", ["297 310", "0"],
+            [await page.locator(`#diagram g.el[data-id="2"] path:not(.halo):not(.hit)`).first().getAttribute("stroke-dasharray"), await page.locator(`#diagram g.el[data-id="2"] path:not(.halo):not(.hit)`).first().getAttribute("stroke-dashoffset")])
+    }
+
+    // the hint of one selected line, and Shift
+    same("one line selected: the line context, four handles", ["line", [4, 2, 2]], [await text_of("#status-context"), await handles()])
+    same("the hint: Shift as a key cap, not lit, then the line's keys (no open: it points at no file)", ["Shift whole line · TAB label · f file", "Shift", 0, false],
+        [await hint(), await text_of("#status-hint .badge"), await count("#status-hint .badge.on"), (await gui()).shift])
+    await page.keyboard.down("Shift")
+    await page.waitForTimeout(50)
+    same("Shift held: guiState knows, the cap is lit, only the two ends have handles; the backend heard nothing", [true, 1, "Shift whole line: drag an end", [2, 0, 0], [2]],
+        [(await gui()).shift, await count("#status-hint .badge.on"), await hint(), await handles(), (await state()).canvas.selected])
+    await page.keyboard.up("Shift")
+    await page.waitForTimeout(50)
+    same("Shift let go: as before", [false, 0, [4, 2, 2]], [(await gui()).shift, await count("#status-hint .badge.on"), await handles()])
+
+    // bend it first (c1 up by 50), so a turn has something to show
+    await drag(page, [[300, 200], [300, 170], [300, 150]])
+    near("c1 dragged: the line is bent", [200, 200, 300, 150, 400, 200, 500, 200], points(await line()))
+    await page.keyboard.down("Shift")
+    await press_and_drag(page, [[500, 200], [400, 400], [200, 500]])
+    {
+        const g = await gui()
+        same("shift drag of an end, mid drag: a swing in guiState", ["handle", "p3", true, true], [g.drag.kind, g.drag.handle, g.drag.swing, g.shift])
+        near("shift drag, mid drag: the backend's line is as it was", [200, 200, 300, 150, 400, 200, 500, 200], points(await line()))
+        near("shift drag, mid drag: the canvas shows the whole line turned about its other end", [200, 200, 250, 300, 200, 400, 200, 500], await drawn(2))
+        same("shift drag, mid drag: still only the two end handles", [2, 0, 0], await handles())
+    }
+    await page.mouse.up()
+    await idle(page)
+    await page.keyboard.up("Shift")
+    await page.waitForTimeout(50)
+    {
+        const s = await state()
+        near("shift drag let go: the far end stays, both control points went with the turn", [200, 200, 250, 300, 200, 400, 200, 500], points(s.canvas.elements[2]))
+        same("shift drag: one step, the line still selected, all four handles again", ["undo: swing line", [2], [4, 2, 2]], [await page.locator("#undo").getAttribute("title"), s.canvas.selected, await handles()])
+    }
+    await key(page, "Control+z")
+    near("one undo: the line is where it was, bent", [200, 200, 300, 150, 400, 200, 500, 200], points(await line()))
+    await key(page, "Control+Shift+z")
+
+    // Shift let go before the mouse: an ordinary drag of the end (the other points stay)
+    await page.keyboard.down("Shift")
+    await press_and_drag(page, [[200, 500], [220, 520], [260, 540]])
+    await page.keyboard.up("Shift")
+    await move_to(page, 300, 560)
+    near("Shift let go mid drag: the canvas shows only the end going (c2 with it)", [200, 200, 250, 300, 300, 460, 300, 560], await drawn(2))
+    await page.mouse.up()
+    await idle(page)
+    near("let go without Shift: set_line_point, as before", [200, 200, 250, 300, 300, 460, 300, 560], points(await line()))
+    same("and it is named so", "undo: bend line", await page.locator("#undo").getAttribute("title"))
+    await key(page, "Control+z")
+
+    // a swing that ends on a box: the end is on it
+    await page.keyboard.down("Shift")
+    await press_and_drag(page, [[200, 500], [500, 550], [900, 600]])
+    same("shift drag over the box: it is outlined and the handle is filled", [["1"], 1], [await page.locator("#overlay .link-target").evaluateAll(els => els.map(el => el.getAttribute("data-id"))), await count("#overlay circle.handle.on")])
+    await page.mouse.up()
+    await idle(page)
+    await page.keyboard.up("Shift")
+    await page.waitForTimeout(50)
+    {
+        const l = await line()
+        same("shift drag let go on the box: the end is on it, the other end is free; its handle is filled", [1, null, 1, 0], [l.to_box, l.from_box, await count("#overlay circle.handle.on"), await count("#overlay .link-target")])
+        near("the end is on the box's edge and the far end stayed", [200, 200, 900, 600], [l.p0.x, l.p0.y, l.p3.x, l.p3.y])
+    }
+
+    // Shift keeps what it meant: a shift click toggles, a shift marquee adds
+    await click_at(page, 1200, 550, ["Shift"])   // the box, by its right edge
+    same("shift click on the box: added to the line; two selected, so no hint", [[1, 2], ""], [[...(await state()).canvas.selected].sort(), await hint()])
+    await click_at(page, 1200, 550, ["Shift"])
+    same("shift click again: out", [2], (await state()).canvas.selected)
+    await page.keyboard.down("Shift")
+    await drag(page, [[850, 450], [1000, 600], [1250, 750]])
+    await page.keyboard.up("Shift")
+    same("shift marquee over the box: added to the line", [1, 2], [...(await state()).canvas.selected].sort())
+    await click_at(page, 1500, 100)
+
+    // the label: TAB, or a double click; one field
+    await click_line()
+    same("the line alone is selected", [2], (await state()).canvas.selected)
+    await key(page, "Tab")
+    same("TAB on a line: the label dialog, with what the line has (nothing)", [true, "label", 2, "", "dialog"],
+        [await page.locator("#dialog").isVisible(), (await gui()).dialog.kind, (await gui()).dialog.id, await page.locator("#dialog-input").inputValue(), await text_of("#status-context")])
+    await page.locator("#dialog-input").fill("  reads from ")
+    same("typing in the dialog: guiState only", ["  reads from ", ""], [(await gui()).dialog.name, (await line()).label])
+    await key(page, "Enter")
+    same("RET: the label is set (trimmed), one step, the dialog is closed", ["reads from", "undo: set label", false, null],
+        [(await line()).label, await page.locator("#undo").getAttribute("title"), await page.locator("#dialog").isVisible(), (await gui()).dialog])
+    same("the label is drawn: not underlined, no link", ["reads from", null, "el lbl"], [await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration"), await label.getAttribute("class")])
+    await page.waitForTimeout(450)   // the click before TAB is not the first of this double click
+    await click_line()
+    await click_line()
+    same("a double click on the line: the label dialog, filled", ["label", "reads from"], [(await gui()).dialog.kind, await page.locator("#dialog-input").inputValue()])
+    await key(page, "Escape")
+    same("ESC: closed, nothing changed", [null, "reads from"], [(await gui()).dialog, (await line()).label])
+    await click_label()
+    await click_label()
+    same("a double click on the label: the same dialog", "label", (await gui()).dialog.kind)
+    await key(page, "Escape")
+
+    // the file the line points at: f
+    await key(page, "f")
+    same("f: the file dialog, empty", ["file", 2, ""], [(await gui()).dialog.kind, (await gui()).dialog.id, await page.locator("#dialog-input").inputValue()])
+    await page.locator("#dialog-input").fill(" egstagram.json ")
+    await key(page, "Enter")
+    same("RET: the line points at the file (the path as typed, trimmed), one step", ["egstagram.json", "undo: set file", null], [(await line()).file, await page.locator("#undo").getAttribute("title"), (await gui()).dialog])
+    same("the label is a link now: underlined, the class file, the path as its title", ["reads from", "underline", "el lbl file", "egstagram.json"],
+        [await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration"), await label.getAttribute("class"), await label.locator("title").textContent()])
+    same("the pointer over it is a hand; the hint has o now", ["pointer", "Shift whole line · TAB label · f file · o open"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
+    await key(page, "Tab")
+    await page.locator("#dialog-input").fill("")
+    await key(page, "Enter")
+    same("the label emptied: the line shows the file's name, underlined", ["", "egstagram.json", "underline"], [(await line()).label, await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration")])
+    await key(page, "f")
+    same("f again: filled with the path", "egstagram.json", await page.locator("#dialog-input").inputValue())
+    await key(page, "Escape")
+
+    // opening it: o, or a shift click on the label. The terminal with emacs is a stub here: nothing opens
+    const target = path.join(dir, "egstagram.json")
+    await key(page, "o")
+    same("o: the opener is run with the file (from the diagrams directory: never saved), and the page is told", [[target], `opened ${target}`], [await opened_files(1), await last_toast()])
+    const before_click = await state()
+    await click_label(["Shift"])
+    same("a shift click on the label: opened again", [target, target], await opened_files(2))
+    same("the shift click changed nothing else (no toggle of the selection)", [before_click.canvas.selected, before_click.history], [(await state()).canvas.selected, (await state()).history])
+    await click_at(page, 1500, 100)
+    await click_label()
+    await page.waitForTimeout(300)
+    same("a plain click on the label selects its line and opens nothing", [[2], 2], [(await state()).canvas.selected, stub_lines("opener").length])
+    await page.waitForTimeout(450)   // not the first press of a double click
+    await key(page, "f")
+    await page.locator("#dialog-input").fill("nowhere/gone.txt")
+    await key(page, "Enter")
+    await key(page, "o")
+    await page.waitForTimeout(300)
+    same("o on a file that is not there: told, nothing is run", [`no such file: ${path.join(dir, "nowhere", "gone.txt")}`, 1, 2],
+        [await last_toast(), await count(".toast.danger"), stub_lines("opener").length])
+    await key(page, "Control+z")
+    same("undo: it points at the file again", "egstagram.json", (await line()).file)
+
+    // pictures of the snapshot shown: C-e and C-S-e, or the buttons. Chrome is a stub here (a blank png of the size asked)
+    {
+        const before = await state()
+        const paper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())
+        const png_file = path.join(dir, "exports", "untitled.snapshot_0.png")
+        const svg_file = path.join(dir, "exports", "untitled.snapshot_0.svg")
+        await key(page, "Control+Shift+e")
+        same("C-S-e: an svg under exports/, and the page is told where", [true, `exported ${svg_file}`, 1], [fs.existsSync(svg_file), await last_toast(), await count(".toast.done")])
+        const svg = fs.readFileSync(svg_file, "utf8")
+        same("the svg: the page's size, the font inside it, the theme's paper, text as text, the link underlined, nothing of the application",
+            [true, 2, true, true, true, false, false],
+            [svg.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"><style>@font-face`), svg.split("@font-face").length - 1,
+                svg.includes(`<rect x="0" y="0" width="100%" height="100%" fill="${paper}"/>`), /<text class="dg-text"[^>]*>egstagram\.json<\/text>/.test(svg), svg.includes(`text-decoration="underline"`),
+                svg.includes(`class="hit"`), svg.includes("data-id")])
+        await key(page, "Control+e")
+        const png = fs.readFileSync(png_file)
+        same("C-e: a png under exports/, 1600 x 900, and the page is told where", ["89504e470d0a1a0a", 1600, 900, `exported ${png_file}`],
+            [png.subarray(0, 8).toString("hex"), png.readUInt32BE(16), png.readUInt32BE(20), await last_toast()])
+        const runs = stub_lines("chrome")
+        same("the png is chrome's picture of that same svg, headless, cut to the page's size (its window is higher than the page)", [1, true, true, svg],
+            [runs.length, runs[0].args.includes("--headless=new"), runs[0].w === 1600 && runs[0].h > 900, runs[0].svg])
+        fs.rmSync(png_file)
+        fs.rmSync(svg_file)
+        await page.locator(`[data-cmd="export-png"]`).click()
+        await idle(page)
+        await page.locator(`[data-cmd="export-svg"]`).click()
+        await idle(page)
+        same("the PNG and SVG buttons do the same", [true, true, ["untitled.snapshot_0.png", "untitled.snapshot_0.svg"]], [fs.existsSync(png_file), fs.existsSync(svg_file), fs.readdirSync(path.join(dir, "exports")).sort()])
+        const after = await state()
+        same("an export is no step: the diagram, its history and its dirt are as they were", [before.canvas, before.history, before.file], [after.canvas, after.history, after.file])
+    }
+
+    // TAB on a text is still its editor
+    await key(page, "t")
+    await click_at(page, 300, 780)
+    await page.keyboard.type("note")
+    await key(page, "Enter")
+    await key(page, "v")
+    await click_at(page, 320, 780)
+    await key(page, "Tab")
+    same("TAB on a text: its editor, not a dialog", [true, null, "note"], [await page.locator("#text-editor").isVisible(), (await gui()).dialog, await page.locator("#text-editor").inputValue()])
+    await key(page, "Escape")
+    await key(page, "f")
+    same("f on a text: nothing (the line's keys are the line's)", null, (await gui()).dialog)
+
+    // a file keeps its palette: one saved with two colors opens with two. Its dashed line ends in a whole dash
+    {
+        const P = (x, y) => ({ x, y })
+        const l = (id, y, more) => ({ id, type: "line", p0: P(100, y), c1: P(200, y), c2: P(300, y), p3: P(400, y), color: "#000000", width: 6, kickback: false, dashed: false, label: "", label_off: null, from_box: null, to_box: null, file: null, ...more })
+        fs.writeFileSync(path.join(dir, "two_colors.json"), JSON.stringify({ format: "diagrammer", version: 2, page: { w: 1600, h: 900 }, palette: ["#000000", "#ffffff"], current: 0, snap_counter: 1, next_id: 3,
+            snapshots: [{ id: 0, name: "snapshot_0", elements: [l(1, 700, { dashed: true }), l(2, 400, { kickback: true })] }] }))
+        await key(page, "Control+o")
+        await key(page, "Enter")   // discard
+        await page.keyboard.type("two_colors")
+        await key(page, "Enter")
+        const s = await state()
+        same("a file with two colors opens with two", ["two_colors", ["#000000", "#ffffff"], 2], [s.file.name, s.palette.colors, await count(".swatch")])
+        const stroke = page.locator(`#diagram g.el[data-id="1"] path:not(.halo):not(.hit)`).first()
+        same("a dashed line: dashes of 4 and gaps of 3 widths, shifted so that a whole dash ends under the head", ["24 18", "21"], [await stroke.getAttribute("stroke-dasharray"), await stroke.getAttribute("stroke-dashoffset")])
+        const kick = await page.locator(`#diagram g.el[data-id="2"] path:not(.hit)`).evaluateAll(els => els.map(el => `${el.getAttribute("class") ?? ""}:${el.getAttribute("d").split("L").length}`))
+        same("a kickback: its stroke and its small open head, each over its edge; still no polygon", [["halo:1", "halo:3", "halo:2", "halo:3", ":1", ":3", ":2", ":3"], 0], [kick, await count("polygon")])
+        await key(page, "Alt+n")
+        same("and a new diagram after it has the ten again", 10, await count(".swatch"))
+    }
 }
 
 same("no page error and no console error", [], errors)

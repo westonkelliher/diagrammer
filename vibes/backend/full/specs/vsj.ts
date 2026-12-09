@@ -37,6 +37,7 @@ type FileBar = {
 };
 // @component FileBar
 // .name in mono, a dot when .dirty; buttons New, Open, Save as, Save (the one primary button)
+// +inc3: and two more, PNG and SVG, under the word "export": each sends export with its format
 
 type HistoryBar = {
     can_undo: boolean,
@@ -71,7 +72,7 @@ type PaletteBar = {
     ],
 };
 // @component PaletteBar
-// swatches, the one equal to .current marked
+// swatches in rows of two, as many rows as it takes (a new diagram has ten colors, a file any number), the one equal to .current marked
 
 type Tool = "move" | "box" | "text" | "line" | "brush";
 type ToolBar = {
@@ -88,12 +89,14 @@ type Canvas = {
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
     _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "set_label", "move_label", "toggle_kickback", "step_width",   // +inc1
-        "open_pointed_file",   // +inc3
+        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "move_label", "toggle_kickback", "step_width",   // +inc1
+        "swing_line", "set_label", "set_file", "open_pointed_file",   // +inc3
     ],
 };
 // @component Canvas
 // a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
+// +inc3: with Shift down and exactly one line selected, only the handles of its two ends are drawn: a drag of one sends swing_line (specs/gui.ts), and the status bar says so
+// +inc3: a line of .elements carries file. A line that points at a file has its label underlined and a hand over it (Render: the label's group has the class "file" and a <title> with the path); a shift click on it sends open_pointed_file, a plain click selects the line as before
 // +inc2: a line of .elements carries from_box and to_box: the handle of an end that is on a box is drawn filled, and while an end is being placed the box it would land on is outlined (the page's copy of Links)
 
 type EditPane = {   // +inc1
@@ -142,8 +145,8 @@ var base: Vsj = {
     ] },
     tools: { tool: "move", _events: ["take_tool"] },
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "set_label", "move_label", "toggle_kickback", "step_width",   // +inc1
-        "open_pointed_file",   // +inc3
+        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "move_label", "toggle_kickback", "step_width",   // +inc1
+        "swing_line", "set_label", "set_file", "open_pointed_file",   // +inc3
     ] },
     edit_pane: { title: "", fields: [], _events: ["set_prop"] },   // +inc1
     diagrams: { dir: "", files: [] },

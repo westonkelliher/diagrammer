@@ -37,13 +37,13 @@ Diagram.snapshots
 Diagram.current_snapshot
 > 0
 Diagram.palette
-> ["#000000", "#ffffff"]
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
 Diagram.page
 > {"w": 1600, "h": 900}
 
 # its file text is that of an empty version 2 file
 Diagram.file_text
-> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"
 
 # a picture of a snapshot answers; of one that is not there, not
 Diagram.snapshot_svg {"id": 0}

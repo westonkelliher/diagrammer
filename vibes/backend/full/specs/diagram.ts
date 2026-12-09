@@ -15,7 +15,8 @@ import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke } from "./shapes.js";
 import { type SnapshotId, type SnapshotInfo, type DocState } from "./doc.js";
 import { type SelectMode } from "./selection.js";
-import { type PropName, type PropValue, type Field } from "./doc.js";   // +inc1
+import { type PropName, type PropValue } from "./doc.js";   // +inc3
+import { type Field } from "./doc.js";   // +inc1
 
 /*** datashapes ***/
 // the fixture helper: a pure helper file, modules/fixture.ts, not a module. read(path, hash) gives the JSON value in the file at <path>, as though its
@@ -43,7 +44,8 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
-/* @expose Doc.fields Doc.prop_fits Doc.can_delete_snapshot Doc.can_remove_color */   // +inc1
+/* @expose Doc.fields Doc.can_delete_snapshot Doc.can_remove_color */   // +inc1
+/* @expose Doc.prop_fits */   // +inc3
 /* @expose Doc.can_connect */   // +inc4
 
 /*** protos ***/
@@ -152,11 +154,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** +inc1 (dropped): properties, labels, copies, palette, snapshot rename and delete, recovery **/
-
-    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
-    /* .effect: Doc.set_prop; recorded as "set <prop>" */
-    /* .errors: what Doc.set_prop refuses */
+    /** +inc1 (dropped): labels moved, copies, palette, snapshot rename and delete, recovery **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: Doc.move_label; recorded as "move label" */
@@ -202,11 +200,21 @@ interface _interface {
     /* .effect: as load_diagram of the diagram inside the recovery file, but path and dirty become the file's: unsaved work is back as it was, without its history */
     /* .errors: what the fixture helper refuses; the file is not a recovery file holding a diagram */
 
-    /** +inc3: export **/
+    /** +inc3: properties, a whole line dragged by one end, export **/
+
+    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
+    /* .effect: Doc.set_prop; recorded as "set <prop>" ("set label", "set file"). The selection stays as it was. When every one of the elements already had that value nothing changed, and nothing is recorded */
+    /* .details: was +inc1's, behind its edit pane. The one step that changes a property: Gui.set_label and set_file are over it, and an LLM's set (+inc4) */
+    /* .errors: what Doc.set_prop refuses */
+
+    swing_line(id: ElementId, end: "p0" | "p3", to: Point);
+    /* .effect: Doc.swing_line; recorded as "swing line": one step, whatever of the line changed. The selection stays as it was. A line that came out as it was (Shapes.swung: <to> on its other end) is no step */
+    /* .errors: what Doc.swing_line refuses */
 
     export_svg(snapshot: SnapshotId, paper: Hex): string;
-    /* .returns: the snapshot as a whole SVG document (Render.document_svg, Doc.page) */
-    /* .errors: no snapshot <snapshot> */
+    /* .returns: the picture of the snapshot <snapshot> as a whole SVG document, for a file: Render.document_svg of its elements, the size of the page (Doc.page), on <paper> */
+    /* .details: the whole page, whatever is drawn on it and wherever, so every snapshot of a diagram is exported in the same frame. Nothing of the application is in it: no selection, no handles. <paper> is the caller's: the document holds no paper color (the page's is in its theme file, and the vsj carries none), so the page sends the one it shows, and the picture is what is on screen. A yld: exporting is no step and changes nothing */
+    /* .errors: no snapshot <snapshot>; <paper> is not a Hex */
 
     /** +inc4: for an LLM **/
 

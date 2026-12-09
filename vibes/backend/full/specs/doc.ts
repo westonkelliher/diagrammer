@@ -4,8 +4,9 @@
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
 
 /**** Doc ****/
-/* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", a palette of black and white, a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
+/* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", the starting palette of ten colors (state.palette), a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
 // +inc1: it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line)
+// +inc3: properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM's set, +inc4, uses all of it). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
 // +inc2: lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end lies on no box (it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
 import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke, type Size } from "./shapes.js";
@@ -16,8 +17,8 @@ type SnapshotInfo = { id: SnapshotId, name: string };
 type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number };   // the row of snapshots: state.order, names, current, counter
 type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };   // the elements of every snapshot: state.by_snapshot, next_id
 type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
-type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "text" | "size" | "bold" | "label" | "kickback" | "file";   // +inc1
-type PropValue = string | number | boolean | null;   // +inc1
+type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "size" | "bold" | "label" | "kickback" | "file";   // +inc3
+type PropValue = string | number | boolean | null;   // +inc3
 type Field = {   // +inc1
     prop: PropName,   // +inc1
     kind: "color" | "number" | "enum" | "bool" | "text" | "string" | "path",   // which control the edit pane draws  // +inc1
@@ -29,7 +30,10 @@ type Field = {   // +inc1
 
 /*** state ***/
 var page: Size = { w: 1600, h: 900 };
-var palette: Hex[] = ["#000000", "#ffffff"];   // diagram content, not a color of the application: it is not in the theme file
+var palette: Hex[] = ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"];
+// the starting palette: black, white, gray, red, orange, green, blue, purple, then two light ones for filling (yellow, blue). Diagram content, not a color of the application: it is not in the theme file.
+// 09-Dec weston: "add some more colors to the default set" (it was black and white; nothing in the window edits a palette since +inc1 was dropped). Black and white stay first, so the color in hand at first and the keys 1 and 2 are as they were; ten, because the page has ten color keys (1 to 9, 0).
+// A diagram has its palette in its file: one saved with black and white opens with black and white, and no load changes a palette
 // the row of snapshots
 var order: SnapshotId[] = [0];
 var names: Record<SnapshotId, string> = { 0: "snapshot_0" };
@@ -67,6 +71,7 @@ interface _interface {
     add_line(p0: Point, p3: Point, color: Hex);
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
     /* .details: both its ends are looked up (Links.linked): each is on the topmost box it lies on, or free. Both may be on one box */   // +inc2
+    /* .details: it points at no file (file null) */   // +inc3
 
     add_brush(points: Stroke, color: Hex);
     /* .effect: adds a brush stroke of Shapes.simplified(<points>), with the next id: width draw_width. last_added becomes its id */
@@ -110,29 +115,22 @@ interface _interface {
     /** the whole document **/
 
     reset();
-    /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", black and white, ids from 1, last_added [] */
+    /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", the starting palette, ids from 1, last_added [] */
 
     set_state(state: DocState);
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
+    /* .details: a line's file is part of being a whole line: null, or a string that is not blank */   // +inc3
     /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end that lies on a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */   // +inc2
 
     get_state(): DocState;
     /* .returns: a copy of the whole document */
 
-    /** +inc1 (dropped): properties, labels, copies, palette, snapshot rename and delete **/
-
-    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
-    /* .effect: sets <prop> on those of <ids> whose type has it, to <value> as it is stored: a number clamped to the property's min and max, anything else as given */
-    /* .errors: one of <ids> is not in the current snapshot; none of them has <prop>; prop_fits(<prop>, <value>) is false */
+    /** +inc1 (dropped): the edit pane's fields, labels moved, palette, snapshot rename and delete **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: the label_off of the line <id> becomes <off> */
     /* .errors: <id> is not a line of the current snapshot */
-
-    put_copies(elements: Element[], dx: number, dy: number);
-    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
-    /* .errors: <elements> is empty; one of them is not a whole element of its type */
 
     rename_snapshot(id: SnapshotId, name: string);
     /* .effect: the name of <id> becomes <name> */
@@ -158,9 +156,6 @@ interface _interface {
     /* .returns: one Field per property that every one of the elements <ids> of the current snapshot has, in the table's order; [] for no ids */
     /* .errors: one of <ids> is not in the current snapshot */
 
-    prop_fits(prop: PropName, value: PropValue): boolean;
-    /* .returns: whether <value> is of the kind of <prop>: a finite number, one of the options, a boolean, a string (file also takes null). What a caller asks before set_prop, to tell the user and not err */
-
     can_delete_snapshot(): boolean;
     /* .returns: whether there is more than one snapshot */
 
@@ -173,7 +168,27 @@ interface _interface {
     /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end that lies on a box is on it. An end that is on a box stays on it */
     /* .details: for a document that has just come from a file (Diagram.load_diagram, after set_state): a version 1 file and a file the core wrote have every end free (specs/format.ts), so every end is looked up; a file written since has nothing to look up, and loads as it was saved. The verbs above keep the lines right themselves, in the current snapshot */
 
+    /** +inc3: properties (the table is in the description); a whole line dragged by one end **/
+
+    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
+    /* .effect: sets <prop> on those of the elements <ids> whose type has it, to <value> as it is stored: a number is kept within the property's range (width 30 is stored as 24), anything else is stored as given. The others of <ids> are left as they are */
+    /* .details: nothing else of an element changes: a line given a label keeps its label_off, a line given a file keeps its label */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; none of them has <prop>; prop_fits(<prop>, <value>) is false */
+
+    prop_fits(prop: PropName, value: PropValue): boolean;
+    /* .returns: whether <value> is of the kind of <prop>, by the table: a Hex; a finite number (of any size: set_prop keeps it in range); one of the three fills; a boolean; a string; for file, null or a string that is not blank. What a caller asks before set_prop, to tell the user and not err */
+    /* .errors: <prop> is not a PropName */
+
+    swing_line(id: ElementId, end: "p0" | "p3", to: Point);
+    /* .effect: the line <id> becomes Shapes.swung(line, <end>, <to>): <end> is at <to>, the other end where it was, the curve between them turned and scaled as a whole. <end> is looked up afresh where it is put, as set_line_point does (Links.linked with it): it leaves its box, stays on it, or lands on another. The other end is not touched: it stays on its box, or free */
+    /* .errors: <id> is not a line of the current snapshot; <end> is neither "p0" nor "p3" */
+
     /** +inc4: for an LLM **/
+
+    put_copies(elements: Element[], dx: number, dy: number);
+    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
+    /* .details: was +inc1's (paste, duplicate). Kept for Diagram.load_element alone, which an LLM uses */
+    /* .errors: <elements> is empty; one of them is not a whole element of its type */
 
     connect(from: ElementId, to: ElementId, color: Hex);
     /* .effect: adds a straight line from the box <from> to the box <to> (Links.route), on them from the start */

@@ -49,7 +49,7 @@ Gui.take_tool {"tool": "line"}
 Gui.new_diagram
 Gui.get_full_vsj
 > {"file": {"name": null, "path": null, "dirty": false}, "history": {"can_undo": false}, "snapshots": {"order": [0], "current": 0},
-> "palette": {"colors": ["#000000", "#ffffff"], "current": "#000000"}, "tools": {"tool": "move"}, "canvas": {"order": [], "selected": []}}
+> "palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#000000"}, "tools": {"tool": "move"}, "canvas": {"order": [], "selected": []}}
 
 # save without a file yet: told, nothing is sent
 Gui.save

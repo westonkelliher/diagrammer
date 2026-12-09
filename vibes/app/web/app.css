@@ -26,6 +26,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
 .dot.dirty { background: var(--pending); }
 .history { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.export { display: inline-flex; align-items: center; gap: 10px; margin-left: 6px; }
 
 /* ---- buttons ---- */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border: none; border-radius: 10px;
@@ -47,6 +48,8 @@ button, input, textarea { font: inherit; color: inherit; }
 /* ---- hotkey badges ---- */
 .badge { font: 700 10px/1 var(--mono); text-transform: none; letter-spacing: 0; color: var(--hotkey); background: var(--hotkeyBg); border-radius: 4px; padding: 2px 4px; white-space: nowrap; pointer-events: none; }
 .badge.corner { position: absolute; top: -6px; right: -6px; z-index: 1; }
+/* a key that is held, while it is held (Shift, in the status bar) */
+.badge.on { color: var(--hotkeyBg); background: var(--hotkey); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hotkey) 35%, transparent); }
 
 /* ---- snapshots ---- */
 .snapstrip { flex: none; display: flex; gap: 12px; padding: 12px 16px 10px; overflow-x: auto; overflow-y: hidden; align-items: flex-start; }
@@ -61,7 +64,9 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---- main ---- */
 .main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 12px 12px; }
-.sidebar { flex: none; width: 76px; display: flex; flex-direction: column; gap: 12px; }
+/* the rail scrolls when the window is too low for it (ten colors and five tools, or a file with more colors) */
+.sidebar { flex: none; width: 76px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 3px; }
+.sidebar > .panel { flex: none; }
 .palette { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; }
 .swatch { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(var(--checkA) 0 25%, var(--checkB) 0 50%) 0 0 / 8px 8px; }
 .swatch { position: relative; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--border); cursor: pointer; padding: 0; }
@@ -86,6 +91,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .halo-text { stroke: var(--pageHalo); paint-order: stroke; stroke-linejoin: round; }
 .label-bg { fill: var(--page); }
 .dg-text { font-family: 'DM Sans', sans-serif; white-space: pre; }
+/* the label of a line that points at a file is a link (shift click opens it) */
+.el.lbl.file { cursor: pointer; }
 /* ---- svg classes (what the application lays over it) ---- */
 .sel-box { fill: none; stroke: var(--select); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
 .marquee { fill: var(--selectFill); stroke: var(--select); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -104,6 +111,7 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---- status bar ---- */
 .status { flex: none; height: 26px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--surface); font: 11px var(--mono); color: var(--textDim); white-space: nowrap; }
+#status-hint { color: var(--text); }
 .chip { font: 700 11px var(--mono); padding: 1px 6px; border-radius: 6px; color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
 .chip.na { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .chip.ctx-grab, .chip.ctx-text-edit, .chip.ctx-dialog { color: var(--pending); background: color-mix(in srgb, var(--pending) 16%, transparent); }

@@ -7,8 +7,10 @@
 // Lines know their boxes: a line carries the box each of its ends is on (from_box, to_box), and Doc
 // keeps the two right with Links inside the verb that changes a box or a line. "The lines are linked
 // again" (relinked): every line of the snapshot becomes Links.linked(line, [], its boxes).
-import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
-import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, state_problem, canon_state, canon_row } from "./checks.ts"
+// Properties: set_prop is the one way to change a property of an element once it is drawn; the
+// table (PROPS) says which types have a property and what fits it.
+import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isBool, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
+import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, isFileOrNull, state_problem, canon_state, canon_row } from "./checks.ts"
 import { is_hex } from "./color.ts"
 import { _module as Shapes } from "./_shapes.ts"
 import { _module as Links } from "./_links.ts"
@@ -22,10 +24,12 @@ export type SnapshotInfo = { id: SnapshotId, name: string };
 export type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number };   // the row of snapshots: state.order, names, current, counter
 export type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };   // the elements of every snapshot: state.by_snapshot, next_id
 export type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
+export type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "size" | "bold" | "label" | "kickback" | "file";
+export type PropValue = string | number | boolean | null;
 
 // -- state -- //
 var page: Size = { w: PAGE_W, h: PAGE_H };
-var palette: Hex[] = [...NEW_PALETTE];   // diagram content, not a color of the application: it is not in the theme file
+var palette: Hex[] = [...NEW_PALETTE];   // the starting palette of ten colors (checks.ts). Diagram content, not a color of the application: it is not in the theme file
 // the row of snapshots
 var order: SnapshotId[] = [0];
 var names: Record<SnapshotId, string> = { 0: "snapshot_0" };
@@ -41,6 +45,28 @@ var text_size: number = TEXT_SIZE;
 var box_radius: number = BOX_RADIUS;
 
 // -- helpers -- //
+// the properties table: which element types have a property, whether a value is of its kind, and
+// for a number the range set_prop keeps it within
+type Prop = { types: string[], fits: (value: unknown) => boolean, range: [number, number] | null }
+const PROPS: Record<PropName, Prop> = {
+    color: { types: ["box", "text", "line", "brush"], fits: is_hex, range: null },
+    width: { types: ["box", "line", "brush"], fits: isNum, range: [1, 24] },
+    fill: { types: ["box"], fits: x => x === "none" || x === "tint" || x === "solid", range: null },
+    radius: { types: ["box"], fits: isNum, range: [0, 60] },
+    dashed: { types: ["box", "line"], fits: isBool, range: null },
+    size: { types: ["text"], fits: isNum, range: [8, 120] },
+    bold: { types: ["text"], fits: isBool, range: null },
+    label: { types: ["line"], fits: isStr, range: null },
+    kickback: { types: ["line"], fits: isBool, range: null },
+    file: { types: ["line"], fits: isFileOrNull, range: null },
+}
+
+// pure: the row of the table for <prop>; null when <prop> is no PropName
+function prop_of(prop: unknown): Prop | null {
+    if (!isStr(prop) || !Object.hasOwn(PROPS, prop)) return null
+    return PROPS[prop as PropName]
+}
+
 // reads state: the place of the element <id> in the current snapshot's list, or -1
 function place_of(id: unknown): number {
     const list = by_snapshot[current]
@@ -155,6 +181,9 @@ interface _interface {
     set_state(args: { state: DocState }): MutResult;
     get_state(args: null): YldResult<DocState>;
     link_free_ends(args: null): MutResult;
+    set_prop(args: { ids: ElementId[], prop: PropName, value: PropValue }): MutResult;
+    prop_fits(args: { prop: PropName, value: PropValue }): YldResult<boolean>;
+    swing_line(args: { id: ElementId, end: "p0" | "p3", to: Point }): MutResult;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -171,6 +200,7 @@ interface _interface {
 export const _muts = [
     "add_box", "add_text", "add_line", "add_brush", "move", "resize_box", "set_line_point", "set_text", "remove",
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
+    "set_prop", "swing_line",
 ];
 
 export const _module: _interface = {
@@ -225,7 +255,7 @@ export const _module: _interface = {
             line: {
                 id: next_id, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3,
                 color: args.color, width: draw_width, kickback: false, dashed: false, label: "", label_off: null,
-                from_box: null, to_box: null,
+                from_box: null, to_box: null, file: null,
             },
             afresh: ["p0", "p3"],
             boxes: boxes_of(by_snapshot[current]),
@@ -236,6 +266,7 @@ export const _module: _interface = {
     },
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
     /* .details: both its ends are looked up (Links.linked): each is on the topmost box it lies on, or free. Both may be on one box */
+    /* .details: it points at no file (file null) */
 
     add_brush(args: { points: Stroke, color: Hex }): MutResult {
         if (!isObj(args) || !isStroke(args.points)) return err("add_brush: points must be a list of [x, y]")
@@ -406,7 +437,7 @@ export const _module: _interface = {
         })
         return OK
     },
-    /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", black and white, ids from 1, last_added [] */
+    /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", the starting palette, ids from 1, last_added [] */
 
     set_state(args: { state: DocState }): MutResult {
         if (!isObj(args)) return err("set_state: args must be { state }")
@@ -418,6 +449,7 @@ export const _module: _interface = {
     },
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
+    /* .details: a line's file is part of being a whole line: null, or a string that is not blank */
     /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end that lies on a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
 
     get_state(args: null): YldResult<DocState> {
@@ -445,6 +477,59 @@ export const _module: _interface = {
     },
     /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end that lies on a box is on it. An end that is on a box stays on it */
     /* .details: for a document that has just come from a file (Diagram.load_diagram, after set_state): a version 1 file and a file the core wrote have every end free (specs/format.ts), so every end is looked up; a file written since has nothing to look up, and loads as it was saved. The verbs above keep the lines right themselves, in the current snapshot */
+
+    /** properties (the table is PROPS); a whole line dragged by one end **/
+
+    set_prop(args: { ids: ElementId[], prop: PropName, value: PropValue }): MutResult {
+        if (!isObj(args) || !isIdList(args.ids)) return err("set_prop: ids must be a list of element ids")
+        if (args.ids.length === 0) return err("set_prop: ids is empty")
+        const missing = first_missing(args.ids)
+        if (missing !== null) return err(`set_prop: no element ${missing} in the current snapshot`)
+        const fits = _module.prop_fits({ prop: args.prop, value: args.value })
+        if (isErr(fits)) return fits
+        if (!val(fits)) return err(`set_prop: ${JSON.stringify(args.value)} does not fit ${args.prop}`)
+        const prop = PROPS[args.prop]
+        const list = by_snapshot[current]
+        if (!args.ids.some(id => prop.types.includes(list[place_of(id)].type))) return err(`set_prop: none of the elements has ${args.prop}`)
+        // as it is stored: a number is kept within the property's range
+        let value = args.value
+        if (prop.range !== null && isNum(value)) value = Math.min(prop.range[1], Math.max(prop.range[0], value))
+        for (const id of args.ids) {
+            const el = list[place_of(id)]
+            if (!prop.types.includes(el.type)) continue;
+            (el as Record<string, unknown>)[args.prop] = value
+        }
+        return OK
+    },
+    /* .effect: sets <prop> on those of the elements <ids> whose type has it, to <value> as it is stored: a number is kept within the property's range (width 30 is stored as 24), anything else is stored as given. The others of <ids> are left as they are */
+    /* .details: nothing else of an element changes: a line given a label keeps its label_off, a line given a file keeps its label */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; none of them has <prop>; prop_fits(<prop>, <value>) is false */
+
+    prop_fits(args: { prop: PropName, value: PropValue }): YldResult<boolean> {
+        if (!isObj(args)) return err("prop_fits: args must be { prop, value }")
+        const prop = prop_of(args.prop)
+        if (prop === null) return err(`prop_fits: no such property: ${JSON.stringify(args.prop)}`)
+        return ok(prop.fits(args.value))
+    },
+    /* .returns: whether <value> is of the kind of <prop>, by the table: a Hex; a finite number (of any size: set_prop keeps it in range); one of the three fills; a boolean; a string; for file, null or a string that is not blank. What a caller asks before set_prop, to tell the user and not err */
+    /* .errors: <prop> is not a PropName */
+
+    swing_line(args: { id: ElementId, end: "p0" | "p3", to: Point }): MutResult {
+        if (!isObj(args)) return err("swing_line: args must be { id, end, to }")
+        const place = place_of_type("swing_line", args.id, "line")
+        if (isErr(place)) return place
+        const line = by_snapshot[current][val(place)]
+        if (line.type !== "line") return err(`swing_line: ${args.id} is not a line of the current snapshot`)
+        const swung = Shapes.swung({ line, end: args.end, to: args.to })
+        if (isErr(swung)) return swung
+        // the end the user has just put somewhere is looked up there; the other end is not touched
+        const linked = Links.linked({ line: val(swung), afresh: [args.end], boxes: boxes_of(by_snapshot[current]) })
+        if (isErr(linked)) return linked
+        by_snapshot[current][val(place)] = val(linked)
+        return OK
+    },
+    /* .effect: the line <id> becomes Shapes.swung(line, <end>, <to>): <end> is at <to>, the other end where it was, the curve between them turned and scaled as a whole. <end> is looked up afresh where it is put, as set_line_point does (Links.linked with it): it leaves its box, stays on it, or lands on another. The other end is not touched: it stays on its box, or free */
+    /* .errors: <id> is not a line of the current snapshot; <end> is neither "p0" nor "p3" */
 
     /** reading **/
 

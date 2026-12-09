@@ -10,7 +10,7 @@ import type { Vsj, DgElement, DiagramFileInfo } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { shown_elements, landing_boxes, marquee_rect, NEW_ID } from "./gesture.ts"
+import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, NEW_ID } from "./gesture.ts"
 import { descriptions } from "./commands.ts"
 
 function part(id: string): HTMLElement {
@@ -81,6 +81,11 @@ function draw_header(vsj: Vsj) {
     html += `<button class="btn btn-secondary btn-small" data-cmd="open">Open${badge("open", true)}</button>`
     html += `<button class="btn btn-secondary btn-small" data-cmd="save-as">Save as${badge("save-as", true)}</button>`
     html += `<button class="btn btn-primary btn-small" data-cmd="save">Save${badge("save", true)}</button>`
+    // the snapshot shown as a picture: the whole page, as the canvas shows it
+    html += `<span class="export"><span class="label">export</span>`
+    html += `<button class="btn btn-secondary btn-small" data-cmd="export-png" title="the snapshot shown, as a png picture">PNG${badge("export-png", true)}</button>`
+    html += `<button class="btn btn-secondary btn-small" data-cmd="export-svg" title="the snapshot shown, as an svg picture">SVG${badge("export-svg", true)}</button>`
+    html += `</span>`
     html += `<button class="icon-btn" data-cmd="toggle-theme" title="theme">${ICON_THEME}${badge("toggle-theme", true)}</button>`
     html += `<button class="icon-btn" data-cmd="toggle-keybinds" title="keybinds">?${badge("toggle-keybinds", true)}</button>`
     set_html(part("header"), html)
@@ -153,7 +158,8 @@ function draw_tools(vsj: Vsj) {
 // -- canvas -- //
 // what the application lays over the diagram: an outline round the box an end that is being placed would land
 // on, a dashed box round each selected element, the handles of one selected box or line (the handle of an end
-// that is on a box is filled: class on), the marquee. <elements> are the shown ones, so all of it follows a drag
+// that is on a box is filled: class on), the marquee. <elements> are the shown ones, so all of it follows a drag.
+// With Shift held a line shows only the handles of its two ends: a drag of one takes the whole line (swing_line)
 function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
     let out = ""
     const landing = landing_boxes(vsj, gui)
@@ -173,18 +179,26 @@ function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
         let pad = 6
         if (el.type !== "text") pad += el.width / 2
         out += `<rect class="sel-box" x="${b.x - pad}" y="${b.y - pad}" width="${b.w + pad * 2}" height="${b.h + pad * 2}" rx="4"/>`
-        if (el.type === "line" && el.label !== "") {
-            const l = val_of(Shapes.line_geom({ line: el })).label_box
-            out += `<rect class="sel-box" x="${l.x - 4}" y="${l.y - 4}" width="${l.w + 8}" height="${l.h + 8}" rx="4"/>`
+        if (el.type === "line") {
+            // its label, when one is drawn: the line's own, or the name of the file it points at
+            const geom = val_of(Shapes.line_geom({ line: el }))
+            if (geom.label_text !== "") {
+                const l = geom.label_box
+                out += `<rect class="sel-box" x="${l.x - 4}" y="${l.y - 4}" width="${l.w + 8}" height="${l.h + 8}" rx="4"/>`
+            }
         }
     }
     if (selected.length === 1 && vsj.canvas.selected.length === 1 && vsj.tools.tool === "move" && gui.grab === null && gui.typing === null) {
         const el = selected[0]
         if (el.type === "line") {
-            out += `<line class="handle-guide" x1="${el.p0.x}" y1="${el.p0.y}" x2="${el.c1.x}" y2="${el.c1.y}"/>`
-            out += `<line class="handle-guide" x1="${el.p3.x}" y1="${el.p3.y}" x2="${el.c2.x}" y2="${el.c2.y}"/>`
-            out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c1" cx="${el.c1.x}" cy="${el.c1.y}" r="6"/>`
-            out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c2" cx="${el.c2.x}" cy="${el.c2.y}" r="6"/>`
+            // shift: only the ends can be taken (a control point that is being dragged already stays)
+            const bending = gui.drag !== null && gui.drag.kind === "handle" && !is_line_end(gui.drag.handle)
+            if (!gui.shift || bending) {
+                out += `<line class="handle-guide" x1="${el.p0.x}" y1="${el.p0.y}" x2="${el.c1.x}" y2="${el.c1.y}"/>`
+                out += `<line class="handle-guide" x1="${el.p3.x}" y1="${el.p3.y}" x2="${el.c2.x}" y2="${el.c2.y}"/>`
+                out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c1" cx="${el.c1.x}" cy="${el.c1.y}" r="6"/>`
+                out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c2" cx="${el.c2.x}" cy="${el.c2.y}" r="6"/>`
+            }
             let p0_cls = "handle"
             if (el.from_box !== null) p0_cls += " on"
             let p3_cls = "handle"
@@ -290,6 +304,16 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     } else if (dialog.kind === "open") {
         shell = `<span class="label">open diagram</span><input id="dialog-input" class="input" placeholder="filter" spellcheck="false">`
             + `<div id="dialog-list" class="dlist inset"></div><span class="hint mono">${esc(vsj.diagrams.dir)}</span>` + dialog_buttons("Open", false)
+    } else if (dialog.kind === "label") {
+        shell = `<span class="label">line label</span><input id="dialog-input" class="input" placeholder="no label" spellcheck="false">`
+            + `<span class="hint">left empty, the line has no label of its own</span>` + dialog_buttons("Set", false)
+    } else if (dialog.kind === "file") {
+        // what a path that is not absolute is taken from: the folder of the diagram's file, the diagrams' folder before it has one
+        let base = "the diagrams folder"
+        if (vsj.file.path !== null) base = `<span class="mono">${esc(vsj.file.path.slice(0, Math.max(1, vsj.file.path.lastIndexOf("/"))))}</span>`
+        else if (vsj.diagrams.dir !== "") base = `<span class="mono">${esc(vsj.diagrams.dir)}</span>`
+        shell = `<span class="label">file the line points at</span><input id="dialog-input" class="input" placeholder="no file" spellcheck="false">`
+            + `<span class="hint">a path: absolute, from ~, or from ${base}. Left empty: no file</span>` + dialog_buttons("Set", false)
     } else {
         let what = "open another diagram"
         if (dialog.then === "new") what = "start a new diagram"
@@ -301,7 +325,7 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     const input = document.getElementById("dialog-input") as HTMLInputElement | null
     if (input !== null) {
         let value = dialog.filter
-        if (dialog.kind === "save") value = dialog.name
+        if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file") value = dialog.name
         if (input.value !== value) input.value = value
         if (rebuilt) {
             input.focus()
@@ -382,11 +406,20 @@ function draw_status(vsj: Vsj, gui: GuiState) {
     if (context === "grab") {
         let axis = ""
         if (gui.grab !== null && gui.grab.axis !== null) axis = ` (${gui.grab.axis} axis)`
-        hint = `grab${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`
+        hint = esc(`grab${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
     } else if (context === "text-edit") {
         hint = "RET done · S-RET new line · ESC done"
     } else if (gui.box_select_next) {
         hint = "drag to box-select"
+    } else if (context === "line") {
+        // one line is selected: the key that is held, not pressed (so no button can carry its badge), then the line's own keys
+        const line = selected_line(vsj)
+        if (gui.shift) {
+            hint = `<span class="badge on">Shift</span> whole line: drag an end`
+        } else {
+            hint = `<span class="badge">Shift</span> whole line · ${badge("edit-label", false)} label · ${badge("edit-file", false)} file`
+            if (line !== null && line.file !== null) hint += ` · ${badge("open-file", false)} open`
+        }
     }
     let key = "(no input)"
     if (gui.last_key !== null) {
@@ -398,7 +431,7 @@ function draw_status(vsj: Vsj, gui: GuiState) {
     html += `<span id="status-tool">tool: ${esc(vsj.tools.tool)}</span>`
     html += `<span id="status-selected">${vsj.canvas.selected.length} selected</span>`
     html += `<span id="status-key">${key}</span>`
-    html += `<span class="spacer"></span><span id="status-hint">${esc(hint)}</span>`
+    html += `<span class="spacer"></span><span id="status-hint">${hint}</span>`
     html += `<span>${badge("molten-toggle-pane", false)} keybinds</span>`
     set_html(part("status"), html)
 }

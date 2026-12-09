@@ -7,6 +7,10 @@
 // and main.js (marqueeHits, the handle rules). Text is measured in DM Sans, regular (400) and bold
 // (700), from a table of advance widths (dm_sans_widths.ts, generated from the vendored font files
 // by vibes/fonts/gen_widths.mjs), not by a browser. No kerning.
+// Since +3 all of a line's drawing is line_geom's: its head (an open chevron, as the line tool's
+// icon has), how far its stroke runs, its dashes and where its edge in the paper's color runs, so
+// Render works none of it out. Coordinates a proto works out (straight, moved, with_point, swung)
+// are rounded to one decimal; what it is given it gives back as given.
 import { type YldResult, ok, err, isErr, val, isObj, isStr, isBool, isNum, isPoint, isRect, copy } from "./_util.ts"
 import { element_problem, isStroke } from "./checks.ts"
 import { UNITS_PER_EM, REGULAR, BOLD } from "./dm_sans_widths.ts"
@@ -27,6 +31,7 @@ export type Line = {
     label_off: Point | null,    // the label's position from its anchor on the line; null: beside the line
     from_box: ElementId | null, // the id of the box p0 is on, a box of the line's own snapshot; null: that end is free (specs/links.ts)
     to_box: ElementId | null,   // the same for p3
+    file: string | null,        // the file on disk the line points at: a path as the user gave it, never blank; null: none
 };
 export type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
 export type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (checks.ts: element_problem)
@@ -34,11 +39,17 @@ export type Size = { w: number, h: number };
 export type LineGeom = {
     d: string,            // svg path data of the curve
     length: number,
-    head: Point[],        // the arrow head at p3: three points
-    head_len: number,     // 9 + width x 2.5
-    kickback: Point[],    // the small arrow going the other way, beside the line near p3: tail, tip; [] when the line has none or is too short (length under head_len + 30)
+    head: Point[],        // the arrow head at p3, an open chevron: one barb's end, the vertex, the other barb's end. The vertex is width / 2 back from p3 (the round tip of the stroke is at p3); each barb reaches 6 + width x 1.75 back and as far out to its side
+    head_len: number,     // 9 + width x 2.5: the size of the head; what the kickback arrow keeps clear of
+    shaft: number,        // how far along the curve, from p0, the line's stroke is drawn: to the head's vertex, length - width / 2, never under 0
+    dash: number[],       // the stroke's stroke-dasharray. Not dashed: [shaft, length + 10]. Dashed: [width x 4, width x 3]
+    dash_offset: number,  // its stroke-dashoffset. Not dashed: 0. Dashed: (width x 4 - shaft) modulo (width x 7): a dash ends at the vertex
+    kickback: Point[],    // the small arrow going the other way, beside the line near p3: tail, tip; [] when the line has none or is too short (length under head_len + 30 + width)
+    kickback_head: Point[],   // the kickback arrow's head, a chevron of three points as head is: its tip is kickback[1], its stroke max(1.5, width x 0.75); [] when kickback is []
+    edge: { from: number, to: number } | null,   // the stretch of the curve that has an edge in the paper's color, as lengths along it from p0: from 8 to shaft; null when shaft is not above 8
+    label_text: string,   // what the label shows: the line's label; when that is "" and the line points at a file, the last part of the file's path; "" when neither
     label_anchor: Point,  // where the label's connector meets the line: 40px before p3 along the line, never before the middle
-    label_box: Rect,      // the label's box, centered on its position: the anchor plus label_off, or 34px to the side of the line when label_off is null. w is the label's width at size 21 plus 16, h is 31
+    label_box: Rect,      // the label's box, centered on its position: the anchor plus label_off, or 34px to the side of the line when label_off is null. w is the width of label_text at size 21 plus 16, h is 31
 };
 
 // -- helpers (pure) -- //
@@ -48,6 +59,35 @@ const LABEL_H = 31             // LABEL_SIZE + 10
 const LABEL_BACK = 40          // the anchor is this far before p3 along the line
 const LABEL_ASIDE = 34         // a label with no label_off is this far to the side of the line
 const SIMPLIFY_TOLERANCE = 1.5
+const EDGE_FROM = 8            // a line's edge in the paper's color begins this far after p0: the start still touches what it is on
+const SWING_MIN = 1            // swung: an end put nearer than this to the other end changes nothing
+
+// a coordinate as the document keeps it: one decimal
+const r1 = (v: number): number => Math.round(v * 10) / 10
+
+// an open chevron (a line's arrow head, a kickback arrow's): one barb's end, the vertex, the other
+// barb's end. Its round tip is at <tip>, it points along the unit direction <dir>, its stroke is
+// <stroke> wide (so the vertex is stroke / 2 back from the tip) and each barb reaches <reach> back
+// from the vertex and <reach> out to its side: 45 degrees off the line, as the line tool's icon has
+function chevron(tip: Point, dir: Point, stroke: number, reach: number): Point[] {
+    const n = { x: -dir.y, y: dir.x }
+    const v = { x: tip.x - dir.x * stroke / 2, y: tip.y - dir.y * stroke / 2 }
+    return [
+        { x: v.x - (dir.x + n.x) * reach, y: v.y - (dir.y + n.y) * reach },
+        v,
+        { x: v.x - (dir.x - n.x) * reach, y: v.y - (dir.y - n.y) * reach },
+    ]
+}
+
+// what a line's label shows: its label; with none, the name of the file it points at (what
+// follows the last "/" of the path; the whole path when nothing does); "" when neither
+function label_text_of(line: Line): string {
+    if (line.label !== "") return line.label
+    if (line.file === null) return ""
+    const name = line.file.slice(line.file.lastIndexOf("/") + 1)
+    if (name === "") return line.file
+    return name
+}
 
 // a number as svg path data has it: two decimals
 const f = (n: number): number => Math.round(n * 100) / 100
@@ -71,10 +111,11 @@ function point_at_length(curve: Curve, s: number): YldResult<Point> {
 // the two points of a line's kickback arrow, tail then tip; [] when it has none or is too short
 function kickback_of(line: Line, curve: Curve, length: number, head_len: number): YldResult<Point[]> {
     if (!line.kickback) return ok([])
-    if (length < head_len + 30) return ok([])
+    if (length < head_len + 30 + line.width) return ok([])
     const off = 7 + line.width * 1.5
-    const k_len = Math.min(34, length * 0.4)
-    const s1 = length - head_len - 2
+    // from clear of the head's barb on that side, back by the smallest of 34, 0.4 of the line and what there is
+    const s1 = length - head_len - 2 - line.width
+    const k_len = Math.min(34, length * 0.4, s1)
     const s2 = s1 - k_len
     const t1 = Bezier.t_at_length({ curve, s: s1 })
     if (isErr(t1)) return t1
@@ -145,6 +186,7 @@ interface _interface {
     touches(args: { element: Element, rect: Rect }): YldResult<boolean>;
     text_width(args: { text: string, size: number, bold: boolean }): YldResult<number>;
     text_block(args: { text: string, size: number, bold: boolean }): YldResult<Size>;
+    swung(args: { line: Line, end: "p0" | "p3", to: Point }): YldResult<Line>;
 }
 
 export const _muts: string[] = [];
@@ -174,10 +216,27 @@ export const _module: _interface = {
             }
             return ok({ x: min_x, y: min_y, w: max_x - min_x, h: max_y - min_y })
         } else {
-            return Bezier.bounds({ curve: curve_of(el) })
+            const bounds = Bezier.bounds({ curve: curve_of(el) })
+            if (isErr(bounds)) return bounds
+            const geom = _module.line_geom({ line: el })
+            if (isErr(geom)) return geom
+            // a line of 1px or less has no head drawn
+            if (!(val(geom).length > 1)) return bounds
+            const b = val(bounds)
+            let min_x = b.x
+            let min_y = b.y
+            let max_x = b.x + b.w
+            let max_y = b.y + b.h
+            for (const p of val(geom).head) {
+                if (p.x < min_x) min_x = p.x
+                if (p.y < min_y) min_y = p.y
+                if (p.x > max_x) max_x = p.x
+                if (p.y > max_y) max_y = p.y
+            }
+            return ok({ x: min_x, y: min_y, w: max_x - min_x, h: max_y - min_y })
         }
     },
-    /* .returns: the rect around <element>: a box's own rect; a text's block (text_block) from its top left; a brush's points; a line's curve (its label is not counted) */
+    /* .returns: the rect around <element>: a box's own rect; a text's block (text_block) from its top left; a brush's points; a line's curve and, when the line is longer than 1px (when its head is drawn), the three points of its head, line_geom's (its label is not counted). So what a marquee takes and the box round a selected line agree with the arrow that is drawn */
 
     line_geom(args: { line: Line }): YldResult<LineGeom> {
         if (!isObj(args) || !is_line(args.line)) return err("line_geom: line must be a whole line")
@@ -189,21 +248,35 @@ export const _module: _interface = {
         const length = val(length_r)
         const head_len = 9 + line.width * 2.5
 
-        // the arrow head: its tip at p3, its base head_len back along the line's direction there
+        // the arrow head: an open chevron whose round tip is p3, along the line's direction there
         const end_dir = Bezier.tangent_at({ curve, t: 1 })
         if (isErr(end_dir)) return end_dir
-        const dir = val(end_dir)
-        const head_wid = head_len * 0.8
-        const base = { x: line.p3.x - dir.x * head_len, y: line.p3.y - dir.y * head_len }
-        const across = { x: -dir.y, y: dir.x }
-        const head = [
-            { x: line.p3.x, y: line.p3.y },
-            { x: base.x + across.x * head_wid / 2, y: base.y + across.y * head_wid / 2 },
-            { x: base.x - across.x * head_wid / 2, y: base.y - across.y * head_wid / 2 },
-        ]
+        const head = chevron(line.p3, val(end_dir), line.width, 6 + line.width * 1.75)
+
+        // the stroke runs to the head's vertex; dashed, a dash ends there
+        const shaft = Math.max(0, length - line.width / 2)
+        let dash = [shaft, length + 10]
+        let dash_offset = 0
+        if (line.dashed) {
+            const on = line.width * 4
+            const period = line.width * 7
+            dash = [on, line.width * 3]
+            if (period > 0) dash_offset = (((on - shaft) % period) + period) % period
+        }
+        let edge: { from: number, to: number } | null = null
+        if (shaft > EDGE_FROM) edge = { from: EDGE_FROM, to: shaft }
 
         const kickback = kickback_of(line, curve, length, head_len)
         if (isErr(kickback)) return kickback
+        let kickback_head: Point[] = []
+        if (val(kickback).length === 2) {
+            const tail = val(kickback)[0]
+            const tip = val(kickback)[1]
+            let n = Math.hypot(tip.x - tail.x, tip.y - tail.y)
+            if (n === 0) n = 1
+            const k = Math.max(1.5, line.width * 0.75)
+            kickback_head = chevron(tip, { x: (tip.x - tail.x) / n, y: (tip.y - tail.y) / n }, k, 3 + k * 1.5)
+        }
 
         const anchor = point_at_length(curve, Math.max(length * 0.5, length - LABEL_BACK))
         if (isErr(anchor)) return anchor
@@ -216,10 +289,14 @@ export const _module: _interface = {
             if (isErr(near_end)) return near_end
             center = { x: label_anchor.x - val(near_end).y * LABEL_ASIDE, y: label_anchor.y + val(near_end).x * LABEL_ASIDE }
         }
-        const w = label_width(line.label) + LABEL_PAD_W
+        const label_text = label_text_of(line)
+        const w = label_width(label_text) + LABEL_PAD_W
         const label_box = { x: center.x - w / 2, y: center.y - LABEL_H / 2, w, h: LABEL_H }
 
-        return ok({ d, length, head, head_len, kickback: val(kickback), label_anchor, label_box })
+        return ok({
+            d, length, head, head_len, shaft, dash, dash_offset, kickback: val(kickback), kickback_head, edge,
+            label_text, label_anchor, label_box,
+        })
     },
     /* .returns: everything needed to draw <line> */
 
@@ -229,12 +306,12 @@ export const _module: _interface = {
         const p3 = args.p3
         return ok({
             p0: { x: p0.x, y: p0.y },
-            c1: { x: p0.x + (p3.x - p0.x) / 3, y: p0.y + (p3.y - p0.y) / 3 },
-            c2: { x: p0.x + (p3.x - p0.x) * 2 / 3, y: p0.y + (p3.y - p0.y) * 2 / 3 },
+            c1: { x: r1(p0.x + (p3.x - p0.x) / 3), y: r1(p0.y + (p3.y - p0.y) / 3) },
+            c2: { x: r1(p0.x + (p3.x - p0.x) * 2 / 3), y: r1(p0.y + (p3.y - p0.y) * 2 / 3) },
             p3: { x: p3.x, y: p3.y },
         })
     },
-    /* .returns: the straight curve from <p0> to <p3>: c1 and c2 a third and two thirds of the way */
+    /* .returns: the straight curve from <p0> to <p3>: c1 and c2 a third and two thirds of the way, each coordinate rounded to one decimal; p0 and p3 as given */
 
     moved(args: { element: Element, dx: number, dy: number }): YldResult<Element> {
         if (!isObj(args)) return err("moved: args must be { element, dx, dy }")
@@ -245,23 +322,23 @@ export const _module: _interface = {
         const dy = args.dy
         const el = copy(args.element)
         if (el.type === "box") {
-            el.x += dx
-            el.y += dy
+            el.x = r1(el.x + dx)
+            el.y = r1(el.y + dy)
         } else if (el.type === "text") {
-            el.x += dx
-            el.y += dy
+            el.x = r1(el.x + dx)
+            el.y = r1(el.y + dy)
         } else if (el.type === "line") {
             // label_off is from the line's own anchor, so the label comes along
-            el.p0 = { x: el.p0.x + dx, y: el.p0.y + dy }
-            el.c1 = { x: el.c1.x + dx, y: el.c1.y + dy }
-            el.c2 = { x: el.c2.x + dx, y: el.c2.y + dy }
-            el.p3 = { x: el.p3.x + dx, y: el.p3.y + dy }
+            el.p0 = { x: r1(el.p0.x + dx), y: r1(el.p0.y + dy) }
+            el.c1 = { x: r1(el.c1.x + dx), y: r1(el.c1.y + dy) }
+            el.c2 = { x: r1(el.c2.x + dx), y: r1(el.c2.y + dy) }
+            el.p3 = { x: r1(el.p3.x + dx), y: r1(el.p3.y + dy) }
         } else {
-            el.points = el.points.map(p => [p[0] + dx, p[1] + dy])
+            el.points = el.points.map(p => [r1(p[0] + dx), r1(p[1] + dy)])
         }
         return ok(el)
     },
-    /* .returns: <element> shifted by <dx>, <dy>: every point of it. A line's label keeps its offset from the line */
+    /* .returns: <element> shifted by <dx>, <dy>: every point of it, each coordinate rounded to one decimal. A line's label keeps its offset from the line */
     /* .details: Shapes knows no boxes under a line's ends: moved and with_point give the line back with the from_box and to_box it came with. Doc keeps them right, with Links */
 
     with_point(args: { line: Line, point: LinePoint, to: Point }): YldResult<Line> {
@@ -273,12 +350,12 @@ export const _module: _interface = {
             const dx = to.x - line.p0.x
             const dy = to.y - line.p0.y
             line.p0 = to
-            line.c1 = { x: line.c1.x + dx, y: line.c1.y + dy }
+            line.c1 = { x: r1(line.c1.x + dx), y: r1(line.c1.y + dy) }
         } else if (args.point === "p3") {
             const dx = to.x - line.p3.x
             const dy = to.y - line.p3.y
             line.p3 = to
-            line.c2 = { x: line.c2.x + dx, y: line.c2.y + dy }
+            line.c2 = { x: r1(line.c2.x + dx), y: r1(line.c2.y + dy) }
         } else if (args.point === "c1") {
             line.c1 = to
         } else if (args.point === "c2") {
@@ -288,7 +365,7 @@ export const _module: _interface = {
         }
         return ok(line)
     },
-    /* .returns: <line> with <point> at <to>. An end takes its control point along by the same shift: p0 carries c1, p3 carries c2. A control point moves alone */
+    /* .returns: <line> with <point> at <to>, as given. An end takes its control point along by the same shift, rounded to one decimal: p0 carries c1, p3 carries c2. A control point moves alone */
 
     rect_of(args: { a: Point, b: Point }): YldResult<Rect> {
         if (!isObj(args) || !isPoint(args.a) || !isPoint(args.b)) return err("rect_of: a and b must each be { x, y }")
@@ -355,5 +432,47 @@ export const _module: _interface = {
         return ok(block_of(args.text, args.size, args.bold))
     },
     /* .returns: the box of <text> broken at its line breaks: w is the widest line (an empty line counts as one space), h is lines x <size> x 1.25 */
+
+    /** a whole line dragged by one end (09-Dec weston: with Shift held a line's end stretches and swings the whole line) **/
+
+    swung(args: { line: Line, end: "p0" | "p3", to: Point }): YldResult<Line> {
+        if (!isObj(args) || !is_line(args.line)) return err("swung: line must be a whole line")
+        if (args.end !== "p0" && args.end !== "p3") return err(`swung: end must be p0 or p3: ${JSON.stringify(args.end)}`)
+        if (!isPoint(args.to)) return err("swung: to must be { x, y }")
+        const line = copy(args.line)
+        const to = { x: args.to.x, y: args.to.y }
+        // F: the end that stays; v: from it to the dragged end as it was; u: to where it is put
+        let stays = line.p0
+        let was = line.p3
+        if (args.end === "p0") {
+            stays = line.p3
+            was = line.p0
+        }
+        const u = { x: to.x - stays.x, y: to.y - stays.y }
+        // let go on the other end it would be a point, and its shape gone for good: nothing changes
+        if (Math.hypot(u.x, u.y) < SWING_MIN) return ok(line)
+        const v = { x: was.x - stays.x, y: was.y - stays.y }
+        const vv = v.x * v.x + v.y * v.y
+        // both ends at one place: no turn and scale takes one of them anywhere
+        if (vv === 0) return _module.with_point({ line, point: args.end, to })
+        const a = (u.x * v.x + u.y * v.y) / vv
+        const b = (u.y * v.x - u.x * v.y) / vv
+        const turned = (p: Point): Point => {
+            const x = p.x - stays.x
+            const y = p.y - stays.y
+            return { x: r1(stays.x + a * x - b * y), y: r1(stays.y + b * x + a * y) }
+        }
+        line.c1 = turned(line.c1)
+        line.c2 = turned(line.c2)
+        if (args.end === "p0") {
+            line.p0 = to
+        } else {
+            line.p3 = to
+        }
+        return ok(line)
+    },
+    /* .returns: <line> with <end> at <to>, as given, the other end where it was, and the curve between them the shape it was: c1 and c2 are turned and scaled about the other end, by the one turn and scale that take <end> from where it was to <to>, each coordinate rounded to one decimal. With F the other end, v = <end> - F, u = <to> - F, a = (u.x v.x + u.y v.y) / |v|^2 and b = (u.y v.x - u.x v.y) / |v|^2, a point P goes to F + (a p.x - b p.y, b p.x + a p.y), p = P - F. Nothing else of the line changes: its label keeps its offset from the line (label_off as it was, as in moved), and from_box, to_box are the ones it came with */
+    /* .details: two cases have no such turn and scale. <to> nearer than 1px to the other end: the line as it was, nothing changed (let go there it would be a point, and its shape gone for good). Otherwise a line whose two ends are at one place: with_point(<line>, <end>, <to>). The page bundles this: what it shows while the end is dragged and what Doc.swing_line stores are the same numbers */
+    /* .errors: <line> is not a whole line; <end> is neither "p0" nor "p3"; <to> is not { x, y } */
 
 }

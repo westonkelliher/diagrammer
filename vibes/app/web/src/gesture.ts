@@ -5,6 +5,7 @@
 // Lines know their boxes (backend specs/links.ts): the lines on a box that is dragged, grabbed or resized are
 // shown following it, composed with Links as Doc.move and Doc.resize_box compose it, and an end that is being
 // placed is shown on the box it would land on. Which end is on which box stays the backend's: nothing is kept here.
+// With Shift held a line's end takes the whole line with it: shown with Shapes.swung, the math Doc.swing_line stores.
 import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
 import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
@@ -79,6 +80,15 @@ export function is_line_end(handle: string): handle is LineEnd {
     return handle === "p0" || handle === "p3"
 }
 
+// the one selected element when it is a line and the move tool is in hand: the line whose handles are shown and
+// whose keys (label, file, open) are live; null otherwise
+export function selected_line(vsj: Vsj): Line | null {
+    if (vsj.canvas.selected.length !== 1 || vsj.tools.tool !== "move") return null
+    const el = vsj.canvas.elements[vsj.canvas.selected[0]]
+    if (el === undefined || el.type !== "line") return null
+    return el
+}
+
 // the boxes of the vsj's canvas, in order (the topmost last): what Links looks an end up among
 function boxes_of(vsj: Vsj): Box[] {
     const boxes: Box[] = []
@@ -123,7 +133,7 @@ function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
         const curve = val_of(Shapes.straight({ p0: drag.start, p3: drag.now }))
         const line: Line = {
             id: NEW_ID, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3, color, width: DRAW_WIDTH,
-            kickback: false, dashed: false, label: "", label_off: null, from_box: null, to_box: null,
+            kickback: false, dashed: false, label: "", label_off: null, from_box: null, to_box: null, file: null,
         }
         return val_of(Links.linked({ line, afresh: ["p0", "p3"], boxes: boxes_of(vsj) }))
     } else if (drag.kind === "brush" && drag.points.length > 0) {
@@ -167,8 +177,14 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
                 const r = resized_rect(el, drag.handle, d.dx, d.dy)
                 el = { ...el, x: r.x, y: r.y, w: r.w, h: r.h }
             } else if (el.type === "line" && is_line_point(drag.handle)) {
-                el = val_of(Shapes.with_point({ line: el, point: drag.handle, to: dragged_point(el, drag.handle, d.dx, d.dy) }))
-                // an end that is being placed is on the box it would be let go on (Doc.set_line_point)
+                const to = dragged_point(el, drag.handle, d.dx, d.dy)
+                if (is_line_end(drag.handle) && drag.swing) {
+                    // shift is down: the whole line stretches and swings about its other end (Doc.swing_line)
+                    el = val_of(Shapes.swung({ line: el, end: drag.handle, to }))
+                } else {
+                    el = val_of(Shapes.with_point({ line: el, point: drag.handle, to }))
+                }
+                // an end that is being placed is on the box it would be let go on (Doc.set_line_point, swing_line)
                 if (is_line_end(drag.handle)) el = val_of(Links.linked({ line: el, afresh: [drag.handle], boxes: boxes_of(vsj) }))
             }
         }

@@ -1,0 +1,45 @@
+# Gui.swing_line (+3, 09-Dec weston): the end of a drag of a line's end with Shift held. Run from backend/.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 600, "y": 100, "w": 200, "h": 100}
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [3]}}
+
+# the end on the second box swung down off it: the whole line turned about its other end, in one step
+Gui.swing_line {"id": 3, "end": "p3", "x": 300, "y": 450}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 300, "y": 250}, "c2": {"x": 300, "y": 350}, "p3": {"x": 300, "y": 450}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}}, "selected": [3]}, "history": {"undo_label": "swing line", "can_redo": false}, "file": {"dirty": true}}
+# swung back onto the second box: the line as it was drawn, on both boxes again; the boxes are as they were
+Gui.swing_line {"id": 3, "end": "p3", "x": 600, "y": 150}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "2": {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}}
+# one undo takes one drag back
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 300, "y": 250}, "c2": {"x": 300, "y": 350}, "p3": {"x": 300, "y": 450}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}}}, "history": {"undo_label": "swing line", "redo_label": "swing line"}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}, "history": {"undo_label": "add line"}}
+Gui.redo
+
+# let go on the end that stays: nothing changes, nothing to patch
+Gui.swing_line {"id": 3, "end": "p3", "x": 300, "y": 150.3}
+Gui.get_pending_diff
+> []
+
+# the other end: p0 off its box, p3 stays where it is
+Gui.swing_line {"id": 3, "end": "p0", "x": 300, "y": 750}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 750}, "c1": {"x": 300, "y": 650}, "c2": {"x": 300, "y": 550}, "p3": {"x": 300, "y": 450}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}}}}
+
+# a bug of the page: no end, no line, no number
+Gui.swing_line {"id": 3, "end": "c1", "x": 300, "y": 450}
+! *
+Gui.swing_line {"id": 1, "end": "p3", "x": 300, "y": 450}
+! *
+Gui.swing_line {"id": 3, "end": "p3", "x": "300", "y": 450}
+! *

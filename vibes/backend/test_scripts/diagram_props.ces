@@ -1,0 +1,95 @@
+# Diagram.set_prop (+3): setting a property is one undo step, "set <prop>"; setting what is there already is none.
+# Run from backend/.
+
+# before there is a diagram: refused, as every step
+Diagram.set_prop {"ids": [1], "prop": "color", "value": "#112233"}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_box {"rect": {"x": 600, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/props.json"}
+
+# a label: one step, the selection as it was (the line just drawn), dirty
+Diagram.set_prop {"ids": [3], "prop": "label", "value": "calls"}
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+Diagram.undo_label
+> "set label"
+Diagram.selected
+> [3]
+Diagram.is_dirty
+> true
+# the same label again: nothing changed, nothing recorded
+Diagram.set_prop {"ids": [3], "prop": "label", "value": "calls"}
+Diagram.undo
+Diagram.undo_label
+> "add line"
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "set label"
+Diagram.redo
+Diagram.elements
+> [*, *, {"id": 3, "label": "calls"}]
+Diagram.undo
+
+# a file: "set file". The file's text has it after to_box
+Diagram.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
+Diagram.undo_label
+> "set file"
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 4,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 2,\n     \"type\": \"box\",\n     \"x\": 600,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    },\n    {\n     \"id\": 3,\n     \"type\": \"line\",\n     \"p0\": {\n      \"x\": 300,\n      \"y\": 150\n     },\n     \"c1\": {\n      \"x\": 400,\n      \"y\": 150\n     },\n     \"c2\": {\n      \"x\": 500,\n      \"y\": 150\n     },\n     \"p3\": {\n      \"x\": 600,\n      \"y\": 150\n     },\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"kickback\": false,\n     \"dashed\": false,\n     \"label\": \"\",\n     \"label_off\": null,\n     \"from_box\": 1,\n     \"to_box\": 2,\n     \"file\": \"src/api.ts\"\n    }\n   ]\n  }\n ]\n}\n"
+# set to what it is: no step, and after a save not dirty for it
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/props.json"}
+Diagram.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "set file"
+# taken away again
+Diagram.set_prop {"ids": [3], "prop": "file", "value": null}
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.is_dirty
+> false
+
+# several elements, one step; a number kept in range. Selecting something else first: the selection is not touched by the step
+Diagram.select {"ids": [1], "mode": "set"}
+Diagram.set_prop {"ids": [1, 2, 3], "prop": "width", "value": 99}
+Diagram.elements
+> [{"id": 1, "width": 24}, {"id": 2, "width": 24}, {"id": 3, "width": 24}]
+Diagram.undo_label
+> "set width"
+Diagram.selected
+> [1]
+Diagram.undo
+Diagram.elements
+> [{"id": 1, "width": 6}, {"id": 2, "width": 6}, {"id": 3, "width": 6, "file": "src/api.ts"}]
+
+# prop_fits is Doc's, passed up: what a surface asks before it sets
+Diagram.prop_fits {"prop": "file", "value": ""}
+> false
+Diagram.prop_fits {"prop": "file", "value": "~/notes.md"}
+> true
+
+# refused: what Doc.set_prop refuses, and no step
+Diagram.set_prop {"ids": [3], "prop": "file", "value": ""}
+! *
+Diagram.set_prop {"ids": [1], "prop": "label", "value": "x"}
+! *
+Diagram.set_prop {"ids": [99], "prop": "color", "value": "#112233"}
+! *
+Diagram.undo_label
+> "select"
+
+# a box moved takes the line along; the line keeps its file
+Diagram.move {"ids": [1], "dx": 0, "dy": 60}
+Diagram.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 210}, "c1": {"x": 400, "y": 210}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}]

@@ -28,7 +28,7 @@ export type FileBar = {
     name: string | null,   // the file's name without ".json"; null: never saved ("untitled")
     path: string | null,
     dirty: boolean,
-    _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as"],
+    _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"],
 };
 
 export type HistoryBar = {
@@ -68,7 +68,7 @@ export type Canvas = {
     order: ElementId[],                  // the order added
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
-    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection"],
+    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "set_label", "set_file", "open_pointed_file"],
 };
 
 export type Diagrams = {
@@ -87,12 +87,12 @@ export type { JsonPatchOp, JsonPatch } from "./_util.ts"
 
 // -- state -- //
 var base: Vsj = {
-    file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as"] },
+    file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"] },
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot"] },
     palette: { colors: [], current: "#000000", _events: ["pick_color"] },
     tools: { tool: "move", _events: ["take_tool"] },
-    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection"] },
+    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "set_label", "set_file", "open_pointed_file"] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },
 };

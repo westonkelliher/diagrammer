@@ -73,6 +73,11 @@ function follow_point(p: Point, change: BoxChange): Point {
     }
 }
 
+// <p> with each coordinate rounded to one decimal, as the document keeps them (specs/shapes.ts)
+function rounded(p: Point): Point {
+    return { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
+}
+
 // the first of <changes> that is about the box <id>; null when none is, or <id> is null
 function change_of(id: ElementId | null, changes: BoxChange[]): BoxChange | null {
     if (id === null) return null
@@ -125,21 +130,22 @@ export const _module: _interface = {
             const line = copy(given)
             const from = change_of(line.from_box, args.changes)
             if (from !== null) {
-                const to = follow_point(line.p0, from)
-                line.c1 = { x: line.c1.x + (to.x - line.p0.x), y: line.c1.y + (to.y - line.p0.y) }
+                const to = rounded(follow_point(line.p0, from))
+                line.c1 = rounded({ x: line.c1.x + (to.x - line.p0.x), y: line.c1.y + (to.y - line.p0.y) })
                 line.p0 = to
             }
             const onto = change_of(line.to_box, args.changes)
             if (onto !== null) {
-                const to = follow_point(line.p3, onto)
-                line.c2 = { x: line.c2.x + (to.x - line.p3.x), y: line.c2.y + (to.y - line.p3.y) }
+                const to = rounded(follow_point(line.p3, onto))
+                line.c2 = rounded({ x: line.c2.x + (to.x - line.p3.x), y: line.c2.y + (to.y - line.p3.y) })
                 line.p3 = to
             }
             out.push(line)
         }
         return ok(out)
     },
-    /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width */
-    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it */
+    /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width. Then every coordinate of an end on a changed box is rounded to one decimal (Math.round(v x 10) / 10, as Shapes.simplified rounds a stroke), and its control point is shifted by what the end moved after the rounding, and rounded the same way */
+    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it (each to within the rounding, 0.05px) */
+    /* .details: the rounding keeps long fractions out of the file: a third of a box's width is 163.3, not 163.33333333333331. An end on a changed box is rounded also where it did not move (a v1 file has long fractions everywhere); a line with no end on a changed box is not touched */
 
 }

@@ -1,7 +1,7 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The standard protos and the base/working pair are stocker's (~/dev/grim/vibes/stocker/specs/vsj.ts)
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2 and +inc3. What is of another increment (marked +incN there) is left out
 
 /**** Vsj ****/
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
@@ -30,10 +30,12 @@ type FileBar = {
     path: string | null,
     dirty: boolean,
     _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as",
+        "export",
     ],
 };
 // @component FileBar
 // .name in mono, a dot when .dirty; buttons New, Open, Save as, Save (the one primary button)
+// and two more, PNG and SVG, under the word "export": each sends export with its format
 
 type HistoryBar = {
     can_undo: boolean,
@@ -66,7 +68,7 @@ type PaletteBar = {
     ],
 };
 // @component PaletteBar
-// swatches, the one equal to .current marked
+// swatches in rows of two, as many rows as it takes (a new diagram has ten colors, a file any number), the one equal to .current marked
 
 type Tool = "move" | "box" | "text" | "line" | "brush";
 type ToolBar = {
@@ -83,10 +85,13 @@ type Canvas = {
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
     _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
+        "swing_line", "set_label", "set_file", "open_pointed_file",
     ],
 };
 // @component Canvas
 // a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
+// with Shift down and exactly one line selected, only the handles of its two ends are drawn: a drag of one sends swing_line (specs/gui.ts), and the status bar says so
+// a line of .elements carries file. A line that points at a file has its label underlined and a hand over it (Render: the label's group has the class "file" and a <title> with the path); a shift click on it sends open_pointed_file, a plain click selects the line as before
 // a line of .elements carries from_box and to_box: the handle of an end that is on a box is drawn filled, and while an end is being placed the box it would land on is outlined (the page's copy of Links)
 
 type Diagrams = {
@@ -115,6 +120,7 @@ type JsonPatch = Array<JsonPatchOp>;
 /*** state ***/
 var base: Vsj = {
     file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as",
+        "export",
     ] },
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
@@ -123,6 +129,7 @@ var base: Vsj = {
     ] },
     tools: { tool: "move", _events: ["take_tool"] },
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
+        "swing_line", "set_label", "set_file", "open_pointed_file",
     ] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },

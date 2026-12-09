@@ -46,7 +46,7 @@ Doc.elements
 Doc.set_line_point {"id": 2, "point": "p0", "to": {"x": 0, "y": 0}}
 Doc.set_line_point {"id": 2, "point": "c2", "to": {"x": 7, "y": 8}}
 Doc.elements
-> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 7, "y": 8}, "p3": {"x": 50, "y": 30}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 1}, ...]
+> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 7, "y": 8}, "p3": {"x": 50, "y": 30}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 1, "file": null}, ...]
 
 # set_text changes the text
 Doc.set_text {"id": 3, "text": "world"}

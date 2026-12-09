@@ -3,6 +3,7 @@
 // note: not reviewed by weston. Which box an end is on is v1's rule (annotateLines, vibes/prototype/web/js/main.js), which ran only when a file was saved; here Doc keeps it on every change
 // > 09-Dec-2026 [the 5 questions: 1, arrows follow their boxes] 1 yes.
 // > [initial_brainstorm.txt] lines carry from_box, to_box under the hood / so it's easier for an LLM to read
+// note: 09-Dec (vibes/TODO_plus3_export.md) an end that follows is rounded to one decimal: a resize left 163.33333333333331 in the saved file. The same rule as Shapes has for what it works out (specs/shapes.ts: coordinates are kept to one decimal)
 // claude: his words settle that an end follows its box and that the line carries the ids. The rest is claude's (vibes/DESIGN_CALLS.md, lines): an end stays on its box when another box is put over it; a box that comes to lie under a free end takes it; where an end goes when its box is resized
 
 /**** Links ****/
@@ -25,8 +26,9 @@ interface _interface {
     /* .details: <afresh>: the ends the user has just put somewhere. [] for a line the user did not touch: only its free ends, and those whose box is gone, are looked up */
 
     followed(lines: Line[], changes: BoxChange[]): Line[];
-    /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width */
-    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it */
+    /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width. Then every coordinate of an end on a changed box is rounded to one decimal (Math.round(v x 10) / 10, as Shapes.simplified rounds a stroke), and its control point is shifted by what the end moved after the rounding, and rounded the same way */
+    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it (each to within the rounding, 0.05px) */
+    /* .details: the rounding keeps long fractions out of the file: a third of a box's width is 163.3, not 163.33333333333331. An end on a changed box is rounded also where it did not move (a v1 file has long fractions everywhere); a line with no end on a changed box is not touched */
 
     /** +inc4: for an LLM, which names boxes and no coordinates **/
 

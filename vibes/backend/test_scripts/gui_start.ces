@@ -9,7 +9,7 @@ Gui.get_full_vsj
 > {"file": {"name": null, "path": null, "dirty": false},
 > "history": {"can_undo": false, "can_redo": false, "undo_label": "", "redo_label": ""},
 > "snapshots": {"order": [0], "current": 0, "by_id": {"0": {"name": "snapshot_0", "svg": *}}},
-> "palette": {"colors": ["#000000", "#ffffff"], "current": "#000000"},
+> "palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#000000"},
 > "tools": {"tool": "move"},
 > "canvas": {"w": 1600, "h": 900, "order": [], "selected": []},
 > "notif": {"n": 0}}

@@ -7,10 +7,13 @@
 // A line's from_box and to_box are written as they are. Read, one that names no box of the line's
 // own snapshot is null (so is every one of a version 1 file): Format looks nothing up, Doc does
 // (link_free_ends) after the load.
+// A line's file is written after to_box. Read, a line without it, or with one that is no path (not
+// a string, or blank), has null. A file without a palette is read as black and white (FILE_PALETTE),
+// not as the ten colors a new diagram starts with.
 import { type YldResult, ok, err, isObj, isStr, isCount, isPoint } from "./_util.ts"
 import {
-    DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, DEFAULT_COLOR, PAGE_W, PAGE_H, NEW_PALETTE,
-    element_problem, canon_element, state_problem, canon_state,
+    DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, DEFAULT_COLOR, PAGE_W, PAGE_H, FILE_PALETTE,
+    isFileOrNull, element_problem, canon_element, state_problem, canon_state,
 } from "./checks.ts"
 import type { Element } from "./_shapes.ts"
 import type { DocState } from "./_doc.ts"
@@ -99,6 +102,8 @@ function with_defaults(el: Record<string, any>): Record<string, any> {
         if (out.label_off === undefined) out.label_off = null
         if (out.from_box === undefined) out.from_box = null
         if (out.to_box === undefined) out.to_box = null
+        // what is no path (not there, not a string, blank) is read as no file
+        if (!isFileOrNull(out.file)) out.file = null
     } else if (out.type === "brush") {
         if (out.width === undefined) out.width = DRAW_WIDTH
     }
@@ -186,7 +191,7 @@ function read(file: unknown): Reading {
         if (file.snapCounter !== undefined && file.snapCounter !== null) counter = file.snapCounter
         let next_id = largest_id + 1
         if (file.nextId !== undefined && file.nextId !== null) next_id = file.nextId
-        let palette = [...NEW_PALETTE]
+        let palette = [...FILE_PALETTE]
         if (file.palette !== undefined && file.palette !== null) palette = file.palette
         state = {
             page: { w: PAGE_W, h: PAGE_H },

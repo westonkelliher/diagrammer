@@ -41,7 +41,7 @@ Gui.get_full_vsj
 # new elements are drawn in the color in hand
 Gui.pick_color {"index": 1}
 Gui.get_full_vsj
-> {"palette": {"colors": ["#000000", "#ffffff"], "current": "#ffffff"}}
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#ffffff"}}
 Gui.add_box {"x": 500, "y": 100, "w": 200, "h": 100}
 Gui.get_full_vsj
 > {"canvas": {"elements": {"6": {"id": 6, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#ffffff", "width": 6, "fill": "none", "radius": 6, "dashed": false}}, "selected": [6]}}
@@ -52,7 +52,7 @@ Gui.get_full_vsj
 # refused: a stroke with no points, a color the palette does not have, a tool that is none
 Gui.add_brush {"points": []}
 ! *
-Gui.pick_color {"index": 2}
+Gui.pick_color {"index": 10}
 ! *
 Gui.pick_color {"index": -1}
 ! *

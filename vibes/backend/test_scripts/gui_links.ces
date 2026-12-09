@@ -9,7 +9,7 @@ Gui.take_tool {"tool": "line"}
 # a line drawn from box to box: the vsj's line says which
 Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}
 Gui.get_full_vsj
-> {"tools": {"tool": "move"}, "canvas": {"order": [1, 2, 3], "elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2}}, "selected": [3]}}
+> {"tools": {"tool": "move"}, "canvas": {"order": [1, 2, 3], "elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [3]}}
 
 # the box dragged and let go: one event, and its patch holds the box and the end of the line that went along
 Gui.select {"ids": [1], "mode": "set"}
@@ -21,15 +21,15 @@ Gui.get_pending_diff
 # one undo: both back, and the box is still the one selected
 Gui.undo
 Gui.get_full_vsj
-> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2}}, "selected": [1]}, "history": {"undo_label": "select", "redo_label": "move 1 element"}}
+> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [1]}, "history": {"undo_label": "select", "redo_label": "move 1 element"}}
 Gui.redo
 Gui.get_full_vsj
-> {"canvas": {"elements": {"1": {"y": 160}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 210}, "c1": {"x": 400, "y": 210}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2}}}}
+> {"canvas": {"elements": {"1": {"y": 160}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 210}, "c1": {"x": 400, "y": 210}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}}
 
 # a corner handle let go: the end keeps its place on the box's edge
 Gui.resize_box {"id": 1, "x": 100, "y": 160, "w": 400, "h": 200}
 Gui.get_full_vsj
-> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2}}}, "history": {"undo_label": "resize box"}}
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}, "history": {"undo_label": "resize box"}}
 
 # an end handle let go off its box, and on it again
 Gui.set_line_point {"id": 3, "point": "p3", "x": 900, "y": 500}
@@ -40,12 +40,12 @@ Gui.get_pending_diff
 > {"op": "replace", "path": "/canvas/elements/3/p3/x", "value": 900}, {"op": "replace", "path": "/canvas/elements/3/p3/y", "value": 500}, {"op": "replace", "path": "/canvas/elements/3/to_box", "value": null}]
 Gui.set_line_point {"id": 3, "point": "p3", "x": 600, "y": 150}
 Gui.get_full_vsj
-> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2}}}}
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}}}
 
 # the box deleted: the line stays, its end free; undone, it is on the box again
 Gui.delete_selection
 Gui.get_full_vsj
-> {"canvas": {"order": [2, 3], "elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 2}}, "selected": []}, "history": {"undo_label": "delete 1 element"}}
+> {"canvas": {"order": [2, 3], "elements": {"3": {"id": 3, "type": "line", "p0": {"x": 500, "y": 260}, "c1": {"x": 600, "y": 260}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 2, "file": null}}, "selected": []}, "history": {"undo_label": "delete 1 element"}}
 Gui.undo
 Gui.get_full_vsj
 > {"canvas": {"order": [1, 2, 3], "elements": {"3": {"from_box": 1, "to_box": 2}}, "selected": [1]}}
@@ -64,4 +64,4 @@ Gui.get_full_vsj
 Gui.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb"}
 Gui.select_snapshot {"id": 0}
 Gui.get_full_vsj
-> {"file": {"name": "two_snapshots", "dirty": false}, "canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 360, "y": 150}, "c2": {"x": 440, "y": 150}, "p3": {"x": 500, "y": 150}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "calls", "label_off": {"x": 0, "y": -30}, "from_box": 1, "to_box": 2}}}}
+> {"file": {"name": "two_snapshots", "dirty": false}, "canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 360, "y": 150}, "c2": {"x": 440, "y": 150}, "p3": {"x": 500, "y": 150}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "calls", "label_off": {"x": 0, "y": -30}, "from_box": 1, "to_box": 2, "file": null}}}}

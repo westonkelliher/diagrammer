@@ -1,0 +1,61 @@
+# Gui, +3: export. Run from backend/. Nothing here sends to external.ts: export would write a picture, so what it
+# would send is read (export_path, and Diagram.export_svg in diagram_export), and only what it is answered with is played.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+# a diagram never saved is "untitled"; the snapshot shown gives the rest; one file per format, under exports/ of the diagrams' directory
+Gui.export_path {"format": "png"}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.png"
+Gui.export_path {"format": "svg"}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.svg"
+# reading it changes nothing
+Gui.get_pending_diff
+> []
+
+# the snapshot shown is the one exported
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.new_snapshot
+Gui.export_path {"format": "png"}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_1.png"
+Gui.select_snapshot {"id": 0}
+Gui.export_path {"format": "png"}
+> "/tmp/diagrammer-test-dir/exports/untitled.snapshot_0.png"
+
+# a saved diagram gives its name, without ".json", wherever its file is: the pictures go beside the diagrams' directory, not beside the file
+Gui.saved {"path": "/tmp/elsewhere/my diagram.json", "error": null}
+Gui.export_path {"format": "svg"}
+> "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.svg"
+
+# the outside world answers that the picture is written: told, and nothing else changes (no step, not dirty)
+Gui.exported {"path": "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png", "error": null}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 2}, {"op": "replace", "path": "/notif/text", "value": "exported /tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png"}]
+Gui.get_full_vsj
+> {"file": {"name": "my diagram", "dirty": false}, "history": {"undo_label": "show snapshot"}}
+# it answers that it could not: told
+Gui.exported {"path": "/tmp/diagrammer-test-dir/exports/my diagram.snapshot_0.png", "error": "could not export: no chrome"}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": 3}, {"op": "replace", "path": "/notif/text", "value": "could not export: no chrome"}, {"op": "replace", "path": "/notif/kind", "value": "danger"}]
+Gui.get_full_vsj
+> {"file": {"dirty": false}}
+
+# a snapshot's name that could not be a file name: what save_as would not take is written as "_"
+Gui.load_diagram {"diagram_fixture": "fixtures/pointed.json", "hash": "ae28387810fef3cee062bbce9566f666eda9e246f132127e7b32ea56b21ca375"}
+Gui.export_path {"format": "png"}
+> "/tmp/diagrammer-test-dir/exports/pointed.auth flow_v2.png"
+Gui.select_snapshot {"id": 1}
+Gui.export_path {"format": "svg"}
+> "/tmp/diagrammer-test-dir/exports/pointed.notes.svg"
+
+# what is no format is a bug of the page
+Gui.export_path {"format": "jpg"}
+! *
+Gui.export {"format": "jpg", "paper": "#ffffff"}
+! *
+Gui.export {"format": "", "paper": "#ffffff"}
+! *
+# and a paper that is no Hex (the page sends the one of its theme file)
+Gui.export {"format": "png", "paper": "white"}
+! *
+Gui.export {"format": "svg", "paper": null}
+! *

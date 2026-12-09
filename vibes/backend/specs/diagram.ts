@@ -7,7 +7,7 @@
 // claude: his words do not say who reads the file and checks the hash, or what a mismatch gives. claude's calls: the hash is sha256, and a mismatch is a BugNotif (vibes/DESIGN_CALLS.md)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a fixture was the module Fixture (one yld); it is now a pure helper file, modules/fixture.ts, described under "the fixture helper" below
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/diagram.ts by tools/cut_core.py: the core and +inc2. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/diagram.ts by tools/cut_core.py: the core and +inc2 and +inc3. What is of another increment (marked +incN there) is left out
 
 /**** Diagram ****/
 /* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through the fixture helper (below), the one place of the backend that does, the wrapper of node's fs and crypto; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
@@ -16,6 +16,7 @@ import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke } from "./shapes.js";
 import { type SnapshotId, type SnapshotInfo, type DocState } from "./doc.js";
 import { type SelectMode } from "./selection.js";
+import { type PropName, type PropValue } from "./doc.js";
 
 /*** datashapes ***/
 // the fixture helper: a pure helper file, modules/fixture.ts, not a module. read(path, hash) gives the JSON value in the file at <path>, as though its
@@ -43,6 +44,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
+/* @expose Doc.prop_fits */
 
 /*** protos ***/
 interface _interface {
@@ -148,5 +150,21 @@ interface _interface {
     snapshot_svg(id: SnapshotId): string;
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
+
+    /** properties, a whole line dragged by one end, export **/
+
+    set_prop(ids: ElementId[], prop: PropName, value: PropValue);
+    /* .effect: Doc.set_prop; recorded as "set <prop>" ("set label", "set file"). The selection stays as it was. When every one of the elements already had that value nothing changed, and nothing is recorded */
+    /* .details: was +inc1's, behind its edit pane. The one step that changes a property: Gui.set_label and set_file are over it, and an LLM's set (+inc4) */
+    /* .errors: what Doc.set_prop refuses */
+
+    swing_line(id: ElementId, end: "p0" | "p3", to: Point);
+    /* .effect: Doc.swing_line; recorded as "swing line": one step, whatever of the line changed. The selection stays as it was. A line that came out as it was (Shapes.swung: <to> on its other end) is no step */
+    /* .errors: what Doc.swing_line refuses */
+
+    export_svg(snapshot: SnapshotId, paper: Hex): string;
+    /* .returns: the picture of the snapshot <snapshot> as a whole SVG document, for a file: Render.document_svg of its elements, the size of the page (Doc.page), on <paper> */
+    /* .details: the whole page, whatever is drawn on it and wherever, so every snapshot of a diagram is exported in the same frame. Nothing of the application is in it: no selection, no handles. <paper> is the caller's: the document holds no paper color (the page's is in its theme file, and the vsj carries none), so the page sends the one it shows, and the picture is what is on screen. A yld: exporting is no step and changes nothing */
+    /* .errors: no snapshot <snapshot>; <paper> is not a Hex */
 
 }

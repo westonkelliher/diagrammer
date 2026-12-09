@@ -1,10 +1,12 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 //// Render Implementation //// (spec: specs/render.ts)
 // Elements to SVG markup. No state, no DOM, ylds only. A port of v1's render.js: the halo widths,
-// the dash pattern, the tint opacity, the arrow head, the kickback arrow and the label are as it
-// draws them. No color of the application is written here: an element's color and the paper are
-// arguments, and with no paper given the paper and the edges are left to the page's css.
-import { type YldResult, ok, err, isErr, val, isObj, isBool, isCount } from "./_util.ts"
+// the tint opacity and the label are as it draws them. A line is drawn from Shapes.line_geom and
+// nothing of it is worked out here: its stroke, its dashes, its head (an open chevron), its
+// kickback arrow and where its edges run are all given. No color of the application is written
+// here: an element's color and the paper are arguments, and with no paper given the paper and the
+// edges are left to the page's css.
+import { type YldResult, ok, err, isErr, val, isObj, isBool, isNum, isCount } from "./_util.ts"
 import { element_problem, element_name } from "./checks.ts"
 import { is_hex, split_alpha } from "./color.ts"
 import { _module as Shapes } from "./_shapes.ts"
@@ -49,19 +51,13 @@ function paper_rect(paper: Paper): string {
     return `<rect x="0" y="0" width="100%" height="100%" fill="${paper}"/>`
 }
 
-// an arrow head: a triangle with its tip at <tip>, pointing along the unit direction <dir>
-function arrow_head(tip: Point, dir: Point, len: number, wid: number, color: Hex): string {
-    const base = { x: tip.x - dir.x * len, y: tip.y - dir.y * len }
-    const across = { x: -dir.y, y: dir.x }
-    const left = { x: base.x + across.x * wid / 2, y: base.y + across.y * wid / 2 }
-    const right = { x: base.x - across.x * wid / 2, y: base.y - across.y * wid / 2 }
-    return polygon([tip, left, right], color)
+// an open path through <points>: a chevron's three, or the two ends of a stroke
+function open_path(points: Point[]): string {
+    return "M" + points.map(pt).join("L")
 }
 
-function polygon(points: Point[], color: Hex): string {
-    const list = points.map(p => `${f(p.x)},${f(p.y)}`).join(" ")
-    return `<polygon points="${list}" fill="${color}"/>`
-}
+// the attributes of a stroke with round ends and a round corner
+const ROUND = `stroke-linecap="round" stroke-linejoin="round"`
 
 function draw_box(el: Box, color: Hex, targets: boolean, paper: Paper): string {
     const at = `x="${f(el.x)}" y="${f(el.y)}" width="${f(el.w)}" height="${f(el.h)}" rx="${f(el.radius)}"`
@@ -131,53 +127,66 @@ function draw_line(el: Line, color: Hex, targets: boolean, paper: Paper): YldRes
     if (isErr(geom_r)) return geom_r
     const geom = val(geom_r)
     const w = el.width
-    const length = geom.length
     const d = geom.d
-    let out = ""
-    // the edge in the paper's color runs along the length only, not at the ends
-    const trim_start = 8
-    const trim_end = geom.head_len + 6
-    if (length > trim_start + trim_end) {
-        out += `<path ${halo_attrs(paper)} d="${d}" stroke-width="${f(w + HALO * 2)}" stroke-dasharray="0 ${f(trim_start)} ${f(length - trim_start - trim_end)} ${f(length + 10)}"/>`
+    // the head is drawn only when the line is longer than 1px
+    const has_head = geom.length > 1
+    const head = open_path(geom.head)
+    const has_kick = geom.kickback.length === 2 && geom.kickback_head.length === 3
+    const kick_w = Math.max(1.5, w * 0.75)
+    let kick = ""
+    let kick_head = ""
+    if (has_kick) {
+        // the kickback's own stroke runs from its tail to its head's vertex
+        kick = open_path([geom.kickback[0], geom.kickback_head[1]])
+        kick_head = open_path(geom.kickback_head)
     }
-    // the stroke stops inside the arrow head
-    let dash = `${f(Math.max(0, length - geom.head_len * 0.6))} ${f(length + 10)}`
-    if (el.dashed) dash = `${f(w * 4)} ${f(w * 3)}`
-    out += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${f(w)}" stroke-dasharray="${dash}"/>`
+
+    // every edge in the paper's color comes first: along the curve from edge.from to edge.to, under
+    // the whole head, along the kickback arrow and under its head
+    let out = ""
+    if (geom.edge !== null) {
+        out += `<path ${halo_attrs(paper)} d="${d}" stroke-width="${f(w + HALO * 2)}" stroke-dasharray="0 ${f(geom.edge.from)} ${f(geom.edge.to - geom.edge.from)} ${f(geom.length + 10)}"/>`
+    }
+    if (has_head) out += `<path ${halo_attrs(paper)} d="${head}" stroke-width="${f(w + HALO * 2)}" ${ROUND}/>`
+    if (has_kick) {
+        out += `<path ${halo_attrs(paper)} d="${kick}" stroke-width="${f(kick_w + HALO * 2)}" ${ROUND}/>`
+        out += `<path ${halo_attrs(paper)} d="${kick_head}" stroke-width="${f(kick_w + HALO * 2)}" ${ROUND}/>`
+    }
+
+    // the stroke: it ends at the head's vertex
+    out += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${f(w)}" stroke-dasharray="${geom.dash.map(f).join(" ")}" stroke-dashoffset="${f(geom.dash_offset)}"/>`
     // a round start (a linecap would round every dash too)
     out += `<circle cx="${f(el.p0.x)}" cy="${f(el.p0.y)}" r="${f(w / 2)}" fill="${color}"/>`
-    if (length > 1) out += polygon(geom.head, color)
-    if (geom.kickback.length === 2) {
-        const tail = geom.kickback[0]
-        const tip = geom.kickback[1]
-        const kick_w = Math.max(1.5, w * 0.75)
-        const kick_head = 5 + kick_w * 2
-        let n = Math.hypot(tip.x - tail.x, tip.y - tail.y)
-        if (n === 0) n = 1
-        const dir = { x: (tip.x - tail.x) / n, y: (tip.y - tail.y) / n }
-        const stop = { x: tip.x - dir.x * kick_head * 0.6, y: tip.y - dir.y * kick_head * 0.6 }
-        out += `<path ${halo_attrs(paper)} d="M${pt(tail)}L${pt(tip)}" stroke-width="${f(kick_w + HALO * 2)}"/>`
-        out += `<path d="M${pt(tail)}L${pt(stop)}" stroke="${color}" stroke-width="${f(kick_w)}" fill="none"/>`
-        out += arrow_head(tip, dir, kick_head, kick_head * 0.8, color)
+    if (has_head) out += `<path d="${head}" fill="none" stroke="${color}" stroke-width="${f(w)}" ${ROUND}/>`
+    if (has_kick) {
+        out += `<path d="${kick}" fill="none" stroke="${color}" stroke-width="${f(kick_w)}" ${ROUND}/>`
+        out += `<path d="${kick_head}" fill="none" stroke="${color}" stroke-width="${f(kick_w)}" ${ROUND}/>`
     }
     if (targets) {
         out += `<path class="hit" d="${d}" fill="none" stroke="transparent" stroke-width="${f(w + HIT_EXTRA)}"/>`
+        if (has_head) out += `<path class="hit" d="${head}" fill="none" stroke="transparent" stroke-width="${f(w + HIT_EXTRA)}" ${ROUND}/>`
     }
     return ok(out)
 }
 
-// a line's label: a connector from the line to a box with the label's text in it
-function draw_label(el: Line, color: Hex, paper: Paper): YldResult<string> {
+// a line's label: a connector from the line to a box with what the label shows in it (line_geom's
+// label_text, which is not ""). A line that points at a file has it underlined: it is a link; with
+// <targets> a <title> holds the file's path
+function draw_label(el: Line, color: Hex, targets: boolean, paper: Paper): YldResult<string> {
     const geom_r = Shapes.line_geom({ line: el })
     if (isErr(geom_r)) return geom_r
     const a = val(geom_r).label_anchor
     const b = val(geom_r).label_box
     const cx = b.x + b.w / 2
     const cy = b.y + b.h / 2
-    let out = `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(cx)}" y2="${f(cy)}" stroke="${color}" stroke-width="1"/>`
+    let out = ""
+    if (targets && el.file !== null) out += `<title>${esc(el.file)}</title>`
+    out += `<line x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(cx)}" y2="${f(cy)}" stroke="${color}" stroke-width="1"/>`
     out += `<circle cx="${f(a.x)}" cy="${f(a.y)}" r="2" fill="${color}"/>`
     out += `<rect ${label_bg_attrs(paper)} x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" rx="4" stroke="${color}" stroke-width="1.5"/>`
-    out += `<text class="dg-text" x="${f(cx)}" y="${f(cy)}" font-size="${LABEL_SIZE}" fill="${color}" text-anchor="middle" dominant-baseline="central">${esc(el.label)}</text>`
+    let underline = ""
+    if (el.file !== null) underline = ` text-decoration="underline"`
+    out += `<text class="dg-text" x="${f(cx)}" y="${f(cy)}" font-size="${LABEL_SIZE}" fill="${color}" text-anchor="middle" dominant-baseline="central"${underline}>${esc(val(geom_r).label_text)}</text>`
     return ok(out)
 }
 
@@ -191,7 +200,7 @@ function group(el: Element, label: boolean, targets: boolean, paper: Paper): Yld
 
     let inner: YldResult<string>
     if (label) {
-        inner = draw_label(el as Line, color, paper)
+        inner = draw_label(el as Line, color, targets, paper)
     } else if (el.type === "box") {
         inner = ok(draw_box(el, color, targets, paper))
     } else if (el.type === "brush") {
@@ -205,7 +214,10 @@ function group(el: Element, label: boolean, targets: boolean, paper: Paper): Yld
 
     let attrs = ""
     if (targets && label) {
-        attrs += ` class="el lbl" data-id="${el.id}" data-part="label"`
+        // the label of a line that points at a file is a link: the page shows a hand over it
+        let cls = "el lbl"
+        if (el.type === "line" && el.file !== null) cls = "el lbl file"
+        attrs += ` class="${cls}" data-id="${el.id}" data-part="label"`
     } else if (targets) {
         attrs += ` class="el" data-id="${el.id}"`
     }
@@ -216,6 +228,7 @@ function group(el: Element, label: boolean, targets: boolean, paper: Paper): Yld
 // -- interface -- //
 interface _interface {
     page_svg(args: { elements: Element[], targets: boolean, paper: Hex | null, hide: ElementId | null, hide_label: ElementId | null }): YldResult<string>;
+    document_svg(args: { elements: Element[], w: number, h: number, paper: Hex }): YldResult<string>;
 }
 
 export const _muts: string[] = [];
@@ -270,8 +283,11 @@ export const _module: _interface = {
         }
         for (const el of shown) {
             if (el.type !== "line") continue
-            if (el.label === "") continue
             if (el.id === hide_label) continue
+            // a label is drawn when there is something for it to show: the line's label, or its file's name
+            const geom = Shapes.line_geom({ line: el })
+            if (isErr(geom)) return geom
+            if (val(geom).label_text === "") continue
             const g = group(el, true, targets, paper)
             if (isErr(g)) return g
             out += val(g)
@@ -285,6 +301,24 @@ export const _module: _interface = {
         return ok(out)
     },
     /* .returns: the inside of an <svg> whose viewBox is the page: the paper, then <elements> in their layers. <targets> true: each element is a <g class="el" data-id> with a wide invisible stroke to click on, and a label a <g class="el lbl" data-part="label">; false: no ids and nothing to click (a thumbnail, an export). <paper> null: the paper and the edges take their color from the page's css (class "page", "halo"); a Hex: it is written in. <hide> is left out, and so is the label of <hide_label>: the page draws its text editor there */
+    /* .details: the paper is the first thing in it, exactly `<rect x="0" y="0" width="100%" height="100%" fill="<paper>"/>` for a Hex, and `<rect class="page" x="0" y="0" width="100%" height="100%"/>` for null */
+    /* .details: a line's label is drawn when Shapes.line_geom's label_text is not "": that text, in label_box. A line that points at a file has it underlined (text-decoration="underline": it is a link), in a thumbnail and an export too; with <targets> its label's group has the class "file" as well ("el lbl file") and a <title> holding the file's path, so the page can show a hand over it and what a shift click opens */
     /* .errors: one of <elements> is not a whole element of its type (specs/shapes.ts): a color that is not a Hex is refused, not painted */
+
+    /** export **/
+
+    document_svg(args: { elements: Element[], w: number, h: number, paper: Hex }): YldResult<string> {
+        if (!isObj(args)) return err("document_svg: args must be { elements, w, h, paper }")
+        if (!isNum(args.w) || !isNum(args.h) || args.w <= 0 || args.h <= 0) return err("document_svg: w and h must be numbers above 0")
+        if (!is_hex(args.paper)) return err("document_svg: paper must be a Hex")
+        const inside = _module.page_svg({ elements: args.elements, targets: false, paper: args.paper, hide: null, hide_label: null })
+        if (isErr(inside)) return inside
+        const w = JSON.stringify(args.w)
+        const h = JSON.stringify(args.h)
+        return ok(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><style>.dg-text{font-family:"DM Sans",sans-serif;white-space:pre}</style>${val(inside)}</svg>`)
+    },
+    /* .returns: a whole SVG document of a <w> x <h> page, exactly: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 <w> <h>" width="<w>" height="<h>"><style>.dg-text{font-family:"DM Sans",sans-serif;white-space:pre}</style>`, then page_svg(<elements>, false, <paper>, null, null), then `</svg>`. <w> and <h> are written as JSON writes a number */
+    /* .details: every text of the markup has the class "dg-text". The document names the font and does not hold it: who writes the file puts the font's data (@font-face rules) at the start of the one <style> (external.ts, export), so the file draws the same on a machine without DM Sans. Left as it is, it still draws, in the viewer's own sans-serif */
+    /* .errors: what page_svg refuses; <w> or <h> is not a number above 0; <paper> is not a Hex */
 
 }

@@ -1,0 +1,53 @@
+# Diagram.export_svg (+3): a snapshot as a whole SVG document: the whole page on the paper it is given (the page sends the
+# one it shows, from its theme file). A yld: exporting is no step.
+# Run from backend/.
+
+# a new diagram: the empty page, character by character (Render.document_svg)
+Diagram.new_diagram
+Diagram.export_svg {"snapshot": 0, "paper": "#ffffff"}
+> "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 900\" width=\"1600\" height=\"900\"><style>.dg-text{font-family:\"DM Sans\",sans-serif;white-space:pre}</style><rect x=\"0\" y=\"0\" width=\"100%\" height=\"100%\" fill=\"#ffffff\"/></svg>"
+
+# the paper is written in: another paper, another document
+Diagram.export_svg {"snapshot": 0, "paper": "#f4f1ea"}
+> "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 900\" width=\"1600\" height=\"900\"><style>.dg-text{font-family:\"DM Sans\",sans-serif;white-space:pre}</style><rect x=\"0\" y=\"0\" width=\"100%\" height=\"100%\" fill=\"#f4f1ea\"/></svg>"
+# what is no Hex is refused, and so is none at all
+Diagram.export_svg {"snapshot": 0, "paper": "white"}
+! *
+Diagram.export_svg {"snapshot": 0, "paper": null}
+! *
+
+# with elements it answers, and nothing has changed for it: no step, not dirty, nothing selected that was not
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_box {"rect": {"x": 600, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000"}
+Diagram.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
+Diagram.add_text {"at": {"x": 120, "y": 300}, "text": "hello\nworld", "color": "#000000"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/export.json"}
+Diagram.export_svg {"snapshot": 0, "paper": "#ffffff"}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "add text"
+Diagram.selected
+> [4]
+
+# any snapshot can be exported, shown or not: a copy that was emptied is the empty page; the first is not
+Diagram.new_snapshot
+Diagram.remove {"ids": [1, 2, 3, 4]}
+Diagram.export_svg {"snapshot": 1, "paper": "#ffffff"}
+> "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 900\" width=\"1600\" height=\"900\"><style>.dg-text{font-family:\"DM Sans\",sans-serif;white-space:pre}</style><rect x=\"0\" y=\"0\" width=\"100%\" height=\"100%\" fill=\"#ffffff\"/></svg>"
+Diagram.export_svg {"snapshot": 0, "paper": "#ffffff"}
+Diagram.current_snapshot
+> 1
+# no such snapshot
+Diagram.export_svg {"snapshot": 7, "paper": "#ffffff"}
+! *
+
+# a loaded diagram exports too: every kind of element, lines with files and labels
+Diagram.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb"}
+Diagram.export_svg {"snapshot": 0, "paper": "#ffffff"}
+Diagram.export_svg {"snapshot": 1, "paper": "#ffffff"}
+Diagram.load_diagram {"diagram_fixture": "fixtures/pointed.json", "hash": "ae28387810fef3cee062bbce9566f666eda9e246f132127e7b32ea56b21ca375"}
+Diagram.export_svg {"snapshot": 0, "paper": "#ffffff"}
+Diagram.is_dirty
+> false

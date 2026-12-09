@@ -5,15 +5,18 @@
 // modules, its diff is taken, stashed and settled. What a person can run into is told with
 // Vsj.notify; an err is always a bug in the page or here. Writing a file and listing the directory
 // are the outside world: sent to external.ts, answered to the receivers saved and diagrams_listed.
+// So are writing a picture (export: sent as export_picture, answered to exported) and opening the
+// file a line points at (open_pointed_file: sent as open_file, answered to pointed_file_opened);
+// what those two send can be read without sending it (export_path, pointed_file).
 // Its own state: the stashed diff, the diagrams' directory, and the tool and the color in hand
 // (never undone).
 import { type YldResult, type MutResult, type JsonPatch, OK, ok, err, isErr, val, isObj, isStr, isNum, isCount, file_name } from "./_util.ts"
 import { _module as Vsj } from "./_vsj.ts"
 import { _module as Diagram } from "./_diagram.ts"
-import { fs_write, fs_list } from "../external.ts"
+import { fs_write, fs_list, export_picture, open_file } from "../external.ts"
 import type { Vsj as VsjType, DiagramFileInfo, Tool } from "./_vsj.ts"
 import type { Point } from "./_bezier.ts"
-import type { Hex, ElementId, LinePoint, Stroke } from "./_shapes.ts"
+import type { Hex, ElementId, LinePoint, Stroke, Line } from "./_shapes.ts"
 import type { SnapshotId } from "./_doc.ts"
 import type { SelectMode } from "./_selection.ts"
 import type { Path, Sha256 } from "./_diagram.ts"
@@ -125,6 +128,68 @@ function is_file_name(name: string): boolean {
     return true
 }
 
+// pure: whether <x> is a picture format of export
+function is_format(x: unknown): x is "svg" | "png" {
+    return x === "svg" || x === "png"
+}
+
+// reads state: where export(<format>) writes: "<dir>/exports/<diagram>.<snapshot>.<format>"
+function export_path_of(format: "svg" | "png"): YldResult<Path> {
+    const path = Diagram.file_path(null)
+    if (isErr(path)) return path
+    let diagram = "untitled"
+    const at = val(path)
+    if (at !== null) diagram = file_name(at)
+    const row = Diagram.snapshots(null)
+    if (isErr(row)) return row
+    const current = Diagram.current_snapshot(null)
+    if (isErr(current)) return current
+    let snapshot = ""
+    for (const snap of val(row)) {
+        if (snap.id === val(current)) snapshot = snap.name
+    }
+    // what a file name cannot have (save_as) is written as "_"
+    snapshot = snapshot.replace(/[^A-Za-z0-9 ._-]/g, "_")
+    return ok(`${dir}/exports/${diagram}.${snapshot}.${format}`)
+}
+
+// reads state: the line <id> of the current snapshot. <proto> is the proto asking, for the err
+function line_of(proto: string, id: unknown): YldResult<Line> {
+    const not_a_line = err(`${proto}: ${JSON.stringify(id)} is not a line of the current snapshot`)
+    if (!isCount(id)) return not_a_line
+    const has = Diagram.has_element({ id })
+    if (isErr(has)) return has
+    if (!val(has)) return not_a_line
+    const type = Diagram.type_of({ id })
+    if (isErr(type)) return type
+    if (val(type) !== "line") return not_a_line
+    const elements = Diagram.elements(null)
+    if (isErr(elements)) return elements
+    for (const el of val(elements)) {
+        if (el.id === id && el.type === "line") return ok(el)
+    }
+    return not_a_line
+}
+
+// reads state: what open_pointed_file(<id>) sends; null when the line points at no file
+function pointed_file_of(proto: string, id: unknown): YldResult<{ file: string, base: Path } | null> {
+    const line = line_of(proto, id)
+    if (isErr(line)) return line
+    const file = val(line).file
+    if (file === null) return ok(null)
+    const path = Diagram.file_path(null)
+    if (isErr(path)) return path
+    // the directory of the diagram's file; the diagrams' directory for a diagram never saved
+    let base = dir
+    const at = val(path)
+    if (at !== null) {
+        const slash = at.lastIndexOf("/")
+        base = "."
+        if (slash !== -1) base = at.slice(0, slash)
+    }
+    return ok({ file, base })
+}
+
 // -- interface -- //
 interface _interface {
     get_pending_diff(args: null): YldResult<JsonPatch>;
@@ -156,6 +221,15 @@ interface _interface {
     save(args: null): MutResult;
     save_as(args: { name: string }): MutResult;
     saved(args: { path: Path, error: string | null }): MutResult;
+    swing_line(args: { id: ElementId, end: "p0" | "p3", x: number, y: number }): MutResult;
+    export(args: { format: "svg" | "png", paper: Hex }): MutResult;
+    export_path(args: { format: "svg" | "png" }): YldResult<Path>;
+    exported(args: { path: Path, error: string | null }): MutResult;
+    set_label(args: { id: ElementId, text: string }): MutResult;
+    set_file(args: { id: ElementId, path: string }): MutResult;
+    open_pointed_file(args: { id: ElementId }): MutResult;
+    pointed_file(args: { id: ElementId }): YldResult<{ file: string, base: Path } | null>;
+    pointed_file_opened(args: { path: Path, error: string | null }): MutResult;
 }
 
 export const _muts = [
@@ -163,6 +237,7 @@ export const _muts = [
     "add_box", "add_line", "add_brush", "add_text", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
     "new_snapshot", "select_snapshot", "undo", "redo",
     "new_diagram", "load_diagram", "list_diagrams", "diagrams_listed", "save", "save_as", "saved",
+    "swing_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
 ];
 
 export const _module: _interface = {
@@ -568,5 +643,131 @@ export const _module: _interface = {
     /* .receives fs_write */
     /* .effect: with <error> null (it worked) the diagram's path is <path> and it is not dirty (Diagram.mark_saved), with a notif "saved <path>"; otherwise only a notif of <error>. It answers */
     /* .details: the present counts as saved: nothing can come between a save and its answer (external.ts writes at once and calls back inside the send) */
+
+    /** a whole line dragged by one end; export; a line's label and the file it points at **/
+
+    swing_line(args: { id: ElementId, end: "p0" | "p3", x: number, y: number }): MutResult {
+        const allowed = check_event("swing_line")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("swing_line: args must be { id, end, x, y }")
+        const swung = Diagram.swing_line({ id: args.id, end: args.end, to: { x: args.x, y: args.y } })
+        if (isErr(swung)) return swung
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: <end> of the line <id> is put at <x>, <y> and the whole line stretches and swings with it about its other end, which stays (Diagram.swing_line: one undo step, "swing line"). The end is on the box it is let go on, as with set_line_point. It answers */
+    /* .details: 09-Dec weston. The end of a drag of an end's handle with Shift held. The page: while exactly one line is selected and Shift is down, the two control point handles and their guide lines are not drawn (only the ends can be taken); a drag of an end's handle then shows Shapes.swung of the line as it was when the drag began, with the box the end would land on outlined and its handle filled as for any end, and lets go into this event with the place rounded to one decimal. Shift is read as the drag goes, as it is for a square box: let go of before the mouse button, the drag is a plain drag of that end again and ends in set_line_point. Shift down and the drag are the page's guiState; nothing of them comes here but this event. What else Shift does is as it was (a click on an element adds it to the selection or takes it out, a marquee adds, a box is drawn square, a click on a label that points at a file opens it): none of those is a drag of a handle */
+    /* .details: so that it is not forgotten, the status bar's hint (where the keys of a grab are shown) reads, while exactly one line is selected with the move tool and nothing else is going on, a key badge "Shift" and "whole line" (then the line's other keys, the same way: TAB label, f file, o open). With Shift down the badge is lit (the class "on", colors of the theme file) and the hint is "whole line: drag an end". No hint when nothing, something else or more than one element is selected */
+    /* .errors: if the vsj does not allow the event; what Diagram.swing_line refuses */
+
+    export(args: { format: "svg" | "png", paper: Hex }): MutResult {
+        const allowed = check_event("export")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !is_format(args.format)) return err(`export: format must be svg or png: ${JSON.stringify(args?.format)}`)
+        const path = export_path_of(args.format)
+        if (isErr(path)) return path
+        const current = Diagram.current_snapshot(null)
+        if (isErr(current)) return current
+        const svg = Diagram.export_svg({ snapshot: val(current), paper: args.paper })
+        if (isErr(svg)) return svg
+        const page = Diagram.page(null)
+        if (isErr(page)) return page
+        export_picture({ path: val(path), svg: val(svg), format: args.format, w: val(page).w, h: val(page).h })
+        return OK
+    },
+    /* .endpoint */
+    /* .sends export_picture */
+    /* .effect: sends { path: export_path(<format>), svg: Diagram.export_svg of the snapshot shown on <paper>, format: <format>, w, h: Diagram.page } to external.ts, which writes the picture and answers exported. A picture of that name that is already there is overwritten. Changes no state */
+    /* .details: what is exported is the whole page of the snapshot shown, as the canvas shows it without what the application lays over it (Diagram.export_svg). <paper> is the paper the page shows, from its theme file (--page; the edges of lines, boxes and text are in it too), so the one place that says what color the paper is stays the theme file, and a white element shows in the picture as it does on screen. svg: external.ts writes <svg> with the data of the font put into its <style> (DM Sans, regular and bold), so the file draws the same anywhere. png: it rasters that same svg with headless chrome, <w> x <h> pixels, and writes that. The page has a button for each beside Save, and C-e (png), C-S-e (svg) */
+    /* .errors: if the vsj does not allow the event; <format> is neither "svg" nor "png"; <paper> is not a Hex */
+
+    export_path(args: { format: "svg" | "png" }): YldResult<Path> {
+        if (!isObj(args) || !is_format(args.format)) return err(`export_path: format must be svg or png: ${JSON.stringify(args?.format)}`)
+        return export_path_of(args.format)
+    },
+    /* .returns: where export(<format>) writes: "<state.dir>/exports/<diagram>.<snapshot>.<format>". <diagram> is the name of the diagram's file without ".json", "untitled" for a diagram never saved; <snapshot> is the name of the snapshot shown, with every character a file name cannot have (save_as: what is not a letter, a digit, a space, "." "_" or "-") written as "_" ("/tmp/d/exports/egstagram.snapshot_0.png"; the snapshot "auth flow/v2" of pointed.json: "/tmp/d/exports/pointed.auth flow_v2.png") */
+    /* .details: one file per snapshot and format, in a directory of its own beside the diagrams (the open dialog lists only the "*.json" of state.dir itself): exporting again after a change replaces the picture, so what refers to it stays right */
+    /* .errors: <format> is neither "svg" nor "png" */
+
+    exported(args: { path: Path, error: string | null }): MutResult {
+        if (!isObj(args) || !isStr(args.path)) return err("exported: path must be a string")
+        if (args.error !== null && args.error !== undefined) {
+            if (!isStr(args.error)) return err("exported: error must be a string or null")
+            return notify_and_answer(args.error, "danger")
+        }
+        return notify_and_answer(`exported ${args.path}`, "done")
+    },
+    /* .receives export_picture */
+    /* .effect: with <error> null (it worked) a notif "exported <path>" (done); otherwise a notif of <error> (danger). Nothing else changes: an export is no step and does not make the diagram dirty or clean. It answers */
+
+    set_label(args: { id: ElementId, text: string }): MutResult {
+        const allowed = check_event("set_label")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isStr(args.text)) return err("set_label: text must be a string")
+        const line = line_of("set_label", args.id)
+        if (isErr(line)) return line
+        // every line break a space, no space at either end
+        const label = args.text.replace(/\r\n|\r|\n/g, " ").trim()
+        const set = Diagram.set_prop({ ids: [args.id], prop: "label", value: label })
+        if (isErr(set)) return set
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the label of the line <id> becomes <text> with every line break in it a space and no space at either end (Diagram.set_prop: one undo step, "set label"; none when that is the label it has). "" takes the label away. It answers */
+    /* .details: the page asks for the text in a dialog of one field, the label it has filled in: TAB with one line selected, or a double click on a line or its label. Where the label sits is not set here: beside the line (label_off null) unless the file gave it a place */
+    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
+
+    set_file(args: { id: ElementId, path: string }): MutResult {
+        const allowed = check_event("set_file")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isStr(args.path)) return err("set_file: path must be a string")
+        const line = line_of("set_file", args.id)
+        if (isErr(line)) return line
+        // a blank path: it points at no file
+        let file: string | null = args.path.trim()
+        if (file === "") file = null
+        const set = Diagram.set_prop({ ids: [args.id], prop: "file", value: file })
+        if (isErr(set)) return set
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the line <id> points at the file <path>, taken without the space at either end (Diagram.set_prop: one undo step, "set file"; none when it points there already). A blank <path>: it points at no file. It answers */
+    /* .details: the page asks for the path in a dialog of one field, the path it has filled in: f with one line selected. The path is kept as it was typed: absolute, from "~", or from the directory of the diagram's file. Nothing looks whether there is such a file until it is opened (open_pointed_file). A line that points at a file shows it: its label is underlined, and with no label of its own the label is the file's name (Shapes.line_geom, label_text) */
+    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
+
+    open_pointed_file(args: { id: ElementId }): MutResult {
+        const allowed = check_event("open_pointed_file")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("open_pointed_file: args must be { id }")
+        const pointed = pointed_file_of("open_pointed_file", args.id)
+        if (isErr(pointed)) return pointed
+        const msg = val(pointed)
+        if (msg === null) return notify_and_answer("this line points at no file", "info")
+        open_file({ file: msg.file, base: msg.base })
+        return OK
+    },
+    /* .endpoint */
+    /* .sends open_file */
+    /* .effect: sends pointed_file(<id>) to external.ts, which opens that file in emacs (a new terminal window) and answers pointed_file_opened. A line that points at no file: nothing is sent, only a notif ("this line points at no file", info), and it answers. Changes no state */
+    /* .details: a shift click on the line's label, or o with the line selected. external.ts makes the path it opens: "~" at the start of <file> is the home directory; a <file> that is not absolute is taken from <base>. A file that is not there is not opened: it answers with the error "no such file: <the path it made>" */
+    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
+
+    pointed_file(args: { id: ElementId }): YldResult<{ file: string, base: Path } | null> {
+        if (!isObj(args)) return err("pointed_file: args must be { id }")
+        return pointed_file_of("pointed_file", args.id)
+    },
+    /* .returns: what open_pointed_file(<id>) sends: the line's file as it is stored, and the directory a path that is not absolute is taken from: that of the diagram's file (its path up to the last "/"; "." when it has none), state.dir for a diagram never saved. null when the line points at no file */
+    /* .errors: <id> is not a line of the current snapshot */
+
+    pointed_file_opened(args: { path: Path, error: string | null }): MutResult {
+        if (!isObj(args) || !isStr(args.path)) return err("pointed_file_opened: path must be a string")
+        if (args.error !== null && args.error !== undefined) {
+            if (!isStr(args.error)) return err("pointed_file_opened: error must be a string or null")
+            return notify_and_answer(args.error, "danger")
+        }
+        return notify_and_answer(`opened ${args.path}`, "info")
+    },
+    /* .receives open_file */
+    /* .effect: with <error> null a notif "opened <path>" (info); otherwise a notif of <error> (danger). It answers */
 
 }

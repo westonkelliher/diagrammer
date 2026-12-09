@@ -21,6 +21,7 @@ export type Drag = {
     handle: string,              // handle: a box's "nw" "ne" "sw" "se", a line's "p0" "c1" "c2" "p3"
     mode: SelectMode,            // marquee: set, add (shift) or subtract (ctrl)
     square: boolean,             // box: shift is down
+    swing: boolean,              // handle: shift is down: an end of a line takes the whole line with it (Shapes.swung), and the drag ends in swing_line
     points: Stroke,              // brush: the stroke so far
 }
 
@@ -31,8 +32,12 @@ export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean }
 export type Typing = { id: ElementId | null, x: number, y: number, text: string, original: string, sent: boolean }
 
 // an open dialog. open: the list of vsj.diagrams with a filter and a cursor. save: a name. discard: the question
-// before unsaved work is dropped, and what was asked for (then)
-export type Dialog = { kind: "open" | "save" | "discard", filter: string, cursor: number, name: string, then: "new" | "open" | null, sent: boolean }
+// before unsaved work is dropped, and what was asked for (then). label, file: one field (name) for the label of
+// the line <id>, or the file it points at
+export type Dialog = {
+    kind: "open" | "save" | "discard" | "label" | "file",
+    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: ElementId | null, sent: boolean,
+}
 
 export type Toast = { key: number, text: string, kind: "info" | "done" | "danger" }
 
@@ -41,6 +46,7 @@ export type GuiState = {
     drag: Drag | null,
     grab: Grab | null,
     box_select_next: boolean,                 // b was pressed: the next drag is a marquee, whatever is under it
+    shift: boolean,                           // the Shift key is held: with one line selected only its end handles show, and a drag of one takes the whole line
     typing: Typing | null,
     dialog: Dialog | null,
     keybinds_open: boolean,
@@ -57,6 +63,7 @@ export function new_gui_state(theme: "dark" | "light"): GuiState {
         drag: null,
         grab: null,
         box_select_next: false,
+        shift: false,
         typing: null,
         dialog: null,
         keybinds_open: false,
@@ -71,14 +78,16 @@ export function new_gui_state(theme: "dark" | "light"): GuiState {
 export function new_drag(kind: Drag["kind"], at: Point): Drag {
     return {
         kind, start: at, now: at, moved: false, sent: false,
-        ids: [], click_id: null, id: null, handle: "", mode: "set", square: false, points: [],
+        ids: [], click_id: null, id: null, handle: "", mode: "set", square: false, swing: false, points: [],
     }
 }
 
-// the molten-key context the page is in: what the next key is looked up in
-export function context_of(gui: GuiState): string {
+// the molten-key context the page is in: what the next key is looked up in. <one_line>: exactly one line is
+// selected with the move tool (gesture.ts selected_line): the canvas with a line's own keys (label, file, open)
+export function context_of(gui: GuiState, one_line: boolean): string {
     if (gui.dialog !== null) return "dialog"
     else if (gui.typing !== null) return "text-edit"
     else if (gui.grab !== null) return "grab"
+    else if (one_line) return "line"
     else return "canvas"
 }

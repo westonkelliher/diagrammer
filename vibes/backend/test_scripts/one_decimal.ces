@@ -1,0 +1,74 @@
+# Coordinates are kept to one decimal (09-Dec): what Shapes and Links work out is rounded, Math.round(v x 10) / 10, so no long
+# fraction gets into the document or its file. Before: a drawn line's control points were thirds as they came (762.8333333333334),
+# a moved element had what adding two decimals leaves (100.30000000000001), an end that followed a resize 163.33333333333331.
+
+# --- Shapes.straight: the control points are rounded; the ends are as given
+Shapes.straight {"p0": {"x": 632.5, "y": 509.7}, "p3": {"x": 1023.5, "y": 566.9}}
+> {"p0": {"x": 632.5, "y": 509.7}, "c1": {"x": 762.8, "y": 528.8}, "c2": {"x": 893.2, "y": 547.8}, "p3": {"x": 1023.5, "y": 566.9}}
+Shapes.straight {"p0": {"x": 0, "y": 0}, "p3": {"x": 100, "y": 50}}
+> {"p0": {"x": 0, "y": 0}, "c1": {"x": 33.3, "y": 16.7}, "c2": {"x": 66.7, "y": 33.3}, "p3": {"x": 100, "y": 50}}
+Shapes.straight {"p0": {"x": 0, "y": 0}, "p3": {"x": -100, "y": -50}}
+> {"p0": {"x": 0, "y": 0}, "c1": {"x": -33.3, "y": -16.7}, "c2": {"x": -66.7, "y": -33.3}, "p3": {"x": -100, "y": -50}}
+
+# --- Shapes.moved: every coordinate it shifts. 100.1 + 0.2 is 100.3
+Shapes.moved {"element": {"id": 1, "type": "box", "x": 100.1, "y": 150.2, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "dx": 0.2, "dy": 0.1}
+> {"id": 1, "type": "box", "x": 100.3, "y": 150.3, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}
+Shapes.moved {"element": {"id": 2, "type": "text", "x": 100.1, "y": 150.2, "text": "hi", "color": "#000000", "size": 38, "bold": true}, "dx": 0.2, "dy": 0.1}
+> {"id": 2, "type": "text", "x": 100.3, "y": 150.3, "text": "hi", "color": "#000000", "size": 38, "bold": true}
+Shapes.moved {"element": {"id": 3, "type": "line", "p0": {"x": 100.1, "y": 150.2}, "c1": {"x": 130.1, "y": 180.2}, "c2": {"x": 0.1, "y": 0.2}, "p3": {"x": 0.7, "y": 0.7}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 0.123, "y": 5}, "from_box": null, "to_box": null, "file": null}, "dx": 0.2, "dy": 0.1}
+> {"id": 3, "type": "line", "p0": {"x": 100.3, "y": 150.3}, "c1": {"x": 130.3, "y": 180.3}, "c2": {"x": 0.3, "y": 0.3}, "p3": {"x": 0.9, "y": 0.8}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 0.123, "y": 5}, "from_box": null, "to_box": null, "file": null}
+Shapes.moved {"element": {"id": 4, "type": "brush", "points": [[100.1, 150.2], [0.7, 0.7]], "color": "#000000", "width": 6}, "dx": 0.2, "dy": 0.1}
+> {"id": 4, "type": "brush", "points": [[100.3, 150.3], [0.9, 0.8]], "color": "#000000", "width": 6}
+# an element of a version 1 file has long fractions everywhere: moved, it has none (its size is not a coordinate that was shifted)
+Shapes.moved {"element": {"id": 1, "type": "box", "x": 160.45046732264393, "y": 76.94303934856754, "w": 247.77, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "dx": 10, "dy": 0}
+> {"id": 1, "type": "box", "x": 170.5, "y": 76.9, "w": 247.77, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}
+
+# --- Shapes.with_point: the end goes where it is put, as given; the control point it takes along is rounded
+Shapes.with_point {"line": {"id": 3, "type": "line", "p0": {"x": 100.1, "y": 150.2}, "c1": {"x": 130.1, "y": 180.2}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, "point": "p0", "to": {"x": 100.3, "y": 150.3}}
+> {"id": 3, "type": "line", "p0": {"x": 100.3, "y": 150.3}, "c1": {"x": 130.3, "y": 180.3}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}
+Shapes.with_point {"line": {"id": 3, "type": "line", "p0": {"x": 900, "y": 800}, "c1": {"x": 870, "y": 770}, "c2": {"x": 130.1, "y": 180.2}, "p3": {"x": 100.1, "y": 150.2}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, "point": "p3", "to": {"x": 100.3, "y": 150.3}}
+> {"id": 3, "type": "line", "p0": {"x": 900, "y": 800}, "c1": {"x": 870, "y": 770}, "c2": {"x": 130.3, "y": 180.3}, "p3": {"x": 100.3, "y": 150.3}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}
+
+# --- Links.followed: an end that follows its box, and its control point.
+# A box 300 x 90 becomes 200 x 100: an end 50 in and 30 down goes to 100 + 33.33.., 100 + 33.33..: 133.3, 133.3.
+# Its control point shifts by what the end moved after the rounding (-16.7, 3.3)
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 150, "y": 130}, "c1": {"x": 180, "y": 160}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 200, "h": 100}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 133.3, "y": 133.3}, "c1": {"x": 163.3, "y": 163.3}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# 100 in and 60 down: 166.66.. is 166.7, the same for y
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 200, "y": 160}, "c1": {"x": 230, "y": 190}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 200, "h": 100}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 166.7, "y": 166.7}, "c1": {"x": 196.7, "y": 196.7}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# p3 the same way, with c2; the other end, which is free, is not touched, long fraction or not
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 900.123456, "y": 800}, "c1": {"x": 870, "y": 770}, "c2": {"x": 180, "y": 160}, "p3": {"x": 150, "y": 130}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 200, "h": 100}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 900.123456, "y": 800}, "c1": {"x": 870, "y": 770}, "c2": {"x": 163.3, "y": 163.3}, "p3": {"x": 133.3, "y": 133.3}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 1, "file": null}]
+# an end outside the box keeps its distance from the edge, rounded: 10.04 right of the right edge is 310
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 410.04, "y": 150}, "c1": {"x": 440, "y": 180}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 200, "h": 100}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 310, "y": 155.6}, "c1": {"x": 340, "y": 185.6}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# a move: 100.1 + 0.2 is 100.3 here too
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 100.1, "y": 150.2}, "c1": {"x": 130.1, "y": 180.2}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100.2, "y": 100.1, "w": 300, "h": 90}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 100.3, "y": 150.3}, "c1": {"x": 130.3, "y": 180.3}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# an end on a changed box is rounded also where it does not move: a line from a version 1 file, whose box moved down by 60
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 160.45046732264393, "y": 150}, "c1": {"x": 190.45046732264393, "y": 180}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 160, "w": 300, "h": 90}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 160.5, "y": 210}, "c1": {"x": 190.5, "y": 240}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# a line with no end on a changed box is as it was, long fractions and all
+Links.followed {"lines": [{"id": 8, "type": "line", "p0": {"x": 160.45046732264393, "y": 500.123456}, "c1": {"x": 190, "y": 530}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 200, "h": 100}}]}
+> [{"id": 8, "type": "line", "p0": {"x": 160.45046732264393, "y": 500.123456}, "c1": {"x": 190, "y": 530}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+# whole numbers and one decimal come back as they are
+Links.followed {"lines": [{"id": 7, "type": "line", "p0": {"x": 150.5, "y": 130}, "c1": {"x": 180.5, "y": 160}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}], "changes": [{"id": 1, "before": {"x": 100, "y": 100, "w": 300, "h": 90}, "after": {"x": 100, "y": 100, "w": 300, "h": 180}}]}
+> [{"id": 7, "type": "line", "p0": {"x": 150.5, "y": 160}, "c1": {"x": 180.5, "y": 190}, "c2": {"x": 870, "y": 770}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+
+# --- in Doc: a line drawn from a third of the way along a box's top edge. Its control points are rounded as it is drawn
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 300, "h": 90}, "color": "#000000"}
+Doc.add_line {"p0": {"x": 200, "y": 100}, "p3": {"x": 900, "y": 800}, "color": "#000000"}
+Doc.elements
+> [*, {"id": 2, "type": "line", "p0": {"x": 200, "y": 100}, "c1": {"x": 433.3, "y": 333.3}, "c2": {"x": 666.7, "y": 566.7}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# the box resized to 200 wide: the end is at 166.7, not 166.66666666666669, and its control point went 33.3 along
+Doc.resize_box {"id": 1, "rect": {"x": 100, "y": 100, "w": 200, "h": 90}}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 90, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "line", "p0": {"x": 166.7, "y": 100}, "c1": {"x": 400, "y": 333.3}, "c2": {"x": 666.7, "y": 566.7}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# moved by two decimals: the box, and the end on it
+Doc.move {"ids": [1], "dx": 0.2, "dy": 0.1}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100.2, "y": 100.1, "w": 200, "h": 90, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "line", "p0": {"x": 166.9, "y": 100.1}, "c1": {"x": 400.2, "y": 333.4}, "c2": {"x": 666.7, "y": 566.7}, "p3": {"x": 900, "y": 800}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": null, "file": null}]
+# and the file has what the document has
+Doc.get_state
+> {"elements": {"by_snapshot": {"0": [{"x": 100.2, "y": 100.1}, {"p0": {"x": 166.9, "y": 100.1}, "c1": {"x": 400.2, "y": 333.4}}]}}}
