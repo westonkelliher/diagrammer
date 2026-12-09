@@ -3,7 +3,9 @@
 // imitated it). The keys are v1's (prototype main.js, the B(...) lines), for what the core can do; undo and redo
 // are new: C-z and C-S-z, Blender's, as v1's other keys are. +3: export (C-e png, C-S-e svg) and the keys of one
 // selected line (the context `line`: TAB label, f file, o open the file). The follow-up: S-s straightens that
-// line, and the palette is edited (S-c a new color, M-c the swatch of the color in hand: v1's keys).
+// line, and the palette is edited (S-c a new color, M-c the swatch of the color in hand: v1's keys). +5: k turns the
+// kickback arrow of the selected lines on or off, F2 renames the snapshot shown (v1's keys), and a field of the edit
+// pane being typed in is a context of its own, `pane` (RET sets it, ESC puts it back).
 import type { Group } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY, moltenkey_bindings } from "../molten-key/command_pane/default_bindings.ts"
 
@@ -25,6 +27,7 @@ export const default_bindings: Group[] = [
         ["6", "color-6"], ["7", "color-7"], ["8", "color-8"], ["9", "color-9"], ["0", "color-10"],
         ["S-n", "new-snapshot"], [",", "prev-snapshot"], [".", "next-snapshot"],
         ["S-c", "add-color"], ["M-c", "edit-color"],
+        ["k", "toggle-kickback"], ["<f2>", "rename-snapshot"],
         ["?", "toggle-keybinds"], ["ESC", "escape"],
     ] },
     // the canvas while exactly one line is selected with the move tool: TAB is the line's label here, a text's text in canvas
@@ -36,6 +39,10 @@ export const default_bindings: Group[] = [
     ] },
     { context: "text-edit", parent: MOLTENKEY, keys: [
         ["RET", "text-commit"], ["ESC", "text-commit"],
+    ] },
+    // a field of the edit pane being typed in (+5): a letter is a letter there, never a tool
+    { context: "pane", parent: MOLTENKEY, keys: [
+        ["RET", "pane-commit"], ["ESC", "pane-cancel"],
     ] },
     { context: "dialog", parent: MOLTENKEY, keys: [
         ["RET", "dlg-confirm"], ["ESC", "dlg-cancel"], ["<up>", "dlg-up"], ["<down>", "dlg-down"],
@@ -59,6 +66,10 @@ export const descriptions: Record<string, string> = {
     "add-color": "add a palette color…",
     "edit-color": "edit the color in hand…",
     "toggle-keybinds": "show / hide keybinds",
+    "toggle-kickback": "kickback arrow on / off (selected lines)",
+    "rename-snapshot": "rename the snapshot shown…",
+    "pane-commit": "set the field",
+    "pane-cancel": "put the field back",
     "tool-move": "move tool",
     "tool-box": "box tool",
     "tool-text": "text tool",

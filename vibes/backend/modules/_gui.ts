@@ -17,7 +17,7 @@ import { fs_write, fs_list, export_picture, open_file } from "../external.ts"
 import type { Vsj as VsjType, DiagramFileInfo, Tool } from "./_vsj.ts"
 import type { Point } from "./_bezier.ts"
 import type { Hex, ElementId, LinePoint, Stroke, Line } from "./_shapes.ts"
-import type { SnapshotId } from "./_doc.ts"
+import type { SnapshotId, PropName, PropValue } from "./_doc.ts"
 import type { SelectMode } from "./_selection.ts"
 import type { Path, Sha256 } from "./_diagram.ts"
 
@@ -234,6 +234,10 @@ interface _interface {
     add_color(args: { hex: Hex }): MutResult;
     change_color(args: { index: number, hex: Hex }): MutResult;
     remove_color(args: { index: number }): MutResult;
+    set_prop(args: { prop: PropName, value: PropValue }): MutResult;
+    toggle_kickback(args: null): MutResult;
+    move_label(args: { id: ElementId, x: number, y: number }): MutResult;
+    rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
 }
 
 export const _muts = [
@@ -243,6 +247,7 @@ export const _muts = [
     "new_diagram", "load_diagram", "list_diagrams", "diagrams_listed", "save", "save_as", "saved",
     "swing_line", "straighten_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
     "add_color", "change_color", "remove_color",
+    "set_prop", "toggle_kickback", "move_label", "rename_snapshot",
 ];
 
 export const _module: _interface = {
@@ -847,5 +852,91 @@ export const _module: _interface = {
     /* .effect: takes the color at <index> out of the palette (Diagram.remove_color: one undo step, "remove color"). When it was the color in hand, the palette's first color is. The palette's only color is not removed: only a notif ("the palette needs at least one color", danger). It answers */
     /* .details: the Remove button of the color dialog of a swatch. What was drawn in that color keeps it. The swatches after it move up, and so do their keys */
     /* .errors: if the vsj does not allow the event; no color at <index> */
+
+    /** the edit pane, the kickback toggle, a label moved, a snapshot renamed (weston's brainstorm, +5) **/
+
+    set_prop(args: { prop: PropName, value: PropValue }): MutResult {
+        const allowed = check_event("set_prop")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("set_prop: args must be { prop, value }")
+        const selected = Diagram.selected(null)
+        if (isErr(selected)) return selected
+        if (val(selected).length === 0) return err("set_prop: nothing is selected")
+        // a label as set_label takes it, a file as set_file takes it
+        let value: PropValue = args.value
+        if (args.prop === "label" && isStr(value)) value = value.replace(/\r\n|\r|\n/g, " ").trim()
+        if (args.prop === "file" && isStr(value)) {
+            value = value.trim()
+            if (value === "") value = null
+        }
+        const fits = Diagram.prop_fits({ prop: args.prop, value })
+        if (isErr(fits)) return fits
+        if (!val(fits)) return notify_and_answer(`cannot set ${args.prop} to ${JSON.stringify(args.value)}`, "danger")
+        const set = Diagram.set_prop({ ids: val(selected), prop: args.prop, value })
+        if (isErr(set)) return set
+        // a color set is also the color in hand
+        if (args.prop === "color" && isStr(value)) color = value
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: sets <prop> on the selected elements to <value> (Diagram.set_prop of the selection: one undo step, "set <prop>"; none when every one of them had it already). A label is taken as set_label takes it, a file as set_file takes it. A color is also the color in hand. A value that cannot be one: nothing changes but the notif "cannot set <prop> to <the value as JSON writes it>" (danger). It answers */
+    /* .errors: if the vsj does not allow the event; nothing is selected; what Diagram.prop_fits refuses; what Diagram.set_prop refuses */
+
+    toggle_kickback(args: null): MutResult {
+        const allowed = check_event("toggle_kickback")
+        if (isErr(allowed)) return allowed
+        const selected = Diagram.selected(null)
+        if (isErr(selected)) return selected
+        const lines: ElementId[] = []
+        for (const id of val(selected)) {
+            const type = Diagram.type_of({ id })
+            if (isErr(type)) return type
+            if (val(type) === "line") lines.push(id)
+        }
+        if (lines.length === 0) return answer()
+        const elements = Diagram.elements(null)
+        if (isErr(elements)) return elements
+        // off only when every selected line has it
+        let all_have = true
+        for (const el of val(elements)) {
+            if (el.type === "line" && lines.includes(el.id) && !el.kickback) all_have = false
+        }
+        const set = Diagram.set_prop({ ids: lines, prop: "kickback", value: !all_have })
+        if (isErr(set)) return set
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: every selected line gets kickback, or, when every one of them has it already, none of them has it (Diagram.set_prop of the selected lines: one undo step, "set kickback"). What else is selected is not touched. With no line selected nothing changes. It answers */
+    /* .errors: if the vsj does not allow the event */
+
+    move_label(args: { id: ElementId, x: number, y: number }): MutResult {
+        const allowed = check_event("move_label")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("move_label: args must be { id, x, y }")
+        const moved = Diagram.move_label({ id: args.id, off: { x: args.x, y: args.y } })
+        if (isErr(moved)) return moved
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the label of the line <id> is put with its middle <x>, <y> from its anchor (Diagram.move_label: one undo step, "move label"; none when it is there already). The line does not move. It answers */
+    /* .errors: if the vsj does not allow the event; what Diagram.move_label refuses */
+
+    rename_snapshot(args: { id: SnapshotId, name: string }): MutResult {
+        const allowed = check_event("rename_snapshot")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isStr(args.name)) return err("rename_snapshot: name must be a string")
+        const has = Diagram.has_snapshot({ id: args.id })
+        if (isErr(has)) return has
+        if (!val(has)) return err(`rename_snapshot: no snapshot ${JSON.stringify(args.id)}`)
+        // every line break a space, no space at either end
+        const name = args.name.replace(/\r\n|\r|\n/g, " ").trim()
+        if (name === "") return notify_and_answer("a snapshot needs a name", "danger")
+        const renamed = Diagram.rename_snapshot({ id: args.id, name })
+        if (isErr(renamed)) return renamed
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the snapshot <id> is named <name>, with every line break in it a space and no space at either end (Diagram.rename_snapshot: one undo step, "rename snapshot"; none when that is its name). A name that is then empty: nothing changes but the notif "a snapshot needs a name" (danger). It answers */
+    /* .errors: if the vsj does not allow the event; no snapshot <id> */
 
 }

@@ -5,12 +5,14 @@
 // The canvas is Render.page_svg (the page's copy of the backend's module) of the vsj's elements with the gesture
 // in progress laid over them (gesture.ts), then the application's overlay: selection boxes, handles, the marquee.
 // Layout and looks are v1's (prototype main.js, app.css); a key cap is shown on a control while its key is live.
+// +5: the edit pane on the right of the canvas (Shapes.fields of the selected elements), the color dialog's four
+// sliders, the dialog that renames a snapshot.
 import { Render, Shapes, TEXT_SIZE, val_of } from "./backend.ts"
-import type { Vsj, DgElement, DiagramFileInfo } from "./backend.ts"
+import type { Vsj, DgElement, DiagramFileInfo, Field } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, alpha_percent, NEW_ID } from "./gesture.ts"
+import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, NEW_ID, SLIDERS, SLIDER_RANGE, slider_value, slider_track } from "./gesture.ts"
 import { descriptions } from "./commands.ts"
 
 function part(id: string): HTMLElement {
@@ -112,7 +114,7 @@ function draw_strip(vsj: Vsj) {
         else if (i === at + 1) key = badge("next-snapshot", true)
         html += `<div class="${cls}" data-snap="${id}">${key}`
         html += `<svg viewBox="0 0 ${vsj.canvas.w} ${vsj.canvas.h}">${snap.svg}</svg>`
-        html += `<div class="snap-name">${esc(snap.name)}</div></div>`
+        html += `<div class="snap-name" title="${esc(snap.name)} · double-click to rename">${esc(snap.name)}</div></div>`
     }
     html += `<button class="snap-new" data-cmd="new-snapshot" title="copy the snapshot shown">+${badge("new-snapshot", true)}</button>`
     const strip = part("snapstrip")
@@ -306,6 +308,133 @@ function draw_text_editor(vsj: Vsj, gui: GuiState) {
     editor.style.color = color   // the text's own color: document data
 }
 
+
+// -- the edit pane (+5) -- //
+// the properties every selected element has (Shapes.fields), one control each, in a column on the right of the
+// canvas that is always there (so the canvas keeps its size); the panel only while something is selected. What is
+// typed into one of its fields is guiState (gui.pane) until it is committed: the input keeps it, draw does not
+// write over it
+export function selected_fields(vsj: Vsj): Field[] {
+    const elements: DgElement[] = []
+    for (const id of vsj.canvas.selected) {
+        const el = vsj.canvas.elements[id]
+        if (el !== undefined) elements.push(el)
+    }
+    return val_of(Shapes.fields({ elements }))
+}
+
+// what a field's input shows of its value: "" when mixed or no file
+export function field_text(field: Field): string {
+    if (field.mixed || field.value === null) return ""
+    return String(field.value)
+}
+
+// the key that edits <prop>: kickback k; with one line selected label TAB and file f
+const FIELD_KEYS: Record<string, string> = { kickback: "toggle-kickback", label: "edit-label", file: "edit-file" }
+
+function field_control(vsj: Vsj, field: Field): string {
+    let html = ""
+    if (field.kind === "color") {
+        html += `<div class="pane-swatches">`
+        let found = false
+        for (const color of vsj.palette.colors) {
+            let cls = "swatch pane-swatch"
+            if (!field.mixed && color === field.value && !found) {
+                cls += " cur"
+                found = true
+            }
+            // a swatch's color is document data, as in the palette
+            html += `<button class="${cls}" style="--c:${esc(color)}" data-value="${esc(color)}" title="${esc(color)}"></button>`
+        }
+        html += `</div>`
+        if (field.mixed) html += `<span class="pane-note">mixed</span>`
+        else if (!found && typeof field.value === "string") html += `<span class="pane-note mono">${esc(field.value)}</span>`
+    } else if (field.kind === "number") {
+        let minus = "icon-btn step"
+        let plus = "icon-btn step"
+        const value = field.value
+        if (field.mixed || typeof value !== "number" || (field.min !== null && value <= field.min)) minus += " off"
+        if (field.mixed || typeof value !== "number" || (field.max !== null && value >= field.max)) plus += " off"
+        let placeholder = ""
+        if (field.mixed) placeholder = "mixed"
+        html += `<div class="pane-number"><button class="${minus}" data-step="-1" title="one less">−</button>`
+            + `<input class="input" type="text" inputmode="decimal" data-input="${field.prop}" placeholder="${placeholder}" spellcheck="false">`
+            + `<button class="${plus}" data-step="1" title="one more">+</button></div>`
+    } else if (field.kind === "enum") {
+        html += `<div class="pane-enum">`
+        for (const option of field.options) {
+            let cls = "pane-option"
+            if (!field.mixed && field.value === option) cls += " on"
+            html += `<button class="${cls}" data-value="${esc(option)}">${esc(option)}</button>`
+        }
+        html += `</div>`
+    } else if (field.kind === "bool") {
+        let cls = "toggle"
+        let title = "off"
+        if (field.mixed) {
+            cls += " mixed"
+            title = "mixed"
+        } else if (field.value === true) {
+            cls += " on"
+            title = "on"
+        }
+        html += `<button class="${cls}" title="${title}"><span class="knob"></span></button>`
+    } else {
+        let placeholder = "no label"
+        let cls = "input"
+        if (field.kind === "path") {
+            placeholder = "no file"
+            cls += " mono"
+        }
+        if (field.mixed) placeholder = "mixed"
+        html += `<input class="${cls}" type="text" data-input="${field.prop}" placeholder="${placeholder}" spellcheck="false">`
+    }
+    return html
+}
+
+function draw_pane(vsj: Vsj, gui: GuiState) {
+    const column = part("editpane")
+    const count = vsj.canvas.selected.length
+    if (count === 0) {
+        set_html(column, "")
+        return
+    }
+    const fields = selected_fields(vsj)
+    let title = `${count} elements`
+    if (count === 1) {
+        const el = vsj.canvas.elements[vsj.canvas.selected[0]]
+        if (el !== undefined) title = el.type
+    }
+    // the shell (title and which fields) apart from each field's head and control, so a key cap that comes or goes
+    // with the key context (it changes as a field is typed in) does not replace the field
+    let html = `<div class="panel pane"><div class="pane-title">${esc(title)}</div>`
+    for (const field of fields) {
+        html += `<div class="field" data-prop="${field.prop}"><div class="field-head"></div><div class="field-control"></div></div>`
+    }
+    html += `</div>`
+    set_html(column, html)
+    for (const field of fields) {
+        const el = column.querySelector(`.field[data-prop="${field.prop}"]`)
+        if (el === null) continue
+        let key = ""
+        const command = FIELD_KEYS[field.prop]
+        if (command !== undefined) key = badge(command, false)
+        set_html(el.children[0], `<span class="label">${field.prop}</span>${key}`)
+        set_html(el.children[1], field_control(vsj, field))
+    }
+    // the fields' text: the vsj's value, except in the one being typed in
+    for (const field of fields) {
+        const input = column.querySelector(`input[data-input="${field.prop}"]`) as HTMLInputElement | null
+        if (input === null) continue
+        if (gui.pane !== null && gui.pane.prop === field.prop) {
+            if (input.value !== gui.pane.text) input.value = gui.pane.text
+            continue
+        }
+        const text = field_text(field)
+        if (input.value !== text) input.value = text
+    }
+}
+
 // -- dialogs -- //
 // <left>: what stands apart from the two, on the left (the color dialog's Remove)
 function dialog_buttons(confirm: string, danger: boolean, left: string = ""): string {
@@ -342,6 +471,9 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
         else if (vsj.diagrams.dir !== "") base = `<span class="mono">${esc(vsj.diagrams.dir)}</span>`
         shell = `<span class="label">file the line points at</span><input id="dialog-input" class="input" placeholder="no file" spellcheck="false">`
             + `<span class="hint">a path: absolute, from ~, or from ${base}. Left empty: no file</span>` + dialog_buttons("Set", false)
+    } else if (dialog.kind === "snapshot") {
+        shell = `<span class="label">snapshot name</span><input id="dialog-input" class="input" spellcheck="false">`
+            + `<span class="hint">a new snapshot is still named snapshot_&lt;n&gt;</span>` + dialog_buttons("Rename", false)
     } else if (dialog.kind === "color") {
         // a new color (index null), or the palette's swatch <index>: that one can also be removed, unless it is the only color
         let title = "add color"
@@ -354,10 +486,14 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
         }
         shell = `<span class="label">${title}</span>`
             + `<div class="color-row"><span id="color-preview" class="swatch color-preview"></span>`
-            + `<input id="dialog-input" class="input" placeholder="#rrggbb" spellcheck="false">`
-            + `<input id="color-well" class="color-well" type="color" title="pick the color"></div>`
-            + `<label class="color-alpha"><span class="label">alpha</span><input id="color-alpha" type="range" min="0" max="100" step="1"><span id="color-alpha-value" class="mono"></span></label>`
-            + `<span id="dialog-hint" class="hint"></span>` + dialog_buttons(confirm, false, remove)
+            + `<input id="dialog-input" class="input" placeholder="#rrggbb" spellcheck="false"></div>`
+        // the brainstorm's four sliders: hue, luminosity, chroma, alpha
+        for (const which of SLIDERS) {
+            const r = SLIDER_RANGE[which]
+            shell += `<label class="color-slider"><span class="label">${which}</span>`
+                + `<input id="color-${which}" type="range" min="0" max="${r.max}" step="${r.step}"><span id="color-${which}-value" class="mono"></span></label>`
+        }
+        shell += `<span id="dialog-hint" class="hint"></span>` + dialog_buttons(confirm, false, remove)
     } else {
         let what = "open another diagram"
         if (dialog.then === "new") what = "start a new diagram"
@@ -369,7 +505,7 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     const input = document.getElementById("dialog-input") as HTMLInputElement | null
     if (input !== null) {
         let value = dialog.filter
-        if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file" || dialog.kind === "color") value = dialog.name
+        if (dialog.kind !== "open") value = dialog.name
         if (input.value !== value) input.value = value
         if (rebuilt) {
             input.focus()
@@ -386,25 +522,41 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     // what cannot be sent is said, and the button shows it
     let box_cls = "panel dialog"
     if (dialog.kind === "color") {
-        // the text is the value: the preview (over the checker, so alpha shows), the color well and the slider show it
+        // the text is the value: the preview (over the checker, so alpha shows) and the four sliders show it
         const hex = typed_hex(dialog.name)
         const preview = part("color-preview")
-        const well = part("color-well") as HTMLInputElement
-        const slider = part("color-alpha") as HTMLInputElement
         let hint = "what is drawn keeps its color: a swatch is for what is drawn next"
         if (dialog.index === null) hint = "it goes last in the palette, and is the color in hand"
+        if (dialog.clipped) hint = "chroma lowered to fit sRGB"
         if (hex === null) {
             box_cls += " invalid"
             hint = "not a color yet: #rrggbb, or #rrggbbaa with alpha"
             if (preview.style.getPropertyValue("--c") !== "transparent") preview.style.setProperty("--c", "transparent")
-        } else {
+        } else if (preview.style.getPropertyValue("--c") !== hex) {
             // a color is document data: written into the markup as a swatch's is
-            if (preview.style.getPropertyValue("--c") !== hex) preview.style.setProperty("--c", hex)
-            if (well.value !== hex.slice(0, 7)) well.value = hex.slice(0, 7)
-            const percent = String(alpha_percent(hex))
-            if (slider.value !== percent) slider.value = percent
+            preview.style.setProperty("--c", hex)
         }
-        set_html(part("color-alpha-value"), `${esc(slider.value)}%`)
+        const oklch = dialog.oklch
+        for (const which of SLIDERS) {
+            const slider = part(`color-${which}`) as HTMLInputElement
+            if (oklch !== null) {
+                // the browser keeps a range's value on its step: what it shows is that
+                const value = String(slider_value(oklch, which))
+                if (slider.dataset.set !== value) {
+                    slider.value = value
+                    slider.dataset.set = value
+                }
+                const track = slider_track(oklch, which)
+                if (slider.dataset.track !== track) {
+                    slider.style.background = track
+                    slider.dataset.track = track
+                }
+            }
+            let shown = slider.value
+            if (which === "alpha") shown += "%"
+            else if (which === "hue") shown += "°"
+            set_html(part(`color-${which}-value`), esc(shown))
+        }
         set_html(part("dialog-hint"), esc(hint))
     }
     if (box.className !== box_cls) box.className = box_cls
@@ -487,6 +639,8 @@ function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
         return "RET done · S-RET new line · ESC done"
     } else if (context === "dialog") {
         return ""
+    } else if (context === "pane") {
+        return "RET set · ESC put back"
     } else if (gui.box_select_next) {
         return "drag to box-select"
     }
@@ -554,6 +708,7 @@ export function draw(vsj: Vsj, gui: GuiState) {
     draw_palette(vsj)
     draw_tools(vsj)
     draw_canvas(vsj, gui)
+    draw_pane(vsj, gui)
     draw_text_editor(vsj, gui)
     draw_dialog(vsj, gui)
     draw_keybinds(gui)

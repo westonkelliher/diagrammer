@@ -5,14 +5,16 @@
 // and sends ONE event per finished gesture (POST /events/<name>; the answer is the diff). Keys go through the real
 // molten-key (commands.ts). Mouse rules are v1's (prototype main.js), which follow Blender's for move and select.
 // A gesture that has been let go stays laid over the vsj until its answer is in (`sent`), so nothing jumps back.
+// +5: the edit pane (set_prop; its fields typed in are guiState, gui.pane), k (toggle_kickback), a line's label
+// dragged alone (move_label), a snapshot renamed (rename_snapshot), the color dialog's four sliders.
 import { apply_patch } from "./patch.ts"
-import { draw, dialog_files } from "./draw.ts"
+import { draw, dialog_files, selected_fields, field_text } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line, typed_hex, alpha_percent, with_alpha } from "./gesture.ts"
+import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line, typed_hex, dragged_label_off, SLIDERS, with_slider, oklch_hex, hex_oklch } from "./gesture.ts"
 import { default_bindings } from "./commands.ts"
 import { TEXT_SIZE } from "./backend.ts"
-import type { Vsj, JsonPatch, ElementId, Point, Line } from "./backend.ts"
+import type { Vsj, JsonPatch, ElementId, Point, Line, PropName, PropValue } from "./backend.ts"
 import { bind_groups, set_context, combo_of, press_chord } from "../molten-key/command_pane/keys.ts"
 
 type Result<T> = { ok: T } | { err: string, down?: boolean }   // down: the server could not be reached at all
@@ -134,6 +136,82 @@ function commit_typing() {
     }
 }
 
+// -- the edit pane (+5) -- //
+// one property of the selection set: one event, one undo step
+function set_prop(prop: PropName, value: PropValue) {
+    fire("set_prop", { prop, value }, null)
+}
+
+// the field of the pane being typed in is left (RET, a click elsewhere, the canvas pressed): what is typed is sent,
+// when it is something else than the field had. A number that is no finite number is not sent: the field goes back
+function commit_pane() {
+    const pane = gui.pane
+    if (vsj === null || pane === null || pane.sent) return
+    const field = selected_fields(vsj).find(f => f.prop === pane.prop)
+    let value: PropValue | undefined = undefined
+    if (field !== undefined && (field.mixed || pane.text !== field_text(field))) {
+        if (field.kind === "number") {
+            const typed = pane.text.trim()
+            const n = Number(typed)
+            if (typed !== "" && Number.isFinite(n)) value = n
+        } else {
+            value = pane.text
+        }
+    }
+    // marked before the field is left, so leaving it does not commit it again
+    if (value === undefined) {
+        gui.pane = null
+        leave_pane_field()
+        refresh()
+        return
+    }
+    pane.sent = true
+    leave_pane_field()
+    fire("set_prop", { prop: pane.prop, value }, () => { if (gui.pane === pane) gui.pane = null })
+}
+
+// ESC in a field of the pane: it shows the value again, and nothing is sent
+function cancel_pane() {
+    if (gui.pane === null || gui.pane.sent) return
+    gui.pane = null
+    leave_pane_field()
+    refresh()
+}
+
+// the focus leaves the pane's field (the keys are the canvas's again)
+function leave_pane_field() {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active.closest("#editpane") !== null) active.blur()
+}
+
+// a click on a control of the pane: a swatch, an option, a toggle, a step of a number
+function on_pane_click(target: Element): boolean {
+    if (vsj === null) return false
+    const field_el = target.closest("#editpane .field")
+    if (field_el === null) return false
+    const prop = field_el.getAttribute("data-prop") as PropName
+    const field = selected_fields(vsj).find(f => f.prop === prop)
+    if (field === undefined) return true
+    const valued = target.closest("[data-value]")
+    const step = target.closest("[data-step]")
+    const toggle = target.closest(".toggle")
+    if (valued === null && step === null && toggle === null) return true
+    commit_pane()
+    if (valued !== null) {
+        set_prop(prop, valued.getAttribute("data-value"))
+    } else if (step !== null) {
+        if (field.mixed || typeof field.value !== "number" || step.classList.contains("off")) return true
+        let value = field.value + Number(step.getAttribute("data-step"))
+        if (field.min !== null) value = Math.max(field.min, value)
+        if (field.max !== null) value = Math.min(field.max, value)
+        if (value !== field.value) set_prop(prop, value)
+    } else {
+        // mixed: on
+        set_prop(prop, field.mixed || field.value !== true)
+    }
+    return true
+}
+
 // -- grab (g) -- //
 function start_grab() {
     if (vsj === null || vsj.canvas.selected.length === 0 || gui.typing !== null || gui.drag !== null) return
@@ -170,6 +248,7 @@ function cancel_drag() {
 // and a drag are dropped
 function settle_gestures() {
     commit_typing()
+    commit_pane()
     cancel_grab()
     cancel_drag()
     gui.box_select_next = false
@@ -231,6 +310,8 @@ function on_pointer_down(e: PointerEvent) {
         return
     }
     if (e.button !== 0 || gui.drag !== null) return
+    // a canvas press commits a field of the edit pane, as it does the text editor
+    commit_pane()
     if (gui.typing !== null) {
         commit_typing()
         if (vsj.tools.tool === "text") return
@@ -287,8 +368,14 @@ function on_pointer_down(e: PointerEvent) {
         // as in Blender, a press selects at once; the drag that may follow moves what is selected then
         const was_selected = vsj.canvas.selected.includes(id)
         if (!was_selected) fire("select", { ids: [id], mode: "set" }, null)
-        // a line's label: a press on it selects the line; it is not dragged apart from its line
-        if (on_label) return
+        // a line's label: a press on it selects the line, and a drag of it moves the label alone (+5)
+        if (on_label) {
+            const label_drag = new_drag("label", p)
+            label_drag.id = id
+            gui.drag = label_drag
+            refresh()
+            return
+        }
         const drag = new_drag("move", p)
         if (was_selected) {
             drag.ids = [...vsj.canvas.selected]
@@ -402,6 +489,17 @@ function on_pointer_up(e: PointerEvent) {
     } else if (drag.kind === "brush") {
         drag.sent = true
         fire("add_brush", { points: drag.points }, done)
+    } else if (drag.kind === "label") {
+        // let go without a drag: the press selected the line, nothing more
+        let el = undefined
+        if (drag.id !== null) el = vsj.canvas.elements[drag.id]
+        if (!drag.moved || el === undefined || el.type !== "line") {
+            none()
+        } else {
+            const off = dragged_label_off(el, drag)
+            drag.sent = true
+            fire("move_label", { id: el.id, x: off.x, y: off.y }, done)
+        }
     } else if (drag.kind === "handle") {
         const d = drag_delta(drag)
         let el = undefined
@@ -431,7 +529,7 @@ function on_pointer_up(e: PointerEvent) {
 
 // -- dialogs -- //
 function new_dialog(kind: Dialog["kind"]): Dialog {
-    return { kind, filter: "", cursor: 0, name: "", then: null, id: null, index: null, sent: false }
+    return { kind, filter: "", cursor: 0, name: "", then: null, id: null, index: null, sent: false, oklch: null, clipped: false }
 }
 
 // the dialog of one field for a line's label or the file it points at, filled with what the line has
@@ -453,6 +551,21 @@ function open_color_dialog(index: number | null) {
     if (index === null) dialog.name = vsj.palette.current
     else if (index < vsj.palette.colors.length) dialog.name = vsj.palette.colors[index]
     else return
+    const hex = typed_hex(dialog.name)
+    if (hex !== null) dialog.oklch = hex_oklch(hex)
+    gui.dialog = dialog
+    refresh()
+}
+
+// the dialog that renames the snapshot <id>, filled with its name (+5): a double click on a thumbnail's name, or F2
+function open_snapshot_dialog(id: number) {
+    if (vsj === null) return
+    const snap = vsj.snapshots.by_id[id]
+    if (snap === undefined) return
+    settle_gestures()
+    const dialog = new_dialog("snapshot")
+    dialog.id = id
+    dialog.name = snap.name
     gui.dialog = dialog
     refresh()
 }
@@ -509,6 +622,10 @@ function confirm_dialog() {
     } else if (dialog.kind === "file") {
         dialog.sent = true
         fire("set_file", { id: dialog.id, path: dialog.name }, close)
+    } else if (dialog.kind === "snapshot") {
+        // the backend trims it; a blank name is told by its notif
+        dialog.sent = true
+        fire("rename_snapshot", { id: dialog.id, name: dialog.name }, close)
     } else if (dialog.kind === "color") {
         // what is no Hex cannot be sent: the dialog says so and stays
         const hex = typed_hex(dialog.name)
@@ -677,6 +794,10 @@ function run_command(command: string) {
     else if (command === "edit-label" || command === "edit-file" || command === "open-file" || command === "straighten-line") line_command(command)
     else if (command === "add-color" || command === "edit-color") color_command(command)
     else if (command === "dlg-remove") remove_dialog_color()
+    else if (command === "toggle-kickback") { settle_gestures(); fire("toggle_kickback", null, null) }
+    else if (command === "rename-snapshot") open_snapshot_dialog(vsj.snapshots.current)
+    else if (command === "pane-commit") commit_pane()
+    else if (command === "pane-cancel") cancel_pane()
     else if (command === "toggle-theme") {
         if (gui.theme === "dark") gui.theme = "light"
         else gui.theme = "dark"
@@ -749,7 +870,7 @@ function on_key_down(e: KeyboardEvent) {
     const pressed = press_chord(null, combo)
     if (pressed.command === null) {
         // a key nothing is bound to: on the canvas the status bar says so (NA); where text is typed it is just a letter
-        if (gui.typing === null && gui.dialog === null) {
+        if (gui.typing === null && gui.dialog === null && gui.pane === null) {
             gui.last_key = { combo, command: null }
             refresh()
         }
@@ -770,6 +891,7 @@ function on_click(e: MouseEvent) {
         run_command(button.getAttribute("data-cmd") ?? "")
         return
     }
+    if (on_pane_click(target)) return
     const swatch = target.closest("[data-color]")
     if (swatch !== null) {
         // the first click takes the color (and the palette is drawn anew); a second one on the same swatch within
@@ -789,6 +911,20 @@ function on_click(e: MouseEvent) {
     const snap = target.closest("[data-snap]")
     if (snap !== null) {
         const id = Number(snap.getAttribute("data-snap"))
+        if (target.closest(".snap-name") !== null) {
+            // its name: a double click renames it (+5), and does not show it; a single click shows it a moment later
+            clearTimeout(gui.last_snap_click)
+            if (e.detail >= 2) {
+                open_snapshot_dialog(id)
+            } else if (id !== vsj.snapshots.current) {
+                gui.last_snap_click = window.setTimeout(() => {
+                    if (vsj === null || gui.dialog !== null || id === vsj.snapshots.current) return
+                    settle_gestures()
+                    fire("select_snapshot", { id }, null)
+                }, 300)
+            }
+            return
+        }
         if (id !== vsj.snapshots.current) {
             settle_gestures()
             fire("select_snapshot", { id }, null)
@@ -807,24 +943,27 @@ function on_dialog_input(e: Event) {
     const dialog = gui.dialog
     const input = e.target as HTMLInputElement
     if (dialog === null) return
-    if (dialog.kind === "color" && input.id === "color-well") {
-        // the browser's color well gives the six digits; the alpha stays what it was
-        const hex = typed_hex(dialog.name)
-        let percent = 100
-        if (hex !== null) percent = alpha_percent(hex)
-        dialog.name = with_alpha(input.value.toLowerCase(), percent)
-        refresh()
-        return
-    } else if (dialog.kind === "color" && input.id === "color-alpha") {
-        // the slider gives the alpha byte (none at 100) of the color typed, or of the well's when what is typed is none
-        let base = typed_hex(dialog.name)
-        if (base === null) base = (part("color-well") as HTMLInputElement).value.toLowerCase()
-        dialog.name = with_alpha(base, Number(input.value))
+    if (dialog.kind === "color" && input.id.startsWith("color-")) {
+        // a slider: the text becomes Shapes.from_oklch of the four (+5), and says so when the chroma had to be lowered
+        const which = SLIDERS.find(w => input.id === `color-${w}`)
+        if (which === undefined || dialog.oklch === null) return
+        dialog.oklch = with_slider(dialog.oklch, which, Number(input.value))
+        const made = oklch_hex(dialog.oklch)
+        dialog.name = made.hex
+        dialog.clipped = made.clipped
         refresh()
         return
     }
     if (input.id !== "dialog-input") return
-    if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file" || dialog.kind === "color") {
+    if (dialog.kind === "color") {
+        // a Hex typed puts the sliders at it; what is no Hex moves nothing
+        dialog.name = input.value
+        const hex = typed_hex(input.value)
+        if (hex !== null) {
+            dialog.oklch = hex_oklch(hex)
+            dialog.clipped = false
+        }
+    } else if (dialog.kind !== "open") {
         dialog.name = input.value
     } else if (dialog.kind === "open") {
         dialog.filter = input.value
@@ -867,6 +1006,29 @@ async function boot() {
     editor.addEventListener("blur", commit_typing)
 
     part("dialog").addEventListener("input", on_dialog_input)
+
+    // the edit pane's fields: typing in one is guiState, in the key context pane; leaving it commits it
+    const pane = part("editpane")
+    pane.addEventListener("focusin", e => {
+        const input = e.target as HTMLInputElement
+        const prop = input.getAttribute("data-input")
+        if (prop === null) return
+        if (gui.pane !== null && gui.pane.prop === prop) return
+        commit_pane()
+        settle_gestures()
+        gui.pane = { prop: prop as PropName, text: input.value, sent: false }
+        refresh()
+    })
+    pane.addEventListener("input", e => {
+        const input = e.target as HTMLInputElement
+        if (gui.pane === null || gui.pane.sent || input.getAttribute("data-input") !== gui.pane.prop) return
+        gui.pane.text = input.value
+        refresh()
+    })
+    pane.addEventListener("focusout", e => {
+        const input = e.target as HTMLInputElement
+        if (gui.pane !== null && input.getAttribute("data-input") === gui.pane.prop) commit_pane()
+    })
     part("dialog-back").addEventListener("pointerdown", e => { if (e.target === part("dialog-back")) close_dialog() })
 
     refresh()

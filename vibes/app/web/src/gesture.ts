@@ -6,8 +6,9 @@
 // shown following it, composed with Links as Doc.move and Doc.resize_box compose it, and an end that is being
 // placed is shown on the box it would land on. Which end is on which box stays the backend's: nothing is kept here.
 // With Shift held a line's end takes the whole line with it: shown with Shapes.swung, the math Doc.swing_line stores.
+// +5: a line's label dragged alone (move_label); the color dialog's four OKLCH sliders (Shapes.from_oklch, to_oklch).
 import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, is_hex, val_of } from "./backend.ts"
-import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect } from "./backend.ts"
+import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect, Oklch } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
 
 // the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/doc.ts next_id)
@@ -133,6 +134,18 @@ export function landing_boxes(vsj: Vsj, gui: GuiState): ElementId[] {
     return out
 }
 
+// where a drag of the label of <line> puts it: the middle of its box moved by the drag, from the line's anchor
+// (Shapes.line_geom), each to one decimal: the label_off that move_label is sent (+5)
+export function dragged_label_off(line: Line, drag: Drag): Point {
+    const geom = val_of(Shapes.line_geom({ line }))
+    const d = drag_delta(drag)
+    const b = geom.label_box
+    return {
+        x: round1(b.x + b.w / 2 + d.dx - geom.label_anchor.x),
+        y: round1(b.y + b.h / 2 + d.dy - geom.label_anchor.y),
+    }
+}
+
 // the element that a drag with the box, line or brush tool is drawing; null when there is none to show yet
 function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
     const color = vsj.palette.current
@@ -181,6 +194,9 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
         let el = was
         if (moving.includes(id)) {
             el = val_of(Shapes.moved({ element: el, dx, dy }))
+        } else if (drag !== null && drag.kind === "label" && drag.moved && drag.id === id && el.type === "line") {
+            // the label alone moves; the line stays
+            el = { ...el, label_off: dragged_label_off(el, drag) }
         } else if (drag !== null && drag.kind === "handle" && drag.id === id) {
             const d = drag_delta(drag)
             if (el.type === "box") {
@@ -221,7 +237,7 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
     return out
 }
 
-// -- the color dialog: what is typed, the color well and the alpha slider show one value, the text -- //
+// -- the color dialog: what is typed and the four sliders (hue, luminosity, chroma, alpha) show one color -- //
 // the Hex that <text> is, capitals lowered and the space at either end dropped; null when it is none (it cannot be sent)
 export function typed_hex(text: string): string | null {
     const hex = text.trim().toLowerCase()
@@ -229,16 +245,54 @@ export function typed_hex(text: string): string | null {
     return hex
 }
 
-// the alpha of <hex> as the slider shows it, 0 to 100: 100 when it has no alpha byte
-export function alpha_percent(hex: string): number {
-    if (hex.length !== 9) return 100
-    return Math.round(parseInt(hex.slice(7), 16) / 255 * 100)
+// the chroma at the chroma slider's end (100): v1's MAX_C
+export const MAX_CHROMA = 0.37
+
+export type Slider = "hue" | "luminosity" | "chroma" | "alpha"
+export const SLIDERS: Slider[] = ["hue", "luminosity", "chroma", "alpha"]
+
+// a slider's range and step (specs/vsj.ts, PaletteBar)
+export const SLIDER_RANGE: Record<Slider, { max: number, step: number }> = {
+    hue: { max: 360, step: 1 }, luminosity: { max: 100, step: 0.5 }, chroma: { max: 100, step: 0.5 }, alpha: { max: 100, step: 1 },
 }
 
-// the six digits of <hex> with the alpha byte of <percent> (0 to 100): none at 100. The only color math of the page
-export function with_alpha(hex: string, percent: number): string {
-    const base = hex.slice(0, 7)
-    if (percent >= 100) return base
-    const byte = Math.round(Math.max(0, percent) * 255 / 100)
-    return base + byte.toString(16).padStart(2, "0")
+// where the slider <which> is for <color>
+export function slider_value(color: Oklch, which: Slider): number {
+    if (which === "hue") return color.h
+    else if (which === "luminosity") return color.l * 100
+    else if (which === "chroma") return color.c / MAX_CHROMA * 100
+    else return color.a * 100
+}
+
+// <color> with the slider <which> at <value>
+export function with_slider(color: Oklch, which: Slider, value: number): Oklch {
+    if (which === "hue") return { ...color, h: value }
+    else if (which === "luminosity") return { ...color, l: value / 100 }
+    else if (which === "chroma") return { ...color, c: value / 100 * MAX_CHROMA }
+    else return { ...color, a: value / 100 }
+}
+
+// the Hex of <color> (Shapes.from_oklch), and whether its chroma was lowered to fit sRGB
+export function oklch_hex(color: Oklch): { hex: string, clipped: boolean } {
+    return val_of(Shapes.from_oklch({ color }))
+}
+
+// <hex> as the sliders show it (Shapes.to_oklch)
+export function hex_oklch(hex: string): Oklch {
+    return val_of(Shapes.to_oklch({ hex }))
+}
+
+// what the track of the slider <which> would give, the other three held: 13 stops of from_oklch (the color being
+// chosen: document data, as a swatch is). Alpha: the color from clear to whole, over the checker of the theme
+export function slider_track(color: Oklch, which: Slider): string {
+    if (which === "alpha") {
+        const hex = oklch_hex({ ...color, a: 1 }).hex
+        return `linear-gradient(to right, ${hex}00, ${hex}), repeating-conic-gradient(var(--checkA) 0 25%, var(--checkB) 0 50%) 0 0 / 10px 10px`
+    }
+    const stops: string[] = []
+    for (let i = 0; i <= 12; i++) {
+        const t = i / 12 * SLIDER_RANGE[which].max
+        stops.push(oklch_hex({ ...with_slider(color, which, t), a: 1 }).hex)
+    }
+    return `linear-gradient(to right, ${stops.join(", ")})`
 }

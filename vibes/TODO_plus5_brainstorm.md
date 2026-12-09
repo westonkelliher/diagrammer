@@ -2,7 +2,7 @@
 created: 2026-12-09
 last_edited: 2026-12-09
 author: claude
-note: not reviewed by weston. the designer's audit and handoff for +5: weston 09-Dec "fix v2 so that it meets the initial_brainstorm.txt requirements" ("following initial_brainstorm.txt is a requirement"), and his verbatim asks of the v1 sessions as requirements too (coordinator). Brainstorm read from the working tree (two lines weston removed are not requirements)
+note: not reviewed by weston. 09-Dec implemented (the implementor's ticks under the handoff). the designer's audit and handoff for +5: weston 09-Dec "fix v2 so that it meets the initial_brainstorm.txt requirements" ("following initial_brainstorm.txt is a requirement"), and his verbatim asks of the v1 sessions as requirements too (coordinator). Brainstorm read from the working tree (two lines weston removed are not requirements)
 ---
 # TODO: +5 the brainstorm's requirements
 Rules: `backend/specs/` (cut `--with 2,3,4,5`); one line each: `DESIGN_CALLS.md` (+5); picture: `design/index.html`.
@@ -64,21 +64,22 @@ v1 = `vibes/prototype` (3121). "conflict": a later call of weston's differs; his
 - [x] Tests: 82 → 89 scripts, 3419 → 3672 calls; `check_tests.mts` 0 problems. New: `shapes_fields`, `shapes_oklch`, `doc_label_rename`, `diagram_label_rename`, `gui_edit_pane`, `gui_label_rename`, `vsj_plus5`. Changed: `vsj_plus3` (the three events are allowed now). 89/89 on a throwaway model (scratch, not kept).
 - [x] e2e: a +5 block at the end (edit pane, k, rename); changed: the label-drag check (was "moves nothing"), the color dialog's checks (four sliders, no well). Against today's page: 306 old checks pass, the new ones fail.
 
-## handoff for the implementor
+## handoff for the implementor (done 09-Dec)
 Backend (lint: 11 findings now; `ceb --test .` 81/89):
-- [ ] `_shapes.ts`: `fields` (share the table with `_doc.ts` PROPS, e.g. in `checks.ts`), `from_oklch`, `to_oklch` (numbers in the spec; v1 `prototype/web/js/color.js`).
-- [ ] `_doc.ts`, `_diagram.ts`: `move_label`, `rename_snapshot` (`record_if_changed`). `_gui.ts`: the four events (label / file normalised as `set_label` / `set_file`; color → in hand; bad value → notif `cannot set <prop> to <json>`; blank name → `a snapshot needs a name`). `_vsj.ts`: `_events`. `server.ts`: four routes.
+- [x] `_shapes.ts`: `fields` (share the table with `_doc.ts` PROPS, e.g. in `checks.ts`), `from_oklch`, `to_oklch` (numbers in the spec; v1 `prototype/web/js/color.js`).
+- [x] `_doc.ts`, `_diagram.ts`: `move_label`, `rename_snapshot` (`record_if_changed`). `_gui.ts`: the four events (label / file normalised as `set_label` / `set_file`; color → in hand; bad value → notif `cannot set <prop> to <json>`; blank name → `a snapshot needs a name`). `_vsj.ts`: `_events`. `server.ts`: four routes.
 
 Page (`app/web`; colors only from `theme.css`; DOM names are what e2e reads):
-- [ ] `index.html`: `<aside id="editpane" class="editpane">` in `.work` after `#stage`, 240px, always there.
-- [ ] `draw.ts`: when something is selected, `.panel.pane` with `.pane-title` ("box" / "<n> elements") and one `.field[data-prop]` per `Shapes.fields`; head: `.label` + key cap `.badge` (kickback `k`; one line: label `TAB`, file `f`). Controls: color `button[data-value=<hex>]` (`.cur`); number `input` (type text, inputmode decimal) + `button[data-step="-1"|"1"]`, mixed: empty, placeholder `mixed`; enum `button[data-value]` (`.on`); bool `button.toggle` (`.on`, `.mixed`); string / path `input`.
-- [ ] guiState `pane: { prop, text } | null`; context `pane` (parent moltenkey: RET commit, ESC put back and leave); a canvas press commits it (as the text editor).
-- [ ] `commands.ts`: canvas `k` → `toggle-kickback`, `<f2>` → `rename-snapshot`, with descriptions.
-- [ ] Label drag: press on `.el.lbl` selects (as now), a drag > 3px is kind `label` (shown with the new `label_off`), let go → `move_label` (offset = label box middle − `label_anchor`, 0.1). Drop the `on_label` early return.
-- [ ] Rename: dialog kind `snapshot` (holds the snapshot id), `.snap-name` double click or F2, filled and selected; RET → `rename_snapshot`.
-- [ ] Color dialog: drop `#color-well`; four `.color-slider` rows, each `.label` (hue / luminosity / chroma / alpha), `input[type=range]` `#color-hue` (0-360, 1), `#color-luminosity` (0-100, 0.5), `#color-chroma` (0-100, 0.5; 100 = 0.37), `#color-alpha` (kept) and a value; guiState `dialog.oklch`; slider → text `from_oklch`; Hex typed → sliders `to_oklch`; clipped → `#dialog-hint` says "chroma lowered to fit sRGB"; tracks as gradients of `from_oklch`.
-- [ ] `e2e/shots.mjs`: the pane (box, line, mixed), the slider dialog; look at them in dark and light.
+- [x] `index.html`: `<aside id="editpane" class="editpane">` in `.work` after `#stage`, 240px, always there.
+- [x] `draw.ts`: when something is selected, `.panel.pane` with `.pane-title` ("box" / "<n> elements") and one `.field[data-prop]` per `Shapes.fields`; head: `.label` + key cap `.badge` (kickback `k`; one line: label `TAB`, file `f`). Controls: color `button[data-value=<hex>]` (`.cur`); number `input` (type text, inputmode decimal) + `button[data-step="-1"|"1"]`, mixed: empty, placeholder `mixed`; enum `button[data-value]` (`.on`); bool `button.toggle` (`.on`, `.mixed`); string / path `input`.
+- [x] guiState `pane: { prop, text } | null`; context `pane` (parent moltenkey: RET commit, ESC put back and leave); a canvas press commits it (as the text editor).
+- [x] `commands.ts`: canvas `k` → `toggle-kickback`, `<f2>` → `rename-snapshot`, with descriptions.
+- [x] Label drag: press on `.el.lbl` selects (as now), a drag > 3px is kind `label` (shown with the new `label_off`), let go → `move_label` (offset = label box middle − `label_anchor`, 0.1). Drop the `on_label` early return.
+- [x] Rename: dialog kind `snapshot` (holds the snapshot id), `.snap-name` double click or F2, filled and selected; RET → `rename_snapshot`.
+- [x] Color dialog: drop `#color-well`; four `.color-slider` rows, each `.label` (hue / luminosity / chroma / alpha), `input[type=range]` `#color-hue` (0-360, 1), `#color-luminosity` (0-100, 0.5), `#color-chroma` (0-100, 0.5; 100 = 0.37), `#color-alpha` (kept) and a value; guiState `dialog.oklch`; slider → text `from_oklch`; Hex typed → sliders `to_oklch`; clipped → `#dialog-hint` says "chroma lowered to fit sRGB"; tracks as gradients of `from_oklch`.
+- [x] `e2e/shots.mjs`: the pane (box, line, mixed), the slider dialog; look at them in dark and light.
 - Done when: lint silent, `ceb --test .` 89/89, `npm run check` (backend, app), `app/test.sh` passes, the `app/logs/*.ces` replay. Never restart 3122 without asking: scratch ports and dirs.
+- As built: lint silent; 89/89; `npm run check` clean (backend, app); `app/test.sh`: routes 84, start.sh 19, e2e 342; ten logs replay; shots looked at in dark and light. Differs: PROPS (with kind and options) is in `checks.ts`, read by `Doc.set_prop` and `Shapes.fields`; the e2e label-drag check now measures the label's box (`g.el.lbl rect`), since the group's connector stays at the anchor; a single click on a thumbnail's name selects 300ms later unless it becomes a double click. `app/web/dist` rebuilt; 3122 not restarted.
 
 ## for weston
 - **Edit pane is drawn by the page** from `Shapes.fields` (+1 had it in the vsj): same behaviour, far less churn. Column always there; panel only with a selection.

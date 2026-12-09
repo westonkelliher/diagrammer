@@ -16,9 +16,9 @@ import { is_hex } from "../../../backend/modules/color.ts"
 export { Render, Shapes, Links, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, is_hex }
 
 export type { Vsj, JsonPatch, JsonPatchOp, DiagramFileInfo, Tool } from "../../../backend/modules/_vsj.ts"
-export type { Element as DgElement, ElementId, Box, Line, Text, Brush, Stroke, LinePoint } from "../../../backend/modules/_shapes.ts"
+export type { Element as DgElement, ElementId, Box, Line, Text, Brush, Stroke, LinePoint, Field, Oklch } from "../../../backend/modules/_shapes.ts"
 export type { LineEnd, BoxChange } from "../../../backend/modules/_links.ts"
-export type { SnapshotId } from "../../../backend/modules/_doc.ts"
+export type { SnapshotId, PropName, PropValue } from "../../../backend/modules/_doc.ts"
 export type { Point, Rect } from "../../../backend/modules/_bezier.ts"
 export type { SelectMode } from "../../../backend/modules/_selection.ts"
 

@@ -12,10 +12,12 @@
 // Render works none of it out. Coordinates a proto works out (straight, moved, with_point, swung)
 // are rounded to one decimal; what it is given it gives back as given.
 import { type YldResult, ok, err, isErr, val, isObj, isStr, isBool, isNum, isPoint, isRect, copy } from "./_util.ts"
-import { element_problem, isStroke } from "./checks.ts"
+import { element_problem, isStroke, PROPS, PROP_ORDER } from "./checks.ts"
+import { is_hex, split_alpha } from "./color.ts"
 import { UNITS_PER_EM, REGULAR, BOLD } from "./dm_sans_widths.ts"
 import { _module as Bezier } from "./_bezier.ts"
 import type { Point, Rect, Curve } from "./_bezier.ts"
+import type { PropName, PropValue } from "./_doc.ts"
 
 // -- datashapes -- //
 export type Hex = string;   // a color: "#rrggbb", or "#rrggbbaa" with alpha, lowercase. Its rules are the pure helper color.ts
@@ -36,6 +38,15 @@ export type Line = {
 export type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
 export type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (checks.ts: element_problem)
 export type Size = { w: number, h: number };
+export type Oklch = { l: number, c: number, h: number, a: number };   // a color as the color dialog's four sliders give it: luminosity l 0 to 1, chroma c from 0 (0.37 is the slider's end), hue h in degrees 0 to 360, alpha a 0 to 1
+export type Field = {   // one control of the edit pane: a property that every selected element has (fields)
+    prop: PropName,
+    kind: "color" | "number" | "enum" | "bool" | "string" | "path",
+    min: number | null, max: number | null,
+    options: string[],
+    value: PropValue,      // what every one of the elements has; null when mixed
+    mixed: boolean,
+};
 export type LineGeom = {
     d: string,            // svg path data of the curve
     length: number,
@@ -174,6 +185,43 @@ function label_width(label: string): number {
     return line_width(label, LABEL_SIZE, false)
 }
 
+// -- the color dialog's OKLCH math (v1's color.js) -- //
+// pure: the linear sRGB of the OKLCH color <l>, <c>, <h> (h in degrees)
+function oklch_linear(l: number, c: number, h: number): number[] {
+    const hr = h * Math.PI / 180
+    const a = c * Math.cos(hr)
+    const b = c * Math.sin(hr)
+    const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3
+    return [
+        4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+        -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+        -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+    ]
+}
+
+// pure: whether every one of <rgb> is from -0.0001 to 1.0001
+function in_gamut(rgb: number[]): boolean {
+    return rgb.every(v => v >= -1e-4 && v <= 1 + 1e-4)
+}
+
+// pure: <v> within 0..1
+function unit(v: number): number {
+    return Math.min(1, Math.max(0, v))
+}
+
+// pure: a 0..255 byte as two lowercase hex digits
+function byte_hex(v: number): string {
+    return Math.round(v).toString(16).padStart(2, "0")
+}
+
+// pure: <v> rounded to <n> decimals
+function round_to(v: number, n: number): number {
+    const f = 10 ** n
+    return Math.round(v * f) / f
+}
+
 // -- interface -- //
 interface _interface {
     bbox(args: { element: Element }): YldResult<Rect>;
@@ -187,6 +235,9 @@ interface _interface {
     text_width(args: { text: string, size: number, bold: boolean }): YldResult<number>;
     text_block(args: { text: string, size: number, bold: boolean }): YldResult<Size>;
     swung(args: { line: Line, end: "p0" | "p3", to: Point }): YldResult<Line>;
+    fields(args: { elements: Element[] }): YldResult<Field[]>;
+    from_oklch(args: { color: Oklch }): YldResult<{ hex: Hex, clipped: boolean }>;
+    to_oklch(args: { hex: Hex }): YldResult<Oklch>;
 }
 
 export const _muts: string[] = [];
@@ -474,5 +525,95 @@ export const _module: _interface = {
     /* .returns: <line> with <end> at <to>, as given, the other end where it was, and the curve between them the shape it was: c1 and c2 are turned and scaled about the other end, by the one turn and scale that take <end> from where it was to <to>, each coordinate rounded to one decimal. With F the other end, v = <end> - F, u = <to> - F, a = (u.x v.x + u.y v.y) / |v|^2 and b = (u.y v.x - u.x v.y) / |v|^2, a point P goes to F + (a p.x - b p.y, b p.x + a p.y), p = P - F. Nothing else of the line changes: its label keeps its offset from the line (label_off as it was, as in moved), and from_box, to_box are the ones it came with */
     /* .details: two cases have no such turn and scale. <to> nearer than 1px to the other end: the line as it was, nothing changed (let go there it would be a point, and its shape gone for good). Otherwise a line whose two ends are at one place: with_point(<line>, <end>, <to>). The page bundles this: what it shows while the end is dragged and what Doc.swing_line stores are the same numbers */
     /* .errors: <line> is not a whole line; <end> is neither "p0" nor "p3"; <to> is not { x, y } */
+
+    /** the edit pane's fields; a color as the color dialog's four sliders give it (weston's brainstorm, +5) **/
+
+    fields(args: { elements: Element[] }): YldResult<Field[]> {
+        if (!isObj(args) || !Array.isArray(args.elements)) return err("fields: elements must be a list of elements")
+        for (const el of args.elements) {
+            const problem = element_problem(el)
+            if (problem !== null) return err(`fields: ${problem}`)
+        }
+        const out: Field[] = []
+        if (args.elements.length === 0) return ok(out)
+        for (const prop of PROP_ORDER) {
+            const row = PROPS[prop]
+            if (!args.elements.every(el => row.types.includes(el.type))) continue
+            const values = args.elements.map(el => (el as Record<string, unknown>)[prop] as PropValue)
+            const mixed = values.some(v => v !== values[0])
+            let min: number | null = null
+            let max: number | null = null
+            if (row.range !== null) {
+                min = row.range[0]
+                max = row.range[1]
+            }
+            let value: PropValue = null
+            if (!mixed) value = values[0]
+            out.push({ prop, kind: row.kind, min, max, options: [...row.options], value, mixed })
+        }
+        return ok(out)
+    },
+    /* .returns: one Field for each property that every one of <elements> has, in the order of the table, and [] for no elements. value is the value the elements have when every one has the same, with mixed false; otherwise value null and mixed true */
+    /* .errors: one of <elements> is not a whole element of its type */
+
+    from_oklch(args: { color: Oklch }): YldResult<{ hex: Hex, clipped: boolean }> {
+        if (!isObj(args) || !isObj(args.color)) return err("from_oklch: color must be { l, c, h, a }")
+        const { l, c, h, a } = args.color
+        if (!isNum(l) || !isNum(c) || !isNum(h) || !isNum(a)) return err("from_oklch: l, c, h and a must be finite numbers")
+        if (l < 0 || l > 1) return err(`from_oklch: l is not 0 to 1: ${l}`)
+        if (c < 0) return err(`from_oklch: c is below 0: ${c}`)
+        if (a < 0 || a > 1) return err(`from_oklch: a is not 0 to 1: ${a}`)
+        let rgb = oklch_linear(l, c, h)
+        let clipped = false
+        if (!in_gamut(rgb)) {
+            clipped = true
+            let lo = 0
+            let hi = c
+            for (let i = 0; i < 24; i++) {
+                const mid = (lo + hi) / 2
+                if (in_gamut(oklch_linear(l, mid, h))) {
+                    lo = mid
+                } else {
+                    hi = mid
+                }
+            }
+            rgb = oklch_linear(l, lo, h)
+        }
+        const gamma = (v: number): number => {
+            if (v <= 0.0031308) return 12.92 * v
+            return 1.055 * v ** (1 / 2.4) - 0.055
+        }
+        let hex = "#" + rgb.map(v => byte_hex(unit(gamma(unit(v))) * 255)).join("")
+        if (a < 1) hex += byte_hex(a * 255)
+        return ok({ hex, clipped })
+    },
+    /* .returns: the Hex of the OKLCH color <color> (v1's color.js, oklchToHex); clipped: the chroma was lowered to fit sRGB */
+    /* .errors: one of l, c, h, a is not a finite number; l is not 0 to 1; c is below 0; a is not 0 to 1 */
+
+    to_oklch(args: { hex: Hex }): YldResult<Oklch> {
+        if (!isObj(args) || !is_hex(args.hex)) return err(`to_oklch: not a Hex: ${JSON.stringify(args?.hex)}`)
+        const { hex, alpha } = split_alpha(args.hex)
+        const n = parseInt(hex.slice(1, 7), 16)
+        const linear = (v: number): number => {
+            if (v <= 0.04045) return v / 12.92
+            return ((v + 0.055) / 1.055) ** 2.4
+        }
+        const r = linear(((n >> 16) & 255) / 255)
+        const g = linear(((n >> 8) & 255) / 255)
+        const b = linear((n & 255) / 255)
+        const l_ = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        const m_ = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        const s_ = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        const l = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_
+        const A = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_
+        const B = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_
+        const c = Math.sqrt(A * A + B * B)
+        let h = Math.atan2(B, A) * 180 / Math.PI
+        if (h < 0) h += 360
+        if (c < 1e-4) h = 0
+        return ok({ l: round_to(l, 5), c: round_to(c, 5), h: round_to(h, 3), a: round_to(alpha, 5) })
+    },
+    /* .returns: <hex> as the four sliders show it (v1's color.js, hexToOklch); l, c and a rounded to 5 decimals, h to 3 */
+    /* .errors: <hex> is not a Hex */
 
 }

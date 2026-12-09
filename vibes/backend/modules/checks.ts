@@ -9,7 +9,7 @@ import { isObj, isStr, isBool, isNum, isCount, isPoint, copy } from "./_util.ts"
 import { is_hex } from "./color.ts"
 import type { Point, Rect } from "./_bezier.ts"
 import type { Element } from "./_shapes.ts"
-import type { Row, All, DocState } from "./_doc.ts"
+import type { Row, All, DocState, PropName } from "./_doc.ts"
 
 // what a new element starts with (specs/doc.ts state): Doc adds with these, Format fills
 // a field a file's element lacks with them
@@ -34,6 +34,26 @@ const isPointOrNull = (x: unknown): boolean => x === null || isPoint(x)
 const isIdOrNull = (x: unknown): boolean => x === null || isCount(x)
 // the file a line points at: null, or a path, which is never blank (empty or only whitespace)
 export const isFileOrNull = (x: unknown): boolean => x === null || (isStr(x) && x.trim() !== "")
+// -- the properties table (specs/doc.ts set_prop; specs/shapes.ts fields) -- //
+// which element types have a property, whether a value is of its kind, for a number the range
+// set_prop keeps it within, and how the edit pane draws it (kind; options of an enum). In the
+// order of the edit pane's fields. Doc.set_prop and Shapes.fields both read it
+export type PropKind = "color" | "number" | "enum" | "bool" | "string" | "path";
+export type Prop = { types: string[], fits: (value: unknown) => boolean, range: [number, number] | null, kind: PropKind, options: string[] }
+export const PROPS: Record<PropName, Prop> = {
+    color: { types: ["box", "text", "line", "brush"], fits: is_hex, range: null, kind: "color", options: [] },
+    width: { types: ["box", "line", "brush"], fits: isNum, range: [1, 24], kind: "number", options: [] },
+    fill: { types: ["box"], fits: isFill, range: null, kind: "enum", options: ["none", "tint", "solid"] },
+    radius: { types: ["box"], fits: isNum, range: [0, 60], kind: "number", options: [] },
+    dashed: { types: ["box", "line"], fits: isBool, range: null, kind: "bool", options: [] },
+    size: { types: ["text"], fits: isNum, range: [8, 120], kind: "number", options: [] },
+    bold: { types: ["text"], fits: isBool, range: null, kind: "bool", options: [] },
+    label: { types: ["line"], fits: isStr, range: null, kind: "string", options: [] },
+    kickback: { types: ["line"], fits: isBool, range: null, kind: "bool", options: [] },
+    file: { types: ["line"], fits: isFileOrNull, range: null, kind: "path", options: [] },
+}
+export const PROP_ORDER = Object.keys(PROPS) as PropName[]
+
 export function isStroke(x: unknown): x is [number, number][] {
     if (!Array.isArray(x)) return false
     for (const p of x) {

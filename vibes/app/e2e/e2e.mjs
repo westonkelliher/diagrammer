@@ -516,19 +516,20 @@ await key(page, "Enter")
     const label = page.locator("#diagram g.el.lbl").first()
     const id = Number(await label.getAttribute("data-id"))
     const was = (await state()).canvas.elements[id]
-    const at = await label.boundingBox()
+    // the label's box (its group also holds the connector to the anchor on the line, which stays where it is)
+    const at = await label.locator("rect").boundingBox()
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
     await page.mouse.down()
     await page.mouse.move(at.x + at.width / 2 + 60, at.y + at.height / 2 + 40, { steps: 4 })
     {
-        const mid = await page.locator(`#diagram g.el.lbl[data-id="${id}"]`).boundingBox()
+        const mid = await page.locator(`#diagram g.el.lbl[data-id="${id}"] rect`).boundingBox()
         same("label mid drag: it follows the mouse on the page; the backend has heard nothing but the select", [true, true, was.label_off],
             [Math.abs(mid.x - at.x - 60) < 2, Math.abs(mid.y - at.y - 40) < 2, (await state()).canvas.elements[id].label_off])
     }
     await page.mouse.up()
     await idle(page)
     const now = (await state()).canvas.elements[id]
-    const moved = await page.locator(`#diagram g.el.lbl[data-id="${id}"]`).boundingBox()
+    const moved = await page.locator(`#diagram g.el.lbl[data-id="${id}"] rect`).boundingBox()
     same("a drag of a label: its line is selected, the label moved, the line did not; one step, dirty",
         [[id], { ...was, label_off: now.label_off }, true, true, true, "undo: move label", true],
         [(await state()).canvas.selected, now, now.label_off !== null, Math.abs(moved.x - at.x - 60) < 2, Math.abs(moved.y - at.y - 40) < 2,

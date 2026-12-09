@@ -70,7 +70,7 @@ function logged_call(proto: string, args: Json | null): Result {
     return result
 }
 
-// the one place that names Gui's protos: the 33 endpoint events, the boot event, the four receivers, the two reads
+// the one place that names Gui's protos: the 37 endpoint events, the boot event, the four receivers, the two reads
 function call_gui(proto: string, a: Json | null): Result {
     const args = a as any
     if (proto === "startup") return Gui.startup(args)
@@ -113,16 +113,21 @@ function call_gui(proto: string, a: Json | null): Result {
     else if (proto === "add_color") return Gui.add_color(args)
     else if (proto === "change_color") return Gui.change_color(args)
     else if (proto === "remove_color") return Gui.remove_color(args)
+    else if (proto === "set_prop") return Gui.set_prop(args)
+    else if (proto === "toggle_kickback") return Gui.toggle_kickback(null)
+    else if (proto === "move_label") return Gui.move_label(args)
+    else if (proto === "rename_snapshot") return Gui.rename_snapshot(args)
     else return { err: `no proto Gui.${proto}` }
 }
 
 // -- events -- //
 // the events that take no arguments: whatever the page sent with them is dropped
-const NO_ARGS = ["select_all", "delete_selection", "new_snapshot", "undo", "redo", "new_diagram", "list_diagrams", "save"]
+const NO_ARGS = ["select_all", "delete_selection", "new_snapshot", "undo", "redo", "new_diagram", "list_diagrams", "save", "toggle_kickback"]
 const WITH_ARGS = ["take_tool", "pick_color", "select", "select_touching", "add_box", "add_line", "add_brush", "add_text",
     "move_selection", "resize_box", "set_line_point", "set_text", "select_snapshot", "save_as",
     "swing_line", "export", "set_label", "set_file", "open_pointed_file",
-    "straighten_line", "add_color", "change_color", "remove_color"]
+    "straighten_line", "add_color", "change_color", "remove_color",
+    "set_prop", "move_label", "rename_snapshot"]
 
 // a name the page may ask to open: what Gui.save_as takes as a file name (specs/gui.ts), so never a path
 function is_file_name(name: unknown): name is string {

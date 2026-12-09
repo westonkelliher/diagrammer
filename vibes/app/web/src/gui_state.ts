@@ -6,18 +6,18 @@
 // So: ONE object, holding only what is in progress on the page. A gesture is here while the mouse is down (or the
 // text is being typed, or the dialog is open), ends in one event for the backend, and is gone when the answer is in.
 // Nothing here is a copy of the document, the selection, the tool or the color: those are read from the vsj.
-import type { ElementId, Point, SelectMode, Stroke } from "./backend.ts"
+import type { ElementId, Point, SelectMode, Stroke, Oklch, PropName } from "./backend.ts"
 
 // a mouse drag on the canvas. One shape for every kind: a field a kind does not use keeps its starting value
 export type Drag = {
-    kind: "move" | "handle" | "marquee" | "box" | "line" | "brush",
+    kind: "move" | "handle" | "marquee" | "box" | "line" | "brush" | "label",
     start: Point,                // where the button went down, in page coordinates
     now: Point,                  // where the mouse is
     moved: boolean,              // it has gone more than 3px from start: before that a press is a click
     sent: boolean,               // let go: its event is on the way; it stays drawn until the answer is in
     ids: ElementId[],            // move: the elements it moves
     click_id: ElementId | null,  // move: it began on an element that was selected already; let go without a move, that one alone is selected
-    id: ElementId | null,        // handle: the box or line
+    id: ElementId | null,        // handle: the box or line; label: the line whose label is dragged
     handle: string,              // handle: a box's "nw" "ne" "sw" "se", a line's "p0" "c1" "c2" "p3"
     mode: SelectMode,            // marquee: set, add (shift) or subtract (ctrl)
     square: boolean,             // box: shift is down
@@ -34,11 +34,19 @@ export type Typing = { id: ElementId | null, x: number, y: number, text: string,
 // an open dialog. open: the list of vsj.diagrams with a filter and a cursor. save: a name. discard: the question
 // before unsaved work is dropped, and what was asked for (then). label, file: one field (name) for the label of
 // the line <id>, or the file it points at. color: the color being chosen, as text (name: what is typed so far,
-// what the color well and the alpha slider write too), for the palette's swatch <index>, or a new color (index null)
+// what the four sliders write too), for the palette's swatch <index>, or a new color (index null); oklch: the four
+// sliders' values, kept with the text so a slider taken through gray keeps the hue it was at; clipped: the last
+// slider moved gave a color sRGB has not, and the chroma was lowered (+5). snapshot: one field (name) that renames
+// the snapshot <id> (+5)
 export type Dialog = {
-    kind: "open" | "save" | "discard" | "label" | "file" | "color",
-    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: ElementId | null, index: number | null, sent: boolean,
+    kind: "open" | "save" | "discard" | "label" | "file" | "color" | "snapshot",
+    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: number | null, index: number | null, sent: boolean,
+    oklch: Oklch | null, clipped: boolean,
 }
+
+// a field of the edit pane being typed in (+5): its property and the text so far. sent: committed, its event is
+// on the way. Nothing is sent while it is typed in
+export type PaneEdit = { prop: PropName, text: string, sent: boolean }
 
 export type Toast = { key: number, text: string, kind: "info" | "done" | "danger" }
 
@@ -50,6 +58,8 @@ export type GuiState = {
     shift: boolean,                           // the Shift key is held: with one line selected only its end handles show, and a drag of one takes the whole line
     typing: Typing | null,
     dialog: Dialog | null,
+    pane: PaneEdit | null,                    // a field of the edit pane is being typed in
+    last_snap_click: number,                  // a click on a thumbnail's name selects it a moment later, unless a second makes it a double click (rename)
     keybinds_open: boolean,
     mouse: Point,                             // the last place of the mouse on the page: a grab starts from it
     last_press: { time: number, id: ElementId | null, at: Point },   // for a double click: the canvas is drawn anew between the two
@@ -68,6 +78,8 @@ export function new_gui_state(theme: "dark" | "light"): GuiState {
         shift: false,
         typing: null,
         dialog: null,
+        pane: null,
+        last_snap_click: 0,
         keybinds_open: false,
         mouse: { x: 0, y: 0 },
         last_press: { time: 0, id: null, at: { x: 0, y: 0 } },
@@ -89,6 +101,7 @@ export function new_drag(kind: Drag["kind"], at: Point): Drag {
 // selected with the move tool (gesture.ts selected_line): the canvas with a line's own keys (label, file, open)
 export function context_of(gui: GuiState, one_line: boolean): string {
     if (gui.dialog !== null) return "dialog"
+    else if (gui.pane !== null && !gui.pane.sent) return "pane"
     else if (gui.typing !== null) return "text-edit"
     else if (gui.grab !== null) return "grab"
     else if (one_line) return "line"

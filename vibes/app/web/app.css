@@ -92,6 +92,31 @@ button, input, textarea { font: inherit; color: inherit; }
 .stage.tool-text #canvas { cursor: text; }
 .stage.grabbing #canvas { cursor: move; }
 
+/* ---- the edit pane (+5): a column right of the canvas, always there; its panel only while something is selected ---- */
+.editpane { flex: none; width: 240px; min-height: 0; overflow-y: auto; }
+.pane { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.pane-title { font-weight: 700; font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-control { display: flex; flex-direction: column; gap: 6px; }
+.field-head { display: flex; align-items: center; gap: 6px; }
+.field .input { width: 100%; }
+.pane-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.pane-swatch { width: 20px; height: 20px; border-radius: 5px; }
+.pane-note { font-size: 11px; color: var(--textMuted); }
+.pane-number { display: flex; align-items: center; gap: 6px; }
+.pane-number .input { flex: 1; min-width: 0; text-align: center; }
+.step { flex: none; font-weight: 700; font-size: 16px; }
+.pane-enum { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surfaceInset); box-shadow: inset 0 2px 0 var(--edgeShadow); }
+.pane-option { flex: 1; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--textDim); cursor: pointer; font-size: 12px; }
+.pane-option:hover { background: var(--rowHover); color: var(--text); }
+.pane-option.on { background: var(--surfaceRaised); color: var(--info); font-weight: 700; box-shadow: 0 1px 0 var(--edgeShadow); }
+/* a toggle: off, on (the knob right, lit), mixed (the knob in the middle, a dash) */
+.toggle { position: relative; width: 40px; height: 22px; padding: 0; border: none; border-radius: 11px; background: var(--surfaceInset); box-shadow: inset 0 2px 0 var(--edgeShadow); cursor: pointer; }
+.toggle .knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--textMuted); transition: left .12s; }
+.toggle.on { background: var(--info); }
+.toggle.on .knob { left: 21px; background: var(--handle); }
+.toggle.mixed .knob { left: 12px; width: 16px; height: 4px; top: 9px; border-radius: 2px; }
+
 /* ---- svg classes (a diagram, as Render writes it) ---- */
 .page { fill: var(--page); }
 .page-shadow { fill: var(--pageShadow); }
@@ -133,23 +158,24 @@ button, input, textarea { font: inherit; color: inherit; }
 .status-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip { font: 700 11px var(--mono); padding: 1px 6px; border-radius: 6px; color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
 .chip.na { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
-.chip.ctx-grab, .chip.ctx-text-edit, .chip.ctx-dialog { color: var(--pending); background: color-mix(in srgb, var(--pending) 16%, transparent); }
+.chip.ctx-grab, .chip.ctx-text-edit, .chip.ctx-dialog, .chip.ctx-pane { color: var(--pending); background: color-mix(in srgb, var(--pending) 16%, transparent); }
 
 /* ---- dialog ---- */
 .backdrop { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--canvas) 60%, transparent); display: grid; place-items: center; }
 .dialog { width: 420px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 3px 0 var(--edgeShadow); }
 .dialog .input { width: 100%; }
 .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
-/* the color dialog: the color over the checker, as text, the browser's color well, and a slider for alpha */
+/* the color dialog: the color over the checker, as text, and the brainstorm's four sliders (hue, luminosity, chroma,
+   alpha). Each track is drawn as what it would give (the page writes its background: the color being chosen, document
+   data); the thumb and the frame are the theme's */
 .color-row { display: flex; align-items: center; gap: 10px; }
 .color-row .input { flex: 1; width: auto; }
 .color-preview { flex: none; width: 44px; height: 28px; cursor: default; }
-.color-well { flex: none; width: 44px; height: 28px; padding: 0; border: 2px solid var(--border); border-radius: 8px; background: var(--surfaceInset); cursor: pointer; }
-.color-well::-webkit-color-swatch-wrapper { padding: 2px; }
-.color-well::-webkit-color-swatch { border: none; border-radius: 4px; }
-.color-alpha { display: flex; align-items: center; gap: 10px; }
-.color-alpha input { flex: 1; accent-color: var(--info); }
-.color-alpha .mono { width: 40px; text-align: right; color: var(--textDim); font-size: 12px; }
+.color-slider { display: grid; grid-template-columns: 82px 1fr 46px; align-items: center; gap: 10px; }
+.color-slider input { -webkit-appearance: none; appearance: none; height: 14px; margin: 0; border-radius: 7px; border: 2px solid var(--border); background: var(--surfaceInset); cursor: pointer; }
+.color-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 20px; border-radius: 4px; background: var(--handle); border: 2px solid var(--edgeShadow); box-shadow: 0 1px 0 var(--edgeShadow); }
+.color-slider input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.color-slider .mono { text-align: right; color: var(--textDim); font-size: 12px; }
 .dialog.invalid #dialog-hint { color: var(--danger); }
 .dialog.invalid [data-cmd="dlg-confirm"] { opacity: .35; filter: saturate(.25); cursor: default; }
 .dlist { max-height: 300px; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 6px; }

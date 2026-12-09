@@ -10,7 +10,7 @@
 // Properties: set_prop is the one way to change a property of an element once it is drawn; the
 // table (PROPS) says which types have a property and what fits it.
 import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isBool, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
-import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, isFileOrNull, state_problem, canon_state, canon_row, arrow_ends } from "./checks.ts"
+import { PROPS, type Prop, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, isFileOrNull, state_problem, canon_state, canon_row, arrow_ends } from "./checks.ts"
 import { is_hex } from "./color.ts"
 import { _module as Shapes } from "./_shapes.ts"
 import { _module as Links } from "./_links.ts"
@@ -48,22 +48,6 @@ var text_size: number = TEXT_SIZE;
 var box_radius: number = BOX_RADIUS;
 
 // -- helpers -- //
-// the properties table: which element types have a property, whether a value is of its kind, and
-// for a number the range set_prop keeps it within
-type Prop = { types: string[], fits: (value: unknown) => boolean, range: [number, number] | null }
-const PROPS: Record<PropName, Prop> = {
-    color: { types: ["box", "text", "line", "brush"], fits: is_hex, range: null },
-    width: { types: ["box", "line", "brush"], fits: isNum, range: [1, 24] },
-    fill: { types: ["box"], fits: x => x === "none" || x === "tint" || x === "solid", range: null },
-    radius: { types: ["box"], fits: isNum, range: [0, 60] },
-    dashed: { types: ["box", "line"], fits: isBool, range: null },
-    size: { types: ["text"], fits: isNum, range: [8, 120] },
-    bold: { types: ["text"], fits: isBool, range: null },
-    label: { types: ["line"], fits: isStr, range: null },
-    kickback: { types: ["line"], fits: isBool, range: null },
-    file: { types: ["line"], fits: isFileOrNull, range: null },
-}
-
 // pure: the row of the table for <prop>; null when <prop> is no PropName
 function prop_of(prop: unknown): Prop | null {
     if (!isStr(prop) || !Object.hasOwn(PROPS, prop)) return null
@@ -212,6 +196,8 @@ interface _interface {
     can_remove_color(args: null): YldResult<boolean>;
     connect(args: { from: ElementId, to: ElementId, color: Hex }): MutResult;
     can_connect(args: { from: ElementId, to: ElementId }): YldResult<boolean>;
+    move_label(args: { id: ElementId, off: Point }): MutResult;
+    rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -233,7 +219,7 @@ export const _muts = [
     "add_box", "add_text", "add_line", "add_brush", "move", "resize_box", "set_line_point", "set_text", "remove",
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
     "set_prop", "swing_line", "straighten_line", "add_color", "change_color", "remove_color",
-    "connect",
+    "connect", "move_label", "rename_snapshot",
 ];
 
 export const _module: _interface = {
@@ -647,6 +633,32 @@ export const _module: _interface = {
         return ok(connectable(args.from, args.to))
     },
     /* .returns: whether connect(<from>, <to>) would add a line: both are boxes of the current snapshot, they are two boxes and not one, and Links.route does not refuse them (there is room for an arrow between them) */
+
+    /** a line's label put anywhere; a snapshot renamed (weston's brainstorm, +5) **/
+
+    move_label(args: { id: ElementId, off: Point }): MutResult {
+        if (!isObj(args)) return err("move_label: args must be { id, off }")
+        const place = place_of_type("move_label", args.id, "line")
+        if (isErr(place)) return place
+        if (!isPoint(args.off)) return err("move_label: off must be { x, y } of two finite numbers")
+        const line = by_snapshot[current][val(place)]
+        if (line.type !== "line") return err(`move_label: ${args.id} is not a line of the current snapshot`)
+        line.label_off = { x: args.off.x, y: args.off.y }
+        return OK
+    },
+    /* .effect: the label_off of the line <id> becomes <off>, as given: the middle of its label is <off> from its anchor (Shapes.line_geom, label_anchor and label_box). Nothing else of the line changes: it does not move, and its from_box, to_box are as they were */
+    /* .details: a line that shows no label (no label, no file) takes it all the same: the label is there when it gets one. From then on the label keeps that offset as the line is moved, bent or swung (Shapes.moved, swung) */
+    /* .errors: <id> is not a line of the current snapshot; <off> is not { x, y } of two finite numbers */
+
+    rename_snapshot(args: { id: SnapshotId, name: string }): MutResult {
+        if (!isObj(args) || !isCount(args.id) || !order.includes(args.id)) return err(`rename_snapshot: no snapshot ${JSON.stringify(args?.id)}`)
+        if (!isStr(args.name) || args.name.trim() === "") return err("rename_snapshot: name is empty or only whitespace")
+        names[args.id] = args.name
+        return OK
+    },
+    /* .effect: the name of the snapshot <id> becomes <name>, as given; its elements, its place in the row and which snapshot is current are as they were */
+    /* .details: names need not differ: two snapshots may have one name. A new snapshot is still named "snapshot_<counter>" (new_snapshot) whatever the others are called */
+    /* .errors: no snapshot <id>; <name> is empty or only whitespace */
 
     /** reading **/
 
