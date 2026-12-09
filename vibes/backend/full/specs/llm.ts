@@ -5,89 +5,97 @@
 // > 09-Dec-2026 […] dont run via `ce` for web since llms dont need to access it at the same time as human; the llm cli version can run on `ce`
 // > [initial_brainstorm.txt] lines carry from_box, to_box under the hood / so it's easier for an LLM to read
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a snapshot as boxes and arrows was the module Outline (one yld); it is describe here
-// note: 09-Dec weston dropped increment 1, which set (Diagram.set_prop, PropName, PropValue) and the exposed Diagram.load_element (Doc.put_copies) stood on. Settled with +3 (vibes/TODO_plus3_export.md); what each verb sits on now:
-//   set: Diagram.set_prop, Doc.prop_fits, PropName, PropValue: +inc3 (pulled in for a line's label and file). The table has no "text": a text's text is Diagram.set_text, exposed here
-//   connect: Diagram.connect, Doc.connect, Links.route (+inc4, as before), then Diagram.set_prop("label") for its <label>: two steps, which an LLM never undoes
-//   load_element: Doc.put_copies, re-marked +inc4 (it was +inc1's paste); nothing else of +inc1 comes with it
-//   export: Diagram.export_svg(snapshot, paper) (an LLM has no theme file: +4 says which paper, white unless weston wants another) and the "export_picture" send of +inc3 ({ path, svg, format, w, h }, answered by exported(path, error)): external.ts writes the svg and rasters the png for both surfaces
-//   describe: Line.file is +inc3; add_box, add_text, load_diagram, save: the core
-//   still open for +4: external.ts acts only when someone has connected the receivers, which a ce instance does not do yet
+// note: 09-Dec +4 designed (vibes/TODO_plus4_llm.md; weston, as the coordinator passed it on: file-only, an instance of its own, never while a window has the file open; no live channel to the page). What changed from the first draft of this file, all of it claude's:
+//   the outside world is not reached from inside the instance. Nothing connects external.ts in a ce instance, and a ce replay (--rollback) makes every logged mut again, sends included (grim CE.md). So this module has no sender: what is to be written is read with a yld (file_text, export_svg), a command outside the instance writes it (vibes/backend/dg, over external.ts as it is), and a save is answered through ce (saved), so the answer is in the instance's log, as grim's stocker does it. save, save_as, export, exported and last_error are gone
+//   load_diagram takes the fixture and the path apart: `dg load` loads a copy that is never written again, so the log still replays after a save. Loaded straight from its own file, an instance is dead at the first rollback after a save (the fixture's hash is another)
+//   describe gives lines of text, not a tree; a text belongs to the box its centre is in
+//   add_box and add_text find a free place when none is given; add_box centres its text
+//   set is Diagram.set_prop, exposed as it is (no proto of its own); a line's ends and bends are Diagram.set_line_point
+//   load_element is gone (with Doc.put_copies, back under the dropped +inc1): nothing an LLM is asked to do needs an element prepared in a file
 
 /**** Llm ****/
-/* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, look at it as a picture, save it. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable, never at the same time as a person's window: each loads the file and saves it. A session: `ce --init <build> dg`, `ce dg Llm.load_diagram {"diagram_fixture": "<path>", "hash": "<sha256sum of it>"}`, `Llm.describe`, changes, `Llm.export {"path": "/tmp/x.png"}` (then look at the png), `Llm.save`, `Llm.status`, `ce --close dg`. It never selects and never undoes: its verbs name their elements by id. Diagram still keeps a selection in its instance (what was last added), which nothing here reads and which is not in the file; a wrong step is taken back with `ce --rollback`. Elements are drawn in the palette's first color unless set. Its own state: the last answer of the outside world. */
-import { type Rect } from "./bezier.js";
-import { type ElementId } from "./shapes.js";
-import { type Path } from "./diagram.js";
-import { type PropName, type PropValue } from "./doc.js";
+/* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, save it, get its picture. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable (`ceb --build --expose Llm`), and works on a file: it loads it, changes it, saves it. Never while a person's window has that file open: the two do not hear of each other, and the one that saves last wins. What is checked: a save is refused when the file is no longer what this instance loaded or last saved (state.file_hash; the check is `dg save`'s). It never selects and never undoes: its verbs name their elements by id (describe gives the ids), Diagram's selection is not read, and a wrong step is taken back with `ce <instance> --rollback`. Elements are drawn in the palette's first color; set_prop changes it. It touches no disk but through the fixture a load reads: the command `vibes/backend/dg` is its outside world (vibes/LLM_USAGE.md): `dg load` copies the file and calls load_diagram, `dg save` writes file_text() and answers with saved, `dg export` writes export_svg() as an svg or a png, `dg describe` prints describe() a line to a line. So a replay of the instance's log writes nothing. An err of one of its own verbs says what to do next, in the words its .errors give (the tests match on them); before there is a diagram every one of them but status, new_diagram and load_diagram refuses with "<verb>: no diagram yet: call Llm.new_diagram, or run dg load <instance> <file>". A verb passed up from Diagram errs in Diagram's words. A box's text is a text element of its own, as it is for the page: it does not move with its box, so a move names both ids. Its own state: the hash of the diagram's file. */
+import { type Point } from "./bezier.js";
+import { type ElementId, type Size } from "./shapes.js";
+import { type Path, type Sha256 } from "./diagram.js";
+import { type SnapshotId } from "./doc.js";
 
 /*** datashapes ***/
-// a snapshot as an LLM reads it: boxes with a title, arrows between boxes, and what is left over
-type BoxLine = { id: ElementId, title: string, rect: Rect, inside: ElementId | null };
-type Arrow = { id: ElementId, from_box: ElementId | null, from_title: string, to_box: ElementId | null, to_title: string, label: string, kickback: boolean, file: string | null };
-type TextLine = { id: ElementId, text: string, in_box: ElementId | null };
-type Description = { boxes: BoxLine[], arrows: Arrow[], texts: TextLine[], brush_strokes: number };
-type Status = { path: Path | null, dirty: boolean, snapshot: number, last_error: string | null };
+type Status = {
+    started: boolean,          // whether there is a diagram (new_diagram or load_diagram was called)
+    path: Path | null,         // the diagram's file; null: it has none yet
+    file_hash: Sha256 | null,  // state.file_hash
+    dirty: boolean,            // whether there are changes the file does not hold
+    snapshot: SnapshotId,      // the snapshot shown and edited
+    page: Size,
+};
 
 /*** state ***/
-var last_error: string | null = null;   // why the last save or export failed; null when it did not
+var file_hash: Sha256 | null = null;   // the sha256 the diagram's file had when it was loaded or last saved from here: what the file must still hold for a save to go over it. null: no file yet
 
 /*** child_modules ***/
 /* @child Diagram diagram.ts */
-/* @expose Diagram.new_diagram Diagram.load_diagram Diagram.load_element */
-/* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.remove Diagram.last_added */
-/* @expose Diagram.new_snapshot Diagram.select_snapshot Diagram.snapshots */
+/* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.set_prop Diagram.set_line_point Diagram.remove */
+/* @expose Diagram.new_snapshot Diagram.select_snapshot */
+/* @expose Diagram.last_added Diagram.elements Diagram.can_connect Diagram.prop_fits Diagram.file_text Diagram.export_svg */
 
 /*** protos ***/
 interface _interface {
 
-    /** reading **/
+    /** the file **/
 
-    describe(): Description;
-    /* .returns: the current snapshot (Diagram.elements()) as boxes with titles, arrows from box to box, and texts, each list in the order added, and the number of brush strokes. A text belongs to (in_box) the smallest box whose rect holds its top left corner; a box's title is the topmost text that belongs to it ("" when none); a box is inside the smallest other box that holds its whole rect; an arrow's from_box and to_box are as the line has them */
+    new_diagram();
+    /* .effect: Diagram.new_diagram: a new diagram with no file; file_hash becomes null */
+
+    load_diagram(diagram_fixture: Path, hash: Sha256, path: Path);
+    /* .effect: Diagram.load_diagram(<diagram_fixture>, <hash>), then the diagram's file is <path> (Diagram.mark_saved) and file_hash is <hash>. It is not dirty */
+    /* .details: <path> is the file the diagram is saved to; <diagram_fixture> holds the same bytes. `dg load <instance> <file>` gives a copy of <file> that is never written again as the fixture (kept under the sha256 of its content) and <file> as the path: the instance's log then replays whatever is saved to <file> later, so --rollback keeps working after a save. The two may be one file: then the log replays only until that file is saved over */
+    /* .errors: what Diagram.load_diagram refuses, in its words; <path> is not a string, or is empty */
+
+    saved(path: Path, hash: Sha256);
+    /* .receives fs_write */
+    /* .effect: the diagram's file is <path> and it is not dirty (Diagram.mark_saved); file_hash becomes <hash> */
+    /* .details: the answer of `dg save`, which read file_text(), wrote it to <path> and read the file back: <hash> is the sha256 of what the file holds. It comes through ce, so it is in the instance's log and a replay writes nothing. Nobody else calls it: the hash keeps a call that wrote nothing from counting as a save */
+    /* .errors: there is no diagram yet; <path> is not a string, or is empty; <hash> is not the sha256 of file_text() as it is now, as utf-8 ("saved: the file does not hold the diagram as it is now: saved is the answer of dg save. Run: dg save <instance>") */
 
     status(): Status;
-    /* .returns: the file's path, whether there are unsaved changes, the current snapshot's id, and last_error */
+    /* .returns: whether there is a diagram, its file (Diagram.file_path), state.file_hash, whether it is dirty (Diagram.is_dirty), the snapshot shown (Diagram.current_snapshot), the page (Diagram.page). It answers before there is a diagram too: started false, path null, dirty false */
+
+    /** reading **/
+
+    describe(): string[];
+    /* .returns: the snapshot shown, as lines of text: what an LLM reads to know the diagram and the ids its verbs take. The lines, in this order: the snapshots; the page and the palette; the boxes; the arrows; the texts that belong to no box; the brush strokes (the details below, 1 to 6) */
+    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, " (current)" after the one shown */
+    /* .details: 2. `page <w>x<h>; palette <color> <color>`: the page's size and the palette's colors in order */
+    /* .details: 3. a line per box, in the order added: `box <id> <x>,<y> <w>x<h> <color>`, then " fill tint" or " fill solid" (not for none), " dashed" when it is, " in box <id>" when it is inside another box, then ": " and its texts, `text <id> <text>` each, joined by ", ", or "no text" */
+    /* .details: 4. a line per line, in the order added: `arrow <id> <color>`, then " dashed" and " kickback" when it is, then `: <from> -> <to>`, then ` label <label>` when it has one and ` file <file>` when it points at one. An end on a box is `box <id>`, with the box's title after it when the box has a text (` <text>`: the first of its texts); a free end is `free end at <x>,<y>` */
+    /* .details: 5. a line per text that belongs to no box, in the order added: `text <id> <x>,<y> <color> <text>` */
+    /* .details: 6. a line per brush stroke, in the order added: `brush <id> <color> <x>,<y> <w>x<h>`, the rect round its points */
+    /* .details: a number is written as JSON writes it; a name, a text, a label and a file as JSON writes a string (in double quotes, a line break as \n), so a line is never broken and a quote inside a text is not taken for its end. A snapshot with nothing drawn gives the first two lines */
+    /* .details: which box a text belongs to: the box whose rect holds the middle of the text's block (Shapes.bbox of the text; the rect's edges count as inside). Of several, the smallest (w x h); of equally small ones, the one added last. A text is a box's label by where it is, and by nothing else: the model has no other tie between them (a text dragged out of its box in the window is no longer its text here) */
+    /* .details: which box a box is in: the smallest box of a greater area (w x h) whose rect holds its whole rect (edges count as inside); of equally small ones, the one added last */
+    /* .details: every line is an arrow: it has a head at its to end (p3). What a line does not say (widths, sizes, the bends of a line) elements() gives */
+    /* .errors: there is no diagram yet */
+
+    place_for(w: number, h: number): Point | null;
+    /* .returns: where add_box and add_text put what is given no place: the top left of the first free <w> x <h> rect on the page of the snapshot shown, or null when there is none */
+    /* .details: the places tried are x = 40, 60, 80 ... and y = 40, 60, 80 ..., each while the rect stays 40 inside the page (x + <w> <= page.w - 40, y + <h> <= page.h - 40), row by row from the top, each row from the left. A place is free when the rect grown by 80 on every side overlaps the bbox (Shapes.bbox) of no element of the snapshot; rects that only touch do not overlap. So what is placed is 80 clear of everything: far from any free end's reach, with room for an arrow */
+    /* .errors: there is no diagram yet; <w> or <h> is not a number, or is negative */
 
     /** changing **/
 
-    add_box(x: number, y: number, w: number, h: number, title: string | null);
-    /* .effect: adds a box, and with a <title> a text inside its top left corner; Diagram.last_added gives the box's id */
-    /* .errors: <w> or <h> is negative */
+    add_box(text: string | null, at: Point | null, size: Size | null);
+    /* .effect: adds a box of <size> with its top left at <at>, in the palette's first color, and with a <text> a text element in the middle of it (the middle of its block is the middle of the box: its top left is the box's x + (w - the block's w) / 2 and y + (h - the block's h) / 2, each rounded to one decimal; size 38 and bold, as Doc makes every new text). The text is added before the box: last_added() is the box's id, and its text's id is one less */
+    /* .details: <size> null: 200 x 100, or what the text needs when that is more: w the text's block's w + 48, h its h + 48, each rounded up to a whole 20 (Shapes.text_block of the text at 38, bold). <at> null: place_for(w, h). Two steps of Diagram ("add text", "add box"); an LLM undoes with --rollback, which takes back the call */
+    /* .errors: there is no diagram yet; <text> is blank, empty or only whitespace ("add_box: text is blank: give null for a box without text"), or neither a string nor null; <size> is not { w, h } or has a negative one ("add_box: size must be { w, h }, neither negative, or null for a size that fits the text"); <at> is not { x, y } ("add_box: at must be { x, y }, or null for a free place"); <at> is null and place_for gives null ("add_box: no free place for a <w> x <h> box on the page: give at"). Nothing is added when anything is refused: no text without its box */
 
-    add_text(x: number, y: number, text: string);
-    /* .effect: adds a text with its top left at <x>, <y> */
-    /* .errors: <text> is empty or only whitespace */
+    add_text(text: string, at: Point | null, in_box: ElementId | null);
+    /* .effect: adds a text in the palette's first color: with its top left at <at>; or in the middle of the box <in_box> (as add_box puts its text: that box's text from now on); or, both null, at place_for of its block. last_added() is its id */
+    /* .errors: there is no diagram yet; <text> is not a string, or is blank ("add_text: text is blank"); both <at> and <in_box> are given ("add_text: give at or in_box, not both"); <in_box> is not a box of the snapshot shown ("add_text: <in_box> is not a box of the snapshot shown: Llm.describe lists the boxes"); <at> is not { x, y }; both null and place_for gives null ("add_text: no free place for it on the page: give at") */
 
     connect(from: ElementId, to: ElementId, label: string | null);
-    /* .effect: adds an arrow from the box <from> to the box <to>, with <label> when given; it stays on those boxes when they move */
-    /* .errors: Diagram.can_connect(<from>, <to>) is false */
-
-    set(id: ElementId, prop: PropName, value: PropValue);
-    /* .effect: sets <prop> of the element <id>: color, width, fill, radius, dashed, size, bold, label, kickback, file (Doc's table; a text's text is set_text) */
-    /* .errors: what Diagram.set_prop refuses */
-
-    /** the outside world **/
-
-    save();
-    /* .sends fs_write */
-    /* .effect: asks external.ts to write Diagram.file_text() to the diagram's path; the answer comes to saved */
-    /* .errors: the diagram has no path: save_as */
-
-    save_as(path: Path);
-    /* .sends fs_write */
-    /* .effect: asks external.ts to write Diagram.file_text() to <path>; the answer comes to saved */
-
-    saved(path: Path, error: string | null);
-    /* .receives fs_write */
-    /* .effect: last_error becomes <error>; with none, the diagram's path is <path> and it is not dirty */
-
-    export(path: Path);
-    /* .sends export_picture */
-    /* .effect: asks external.ts to write the current snapshot to <path> as a picture (Diagram.export_svg; the "export_picture" send of specs/gui.ts): svg or png by the ending of <path>; the answer comes to exported */
-    /* .errors: <path> ends in neither ".svg" nor ".png" */
-
-    exported(path: Path, error: string | null);
-    /* .receives export_picture */
-    /* .effect: last_error becomes <error> */
+    /* .effect: adds an arrow from the box <from> to the box <to> in the palette's first color (Diagram.connect), then with a <label> that is not "" sets it (Diagram.set_prop). The arrow is on those two boxes from the start and follows them when they move. last_added() is its id */
+    /* .details: for an arrow that is not straight, or whose end is to sit elsewhere on the border: set_line_point (an end put within 24px of a box's border is on that box, the nearest; put anywhere else it is free) */
+    /* .errors: there is no diagram yet; <label> is neither a string nor null ("connect: label must be a string, or null for none"); <from> or <to> is not a box of the snapshot shown ("connect: <id> is not a box of the snapshot shown: Llm.describe lists the boxes"); they are one box ("connect: from and to are one box: an arrow runs between two"); there is no room for an arrow between them, can_connect is false ("connect: boxes <from> and <to> overlap or all but touch: move one first (Llm.move)"). Nothing is added when anything is refused */
 
 }

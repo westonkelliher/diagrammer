@@ -1,0 +1,87 @@
+# Llm (+4): the file. An instance loads a diagram or starts a new one, and is told when it was saved.
+# Nothing here writes: Llm sends nothing. `dg save` reads file_text, writes it and answers with saved; a script plays the answer.
+# Run from backend/ (the fixtures' paths).
+
+# --- before there is a diagram: status answers, everything else says what to do first
+Llm.status
+> {"started": false, "path": null, "file_hash": null, "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+Llm.describe
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.place_for {"w": 200, "h": 100}
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.add_box {"text": null, "at": null, "size": null}
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.add_text {"text": "hello", "at": null, "in_box": null}
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.connect {"from": 1, "to": 2, "label": null}
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.saved {"path": "/tmp/diagrammer-test-dir/x.json", "hash": "690d05f806a60ba9c7faeac920cbf3f6184f57c12cdcfaf38a054b79ed2f817b"}
+! *no diagram yet*Llm.new_diagram*dg load*
+Llm.status
+> {"started": false, "path": null, "file_hash": null, "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+
+# --- a new diagram: no file, nothing to save
+Llm.new_diagram
+Llm.status
+> {"started": true, "path": null, "file_hash": null, "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+Llm.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" (current)", "page 1600x900; palette #000000 #ffffff #6b7280 #d93a2b #c8640a #18914a #2f7cf6 #7c4ddb #fde9a8 #cfe0fc"]
+
+# --- saved: the answer of dg save, with the hash of what the file holds now. The diagram has a file, and is not dirty
+Llm.add_box {"text": null, "at": {"x": 100, "y": 100}, "size": {"w": 200, "h": 100}}
+Llm.status
+> {"started": true, "path": null, "file_hash": null, "dirty": true, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+Llm.saved {"path": "/tmp/diagrammer-test-dir/x.json", "hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3"}
+Llm.status
+> {"started": true, "path": "/tmp/diagrammer-test-dir/x.json", "file_hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3", "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+# a change makes it dirty; the hash stays what the file holds
+Llm.move {"ids": [1], "dx": 10, "dy": 0}
+Llm.status
+> {"started": true, "path": "/tmp/diagrammer-test-dir/x.json", "file_hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3", "dirty": true, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+# an answer whose hash is not that of the diagram as it is now is no save (here: the hash of what was saved before). It says what to run
+Llm.saved {"path": "/tmp/diagrammer-test-dir/x.json", "hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3"}
+! *dg save*
+Llm.saved {"path": "/tmp/diagrammer-test-dir/x.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *dg save*
+Llm.saved {"path": "", "hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3"}
+! *
+Llm.status
+> {"started": true, "path": "/tmp/diagrammer-test-dir/x.json", "file_hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3", "dirty": true, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+# saved under another name: that is its file from now on
+Llm.move {"ids": [1], "dx": -10, "dy": 0}
+Llm.saved {"path": "/tmp/diagrammer-test-dir/y.json", "hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3"}
+Llm.status
+> {"started": true, "path": "/tmp/diagrammer-test-dir/y.json", "file_hash": "e5e91bf9cb57892a49e3c57cf0db1f9005e709dd459c278a7b5b4957784b30c3", "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+
+# --- load_diagram: the fixture is what is read, the path is the diagram's file (dg load gives a copy that is never written again, and the file itself)
+Llm.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "path": "/home/someone/diagrams/two.json"}
+Llm.status
+> {"started": true, "path": "/home/someone/diagrams/two.json", "file_hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "dirty": false, "snapshot": 1, "page": {"w": 1600, "h": 900}}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\", 1 \"after\" (current)", "page 1600x900; palette #000000 #ffffff #11223380", "box 1 100,400 200x100 #000000: no text", "text 4 120,300 #000000 \"hello\\nworld\""]
+# a version 1 file loads too, and is not dirty; saved, it is written as version 2 (the hash is another from then on)
+Llm.load_diagram {"diagram_fixture": "fixtures/v1_minimal.json", "hash": "553403983d904ef6adcfde181a6dbe229389d74777817e93c547bdbde6913f14", "path": "fixtures/v1_minimal.json"}
+Llm.status
+> {"started": true, "path": "fixtures/v1_minimal.json", "file_hash": "553403983d904ef6adcfde181a6dbe229389d74777817e93c547bdbde6913f14", "dirty": false, "snapshot": 1, "page": {"w": 1600, "h": 900}}
+Llm.saved {"path": "fixtures/v1_minimal.json", "hash": "4a76aa64677b25d9e8c7d281c13ed77934cd53ca8be21345e0f96d10cd9f3a7c"}
+Llm.status
+> {"started": true, "path": "fixtures/v1_minimal.json", "file_hash": "4a76aa64677b25d9e8c7d281c13ed77934cd53ca8be21345e0f96d10cd9f3a7c", "dirty": false, "snapshot": 1, "page": {"w": 1600, "h": 900}}
+
+# refused, in Diagram's words, and nothing changes: another hash, no such file, not a diagram, no path
+Llm.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000", "path": "/x.json"}
+! *hash is*
+Llm.load_diagram {"diagram_fixture": "fixtures/nowhere.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000", "path": "/x.json"}
+! *no such file*
+Llm.load_diagram {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc", "path": "/x.json"}
+! *not a diagram*
+Llm.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "path": ""}
+! *
+Llm.status
+> {"started": true, "path": "fixtures/v1_minimal.json", "file_hash": "4a76aa64677b25d9e8c7d281c13ed77934cd53ca8be21345e0f96d10cd9f3a7c", "dirty": false, "snapshot": 1, "page": {"w": 1600, "h": 900}}
+
+# --- a new diagram has no file and no hash again
+Llm.new_diagram
+Llm.status
+> {"started": true, "path": null, "file_hash": null, "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}

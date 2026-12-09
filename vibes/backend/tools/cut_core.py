@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # cut_core.py <full/specs> <specs> [--with 2[,3,4]]: full/specs -> specs, the cut that is built: the core, and the increments named by --with.
-#   python3 tools/cut_core.py full/specs specs --with 2,3    (what specs/ holds since 09-Dec: core + 2 + 3; `--with 2` was the cut before)
+#   python3 tools/cut_core.py full/specs specs --with 2,3,4    (what specs/ holds since +4 was designed, 09-Dec: core + 2 + 3 + 4; `--with 2,3` was the cut before)
 # What is of an increment, in full/specs:
 #   a file whose first line is "// +incN"
 #   a line with "// +incN" in it (at its end, or "// +incN: ..." before a remark)

@@ -1,0 +1,333 @@
+{
+ "format": "diagrammer",
+ "version": 2,
+ "page": {
+  "w": 1600,
+  "h": 900
+ },
+ "palette": [
+  "#1b1e23",
+  "#ffffff",
+  "#2f7cf6"
+ ],
+ "current": 0,
+ "snap_counter": 2,
+ "next_id": 18,
+ "snapshots": [
+  {
+   "id": 0,
+   "name": "overview",
+   "elements": [
+    {
+     "id": 1,
+     "type": "box",
+     "x": 60,
+     "y": 60,
+     "w": 700,
+     "h": 400,
+     "color": "#6b7280",
+     "width": 6,
+     "fill": "none",
+     "radius": 6,
+     "dashed": true
+    },
+    {
+     "id": 2,
+     "type": "box",
+     "x": 100,
+     "y": 160,
+     "w": 200,
+     "h": 100,
+     "color": "#1b1e23",
+     "width": 6,
+     "fill": "none",
+     "radius": 6,
+     "dashed": false
+    },
+    {
+     "id": 3,
+     "type": "box",
+     "x": 460,
+     "y": 160,
+     "w": 200,
+     "h": 100,
+     "color": "#2f7cf6",
+     "width": 6,
+     "fill": "tint",
+     "radius": 6,
+     "dashed": false
+    },
+    {
+     "id": 4,
+     "type": "text",
+     "x": 80,
+     "y": 70,
+     "text": "Backend",
+     "color": "#1b1e23",
+     "size": 38,
+     "bold": true
+    },
+    {
+     "id": 5,
+     "type": "text",
+     "x": 160,
+     "y": 186,
+     "text": "API",
+     "color": "#1b1e23",
+     "size": 38,
+     "bold": true
+    },
+    {
+     "id": 6,
+     "type": "text",
+     "x": 480,
+     "y": 165,
+     "text": "Db",
+     "color": "#1b1e23",
+     "size": 38,
+     "bold": true
+    },
+    {
+     "id": 7,
+     "type": "text",
+     "x": 480,
+     "y": 208,
+     "text": "replica",
+     "color": "#1b1e23",
+     "size": 30,
+     "bold": false
+    },
+    {
+     "id": 8,
+     "type": "box",
+     "x": 1000,
+     "y": 160,
+     "w": 200,
+     "h": 100,
+     "color": "#1b1e23",
+     "width": 6,
+     "fill": "solid",
+     "radius": 6,
+     "dashed": false
+    },
+    {
+     "id": 9,
+     "type": "text",
+     "x": 1000,
+     "y": 500,
+     "text": "a \"note\"\nhere",
+     "color": "#1b1e23",
+     "size": 38,
+     "bold": true
+    },
+    {
+     "id": 10,
+     "type": "line",
+     "p0": {
+      "x": 304,
+      "y": 210
+     },
+     "c1": {
+      "x": 354.7,
+      "y": 210
+     },
+     "c2": {
+      "x": 405.3,
+      "y": 210
+     },
+     "p3": {
+      "x": 456,
+      "y": 210
+     },
+     "color": "#1b1e23",
+     "width": 6,
+     "kickback": false,
+     "dashed": false,
+     "label": "reads",
+     "label_off": null,
+     "from_box": 2,
+     "to_box": 3,
+     "file": "src/db.ts"
+    },
+    {
+     "id": 11,
+     "type": "line",
+     "p0": {
+      "x": 560,
+      "y": 264
+     },
+     "c1": {
+      "x": 673.5,
+      "y": 376
+     },
+     "c2": {
+      "x": 787,
+      "y": 488
+     },
+     "p3": {
+      "x": 900.5,
+      "y": 600
+     },
+     "color": "#1b1e23",
+     "width": 6,
+     "kickback": false,
+     "dashed": true,
+     "label": "",
+     "label_off": null,
+     "from_box": 3,
+     "to_box": null,
+     "file": null
+    },
+    {
+     "id": 12,
+     "type": "line",
+     "p0": {
+      "x": 1300,
+      "y": 700
+     },
+     "c1": {
+      "x": 1366.7,
+      "y": 733.3
+     },
+     "c2": {
+      "x": 1433.3,
+      "y": 766.7
+     },
+     "p3": {
+      "x": 1500,
+      "y": 800
+     },
+     "color": "#d93a2b",
+     "width": 6,
+     "kickback": true,
+     "dashed": false,
+     "label": "",
+     "label_off": null,
+     "from_box": null,
+     "to_box": null,
+     "file": null
+    },
+    {
+     "id": 13,
+     "type": "line",
+     "p0": {
+      "x": 1100,
+      "y": 400
+     },
+     "c1": {
+      "x": 1100,
+      "y": 354.7
+     },
+     "c2": {
+      "x": 1100,
+      "y": 309.3
+     },
+     "p3": {
+      "x": 1100,
+      "y": 264
+     },
+     "color": "#1b1e23",
+     "width": 6,
+     "kickback": false,
+     "dashed": false,
+     "label": "",
+     "label_off": null,
+     "from_box": null,
+     "to_box": 8,
+     "file": null
+    },
+    {
+     "id": 14,
+     "type": "brush",
+     "points": [
+      [
+       800,
+       700
+      ],
+      [
+       820,
+       740
+      ],
+      [
+       860,
+       720
+      ]
+     ],
+     "color": "#18914a",
+     "width": 6
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "name": "the detail",
+   "elements": [
+    {
+     "id": 2,
+     "type": "box",
+     "x": 100,
+     "y": 100,
+     "w": 200,
+     "h": 100,
+     "color": "#1b1e23",
+     "width": 6,
+     "fill": "none",
+     "radius": 6,
+     "dashed": false
+    },
+    {
+     "id": 5,
+     "type": "text",
+     "x": 160,
+     "y": 126,
+     "text": "API",
+     "color": "#1b1e23",
+     "size": 38,
+     "bold": true
+    },
+    {
+     "id": 16,
+     "type": "box",
+     "x": 100,
+     "y": 100,
+     "w": 200,
+     "h": 100,
+     "color": "#1b1e23",
+     "width": 6,
+     "fill": "none",
+     "radius": 6,
+     "dashed": false
+    },
+    {
+     "id": 17,
+     "type": "line",
+     "p0": {
+      "x": 304,
+      "y": 120
+     },
+     "c1": {
+      "x": 360,
+      "y": 130
+     },
+     "c2": {
+      "x": 360,
+      "y": 170
+     },
+     "p3": {
+      "x": 304,
+      "y": 180
+     },
+     "color": "#1b1e23",
+     "width": 6,
+     "kickback": false,
+     "dashed": false,
+     "label": "",
+     "label_off": null,
+     "from_box": 16,
+     "to_box": 16,
+     "file": null
+    }
+   ]
+  }
+ ]
+}

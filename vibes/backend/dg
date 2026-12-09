@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# created: 2026-12-09, last_edited: 2026-12-09, author: claude
+# note: not reviewed by weston. dg: what touches the disk for an LLM's ce instance (load, describe, save, export): dg.ts, run by node, which strips its types (vibes/LLM_USAGE.md)
+exec node "$(dirname "$(readlink -f "$0")")/dg.ts" "$@"

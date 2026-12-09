@@ -1,6 +1,6 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. Prior art: ~/dev/vibes/propeller specs/undo.ts (stacks of opaque snapshots)
-// note: cut from full/specs/history.ts by tools/cut_core.py: the core and +inc2 and +inc3. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/history.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4. What is of another increment (marked +incN there) is left out
 
 /**** History ****/
 /* .description: undo and redo: a row of whole states and a place in it. A state is whatever JSON the caller hands in; History never looks inside. The state at the place is the present; back and forward move the place, and the caller then makes the present real. Recording a new state forgets the states after the place (the redo ones). It keeps 200 entries, the one a reset began with counted; beyond that the oldest is dropped. Its state is in memory. */

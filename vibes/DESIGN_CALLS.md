@@ -6,6 +6,7 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2_links.md)
 note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach rule in the lines section, and the follow-up section
+note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pattern and process changed where Llm is named
 ---
 # v2 design calls
 
@@ -14,13 +15,14 @@ note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach ru
 - 4 selection is NOT kept out of undo: it is recorded with each step. 5 explicit Save plus a recovery file.
 - Render stays in the backend so Llm can export; the page has its own bundled copy (build time, no call).
 - 09-Dec: the reduction to 10 modules is approved. **+1 (v1 parity) is dropped**: "we don't need v1 parity". What below says "+1" is not planned.
+- 09-Dec, +4: the Llm surface is **file-only**: its own ce instance, loads a file, edits, saves; never while a window has that file open. A live channel to the page is v3.
 - 09-Dec, the follow-up: an end is on a box by its **border**, not by being in it, with a limit; nothing else about attaching changes. A selected line shows its from and to boxes. `g` = move must be visible. Shift+S straightens a line. Palette editing comes back.
 
 ## modules (backend/specs = the core, backend/full/specs = everything, `+incN` marks what comes later)
 - Two sibling surfaces, Gui (the page) and Llm (ce), over one Diagram; neither is named Driver.
 - Diagram = Doc + Selection + History: each verb changes them and records one step, so no surface can skip undo.
 - So Selection is Diagram's child, not Gui's (a module calls only its children); Gui reads it through `Diagram.selected`.
-- Core is 10 modules (09-Dec, was 17: `TODO_reduce_modules.md`): draw, select, move, resize, delete, tools, colors, snapshots, undo/redo, new/open/save. Then +1 v1 parity, +2 Links, +3 export and file pointers, +4 Llm.
+- Core is 10 modules (09-Dec, was 17: `TODO_reduce_modules.md`): draw, select, move, resize, delete, tools, colors, snapshots, undo/redo, new/open/save. Then +1 v1 parity (dropped), +2 Links, +3 export and file pointers, +4 Llm: 12 modules.
 - A module only where it is worth testing on its own: Doc holds elements, snapshots, palette (+1 properties); Gui the tool, color in hand (+1 clipboard); Shapes the element shapes and text widths. Color and Fixture are pure helper files, tested through their users.
 
 ## undo / redo (History)
@@ -44,7 +46,7 @@ note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach ru
 - The file stays version 2, with two more keys on a line. A v1 file and a file the core saved have every end looked up on load; a file saved since loads as saved; a from_box / to_box that names no box of its snapshot is read as free. A load is never dirty.
 
 ## +3 (09-Dec; weston's: chevron head like the line tool's icon, Shift moves the whole line with a visible hint, more default colors; the rest is claude's)
-- From the dropped +1 only `set_prop` / `prop_fits` (Doc, Diagram) came in: no edit pane, no Field, no label dragging. Gui has `set_label` and `set_file` over it; +4's `set` sits on the same. `Doc.put_copies` is marked +4.
+- From the dropped +1 only `set_prop` / `prop_fits` (Doc, Diagram) came in: no edit pane, no Field, no label dragging. Gui has `set_label` and `set_file` over it; +4's `set` sits on the same. `Doc.put_copies` went back to the dropped +1 with +4.
 - A line's `file`: a key after `to_box`, the file stays version 2; missing or bad reads as null. A path is kept as typed (absolute, `~`, or from the diagram's directory); nothing checks it until it is opened. An older build drops the key when it saves.
 - Shown: the label underlined; with no label the label is the file's name. Shift-click the label or `o` opens it (external.ts: gnome-terminal + tmux + emacs -nw). Set with keys and a one-field dialog: TAB or double click for the label, `f` for the file. No buttons (to weston).
 - Export: the snapshot shown, the whole 1600 x 900 page (the same frame for every snapshot; cropping to the content is to weston), on the paper the canvas shows (the page sends its theme's `--page`; always-white is to weston). `diagrams/exports/<diagram>.<snapshot>.<format>`, overwritten; a toast says where.
@@ -66,13 +68,32 @@ note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach ru
 - The color dialog: text field (alpha as the last two digits), the browser's color well, an alpha slider, Remove. No OKLCH sliders (v1's): no color math in the page. `S-c` add, `M-c` edit the one in hand (v1's keys), double click a swatch.
 - The rail shows a thin scrollbar when it overflows (it scrolled with none).
 
+## +4 Llm (09-Dec; weston's: file-only, its own ce instance, never beside a window on the same file, no live channel; the rest is claude's)
+- **No sender in Llm.** Nothing connects external.ts in a ce instance, and a ce replay (`--rollback`) makes every logged mut again, sends included. So Llm only yields what is to be written (`file_text`, `export_svg`); `backend/dg` writes it, outside the instance, with external.ts as it is; a save is answered through ce (`Llm.saved`), so it is in the log, as grim's stocker does. A replay writes nothing.
+- `dg`: `load`, `describe`, `save`, `export`. Everything else is plain `ce <instance> Llm.<verb>`. Usage: `LLM_USAGE.md`.
+- `dg load` copies the file to `~/.local/state/diagrammer/loaded/<sha256>.json` and loads the copy (`load_diagram(fixture, hash, path)`): the log replays after a save. Copies are never cleaned.
+- Window safety: `Llm` keeps the hash its file should have (loaded, or last saved); `dg save` writes nothing when the file holds something else, and says what to do (`--force` overwrites). One way only: a window does not notice an LLM's save. To weston.
+- `saved(path, hash)` is refused unless hash is that of `file_text()` now: a call that wrote nothing is no save.
+- `describe` is lines of text (snapshots, page and palette, boxes, arrows, loose texts, brush strokes), strings as JSON writes them. Whole elements: `elements`.
+- A text is a box's when the middle of its block is in the box's rect; of several, the smallest; equal, the last added. By place only: the model has no link, and a text does not move with its box (a move names both ids).
+- A box is in the smallest box of greater area that holds its whole rect.
+- `add_box(text, at, size)`: no size: 200 x 100, or the text's block + 48 up to a whole 20. The text is centred, and added before the box, so `last_added` is the box. `add_text(text, at, in_box)`.
+- No place given: `place_for`: the first place, row by row from (40, 40) in steps of 20, where the rect grown by 80 overlaps no element's bbox. None: an err that says "give at".
+- `connect(from, to, label)`: box to box by id. `Links.route`: on the line through the two middles, each end 4px outside its box. `Doc.connect` sets from_box / to_box itself: nothing is looked up. No room (8px or less between them on that line): refused, "move one first".
+- Other arrows: `set_line_point` (exposed), under the built rule: an end within 24px of a border is on that box. No free arrow can be made from nothing. To weston.
+- `set` is `Diagram.set_prop`, exposed as it is; no proto of its own. Also exposed: `move`, `resize_box`, `set_text`, `remove`, `new_snapshot`, `select_snapshot`, `last_added`, `elements`, `can_connect`, `prop_fits`.
+- Llm has one child, Diagram: `Shapes.bbox` and `text_block` are passed up through Doc and Diagram (`@expose`), not reached past them.
+- Drawn in the palette's first color. A picture is on the window's paper (`--page` of `app/web/theme.css`; `dg export --paper` for another).
+- Errors of Llm's own verbs name the next step ("call Llm.new_diagram, or run dg load", "Llm.describe lists the boxes"); the tests match on those words.
+- Dropped: `load_element` (and with it `Doc.put_copies`), `save` / `save_as` / `export` / `exported` / `last_error` as protos.
+
 ## drawing (coordinator's rulings, 09-Dec)
 - Render and a line's geometry began as a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings. Since +3 the head, dashes and edge of a line are specified (above) and pinned in Shapes.
 - DM Sans (400, 700) is vendored under vibes/; Shapes' width table is generated from the font files by the implementor.
 - The backend takes boxes of no size and lines of no length; the page does not send a press without a drag.
 
 ## export
-- SVG and PNG. Render.document_svg is pure and given character by character; external.ts puts the font into its `<style>`, writes it, and rasters the PNG with headless chrome (no new dependency). Same send (`export_picture`) for Gui and Llm.
+- SVG and PNG. Render.document_svg is pure and given character by character; external.ts puts the font into its `<style>`, writes it, and rasters the PNG with headless chrome (no new dependency). Gui sends `export_picture`; for an LLM `dg export` calls the same function of external.ts (+4).
 
 ## page
 - One guiState object, one draw(vsj, guiState), real molten-key. No SSE: the diff rides the POST's response.
@@ -86,11 +107,11 @@ note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach ru
 ## fixture pattern (weston: `load_diagram(diagram_fixture, hash)`, `load_element(path, hash)`; the rest is claude's inference)
 - A pure helper, `modules/fixture.ts`, reads the file and checks its sha256; Diagram treats the JSON as its argument.
 - No file, another hash, or not JSON is an err (the wrong fixture, a caller's bug). "Not a diagram" is a notif.
-- Web: the page sends a name; server.ts makes the path and the hash. ce: the LLM runs `sha256sum`.
+- Web: the page sends a name; server.ts makes the path and the hash. ce: `dg load` makes them (+4).
 - Tests: `backend/fixtures/` beside `test_scripts/`, relative paths, so tests run from backend/ (ceb does not chdir). No "~"; the web server passes absolute paths.
-- A session log replays only beside the same file content; a ce instance that saved over its file cannot roll back past the load.
+- A session log replays only beside the same file content. A ce instance loaded straight from its file is dead at the first `--rollback` after a save (tried), so `dg load` loads a copy that is never written again (+4).
 
 ## process
 - `vibes/app/server.ts` (node http, port 3122) imports the modules and calls Gui in-process, logging each call to a replayable .ces.
-- Llm runs as its own ce instance from `ceb --build --expose Llm`; never while the window is in use. It never selects or undoes (`ce --rollback`).
+- Llm runs as its own ce instance from `ceb --build --expose Llm`; never while the window is in use. It never selects or undoes (`ce --rollback`). Its disk work is `backend/dg` (+4).
 - Root start.sh still points at the prototype; re-point it when the core is approved.

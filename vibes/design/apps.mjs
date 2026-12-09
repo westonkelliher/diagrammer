@@ -4,6 +4,7 @@
 // note: 09-Dec +1 dropped by weston; +2 (box-to-box lines) designed: vibes/TODO_plus2_links.md
 // note: 09-Dec +2 built; +3 (export, lines pointing at files, and weston's asks of that day) designed: vibes/TODO_plus3_export.md
 // note: 09-Dec +3 built; a follow-up of five asks designed (nearest border, from / to shown, key hint, Shift+S, palette editing): vibes/TODO_followup_attach_hotkeys.md. No module added
+// note: 09-Dec the follow-up built; +4 (the Llm surface, and dg) designed: vibes/TODO_plus4_llm.md
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
@@ -18,8 +19,8 @@ const above = `
 <tr><td><em class="inc ix">+1</em></td><td><b>Dropped 09-Dec</b> ("we don't need v1 parity"): edit pane, labels, kickback, nudge, copy / paste, snapshot rename and delete, the recovery file. It stays in <code>full/specs</code>, marked, and is never built. <span>Palette editing was here too: the follow-up pulls it back in.</span></td></tr>
 <tr><td><em class="inc i0">+2</em></td><td><b>box-to-box. Built 09-Dec</b>, to be approved. One new module, <code>Links</code>.</td></tr>
 <tr><td><em class="inc i0">+3</em></td><td><b>image export</b>, <b>lines that point at a file</b>, chevron head, Shift whole-line drag, ten colors. <b>Built 09-Dec</b>, to be approved. No new module.</td></tr>
-<tr><td><em class="inc i1">follow-up</em></td><td>Five asks of 09-Dec (the note below). In progress: specs, tests and this page are done; the modules and the page are next. No new module.</td></tr>
-<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm. <span>Its <code>set</code> is over <code>set_prop</code>, which +3 pulled in from +1; <code>load_element</code> needs <code>Doc.put_copies</code>, now marked +4.</span> Then the root <code>start.sh</code> is re-pointed.</td></tr>
+<tr><td><em class="inc i0">follow-up</em></td><td>Five asks of 09-Dec (the note below). <b>Built 09-Dec</b>, to be approved. No new module.</td></tr>
+<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce (the note below). In progress: specs, tests and this page are done; the module <code>Llm</code> and the command <code>dg</code> are next. Then the root <code>start.sh</code> is re-pointed.</td></tr>
 </table></div>
 <div class="note"><h5>+2 box-to-box <span class="tag">built 09-Dec</span></h5>
 <svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="a line on two boxes; the first box moved and the line's end went along; the first box deleted and the end is free">
@@ -46,7 +47,7 @@ const above = `
 <tr><td>export</td><td><b>PNG</b> and <b>SVG</b> buttons beside Save (C-e, C-S-e): the snapshot shown, the <b>whole page</b> (1600 x 900, so every snapshot is in the same frame), on the paper the canvas shows. Written to <code>diagrams/exports/&lt;diagram&gt;.&lt;snapshot&gt;.png</code>, replaced on the next export; a toast says where. The SVG keeps text as text with DM Sans inside it; the PNG is that SVG through headless chrome. No new dependency.</td></tr>
 <tr><td>a line's file</td><td><code>file</code> on the line, after <code>to_box</code>. <b>Still version 2</b>; older files read as before. The label is underlined, and is the file's name when the line has no label. Shift-click it, or <code>o</code>: emacs in a new terminal. Paths: absolute, <code>~</code>, or from the diagram's directory.</td></tr>
 <tr><td>setting them</td><td>Keys and a one-field dialog, no pane: <code>TAB</code> or a double click on a line for its label, <code>f</code> for its file. Each is one undo step.</td></tr>
-<tr><td>from +1</td><td>Only <code>set_prop</code> / <code>prop_fits</code> (the table of what a property takes). No edit pane, no <code>Field</code>, no label dragging. +4's <code>set</code> sits on the same.</td></tr>
+<tr><td>from +1</td><td>Only <code>set_prop</code> / <code>prop_fits</code> (the table of what a property takes). No edit pane, no <code>Field</code>, no label dragging. +4 passes the same <code>set_prop</code> up to an LLM.</td></tr>
 <tr><td>arrow head</td><td>An <b>open chevron</b>, two barbs 45 degrees off the line with round ends, stroke as wide as the line; the tip is the line's end. The kickback arrow the same. Everywhere a line is drawn, exports too. No file change.</td></tr>
 <tr><td>its edge</td><td>The edge in the paper's color runs to the head and under all of it (it stopped short, and the head had none). A dashed line ends in a whole dash at the head.</td></tr>
 <tr><td>Shift</td><td>One line selected and Shift down: only its two end handles. Dragging one stretches and swings the whole line about the other end: <b>one undo step</b>. The status bar says so while a line is selected.</td></tr>
@@ -54,7 +55,7 @@ const above = `
 <tr><td>one decimal</td><td>Every coordinate the backend works out is rounded to 0.1: no <code>762.8333333333334</code> in a file.</td></tr>
 <tr><td>the shape</td><td>No new module. <code>Shapes.line_geom</code> gives all of a line's drawing (head, stroke, dashes, edge), <code>Shapes.swung</code> the Shift drag; <code>Render.document_svg</code>; <code>Diagram.set_prop</code>, <code>swing_line</code>, <code>export_svg</code>; six Gui events, two sends (<code>export_picture</code>, <code>open_file</code>).</td></tr>
 </table></div>
-<div class="note"><h5>follow-up: five asks <span class="tag">designed 09-Dec</span></h5>
+<div class="note"><h5>follow-up: five asks <span class="tag">built 09-Dec</span></h5>
 <svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="an end deep inside a frame is free; an end near a small box's border inside the frame is on the small box; a selected line with its from and to boxes outlined and tagged">
 <g><rect class="sb" x="10" y="10" width="180" height="76"/><path class="sl" d="M214 48 L106 48 M116 38 L106 48 L116 58" stroke-linecap="round" stroke-linejoin="round"/><circle class="soff" cx="100" cy="48" r="4"/><text x="10" y="108">deep inside a frame: free</text></g>
 <g transform="translate(225 0)"><rect class="sb" x="10" y="10" width="180" height="76"/><rect class="sb" x="40" y="30" width="56" height="36"/><path class="sl" d="M214 48 L104 48 M114 38 L104 48 L114 58" stroke-linecap="round" stroke-linejoin="round"/><circle class="son" cx="98" cy="48" r="4"/><text x="10" y="108">nearest border wins: the small box</text></g>
@@ -67,6 +68,24 @@ const above = `
 <tr><td>key hint</td><td>First in the status bar, beside the context chip, bigger (13px in a 32px bar): every key a badge and a plain verb. Anything selected: <code>g</code> move, <code>x</code> delete; then a line's or a text's own keys.</td></tr>
 <tr><td>Shift+S</td><td>Straightens the selected line: its control points as a line just drawn has them. Ends, boxes, label, file kept. <b>One undo step</b>, none when it is straight already. <code>Doc</code> / <code>Diagram</code> / <code>Gui.straighten_line</code>.</td></tr>
 <tr><td>palette</td><td>From the dropped +1, only <code>add_color</code>, <code>change_color</code>, <code>remove_color</code> (<code>Doc</code>, <code>Diagram</code>, <code>Gui</code>): one undo step each, dirty. Never empty, no upper size. Elements keep the color they were drawn in. A "+" tile and a double click on a swatch open a color dialog (text, the browser's color well, alpha); Remove is in it. The rail shows a scrollbar when it overflows.</td></tr>
+</table></div>
+<div class="note"><h5>+4 the Llm surface <span class="tag">designed 09-Dec</span></h5>
+<svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="an LLM calls its ce instance for every verb; the command dg stands between the instance and the disk: it loads a copy of the file, writes the file, writes the picture">
+<g><rect class="sb" x="10" y="20" width="70" height="34"/><text x="24" y="42">LLM</text><path class="sl" d="M80 30 L196 30 M186 22 L196 30 L186 38" stroke-linecap="round" stroke-linejoin="round"/><text x="92" y="22">ce d1 Llm.*</text><rect class="sb" x="200" y="20" width="110" height="34"/><text x="212" y="42">ce instance</text>
+<path class="sl" d="M45 54 L45 84 L196 84 M186 76 L196 84 L186 92" stroke-linecap="round" stroke-linejoin="round"/><rect class="sb" x="200" y="68" width="110" height="34"/><text x="244" y="90">dg</text><path class="sg" d="M255 68 L255 54"/><text x="56" y="78">load, save, export</text></g>
+<g transform="translate(330 0)"><path class="sl" d="M-20 84 L36 84 M26 76 L36 84 L26 92" stroke-linecap="round" stroke-linejoin="round"/><rect class="sb" x="40" y="68" width="120" height="34"/><text x="52" y="90">x.json, x.png</text><text x="40" y="42">the instance writes nothing:</text><text x="40" y="58">a rollback replays no write</text></g>
+<g transform="translate(520 0)"><rect class="sb" x="10" y="20" width="110" height="60"/><text x="38" y="56">Server</text><text x="10" y="108">a box's text: its middle is in it</text></g>
+</svg>
+<table>
+<tr><td>the rule</td><td>weston: <b>file-only</b>. An LLM has its own ce instance (built with <code>--expose Llm</code>), loads a file, changes it, saves it; never while a window has that file open. No live channel to the page (v3).</td></tr>
+<tr><td>reading</td><td><code>describe</code>: lines of text. The snapshots and which is shown, the page and the palette, then a line per box (<code>box 3 ... in box 1: text 6 "Db"</code>), per arrow (<code>arrow 10: box 2 "API" -&gt; box 3 "Db"</code> with its label and file, or <code>-&gt; free end at 900,600</code>), per text in no box, per brush stroke. <code>elements</code> gives the whole JSON.</td></tr>
+<tr><td>a box's text</td><td>A text element whose middle is in the box (of several boxes, the smallest). By place only: the model has no link between them, and a text does not move with its box, so a move names both ids.</td></tr>
+<tr><td>changing</td><td><code>add_box(text, at, size)</code>: no size fits the text, no place takes the first free one (80 clear of everything); the text is centred. <code>add_text(text, at, in_box)</code>. <code>connect(from, to, label)</code>: box to box by id, straight, each end 4px off its box, on the boxes from the start. Passed up from <code>Diagram</code>: <code>move</code>, <code>resize_box</code>, <code>set_text</code>, <code>set_prop</code> (label, file, color ...), <code>set_line_point</code>, <code>remove</code>, <code>new_snapshot</code>, <code>select_snapshot</code>.</td></tr>
+<tr><td>undo</td><td>None of its own: <code>ce d1 --rollback</code>. It replays the instance's log, so nothing in the log may write.</td></tr>
+<tr><td><code>dg</code></td><td>The instance's outside world, a small command beside ce: <code>dg load</code> (a copy of the file that is never written again, so the log replays after a save), <code>dg describe</code>, <code>dg save</code>, <code>dg export x.png</code>. It reads <code>file_text</code> / <code>export_svg</code>, writes with <code>external.ts</code> as it is, and answers a save with <code>Llm.saved</code>, through ce, so the answer is in the log.</td></tr>
+<tr><td>the window</td><td><code>Llm</code> keeps the hash its file should have; <code>dg save</code> writes nothing when the file holds something else (a window saved it) and says what to do. The other way round is not noticed: a window saves over an LLM's save.</td></tr>
+<tr><td>errors</td><td>Say the next step: "no diagram yet: call Llm.new_diagram, or run dg load", "7 is not a box: Llm.describe lists the boxes", "no free place: give at".</td></tr>
+<tr><td>the shape</td><td>One new module, <code>Llm</code> (12 in all), with one piece of state, the file's hash. Under it: <code>Links.route</code>, <code>Doc.connect</code> / <code>can_connect</code>, <code>Diagram.connect</code>. <b>Gui, the vsj, the server and the page do not change.</b> <code>load_element</code> is dropped.</td></tr>
 </table></div>
 <div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
 <tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
@@ -85,21 +104,21 @@ const below = `
 <tr><td>steps and the file</td><td><code>Diagram</code> over <code>Selection</code> <code>History</code> <code>Format</code>, the fixture helper</td></tr>
 <tr><td>a person's session</td><td><code>Gui</code> (tool and color in hand) over <code>Vsj</code></td></tr>
 <tr><td>an LLM's session</td><td><code>Llm</code> (reads a snapshot as boxes and arrows)</td></tr>
-<tr><td>the outside world</td><td><code>external.ts</code>: write, list, png, emacs (sender and receiver). Reading is the fixture helper: path + hash</td></tr>
+<tr><td>the outside world</td><td><code>external.ts</code>: write, list, png, emacs (sender and receiver). Reading is the fixture helper: path + hash. For an LLM's instance: <code>dg</code>, over the same <code>external.ts</code></td></tr>
 <tr><td>the page</td><td>keys (molten-key), <code>guiState</code>, <code>draw</code>, glue</td></tr>
 </table></div>
 <div class="note"><h5>how it runs</h5><ul>
 <li><b>An event</b>: the page sends what a finished gesture did (<code>POST /events/move_selection</code>); the server calls <code>Gui.move_selection</code> then <code>Gui.get_pending_diff</code> in its own process and answers the patch. One event that changes the diagram or the selection is one undo step.</li>
-<li><b>Open</b> is your fixture pattern: <code>load_diagram(diagram_fixture, hash)</code>. The server (or the LLM, with <code>sha256sum</code>) gives the path and hash; the fixture helper (<code>modules/fixture.ts</code>) reads the file and refuses another content. Tests start the same way from <code>backend/fixtures/</code>.</li>
+<li><b>Open</b> is your fixture pattern: <code>load_diagram(diagram_fixture, hash)</code>. The server (or <code>dg load</code>, for an LLM) gives the path and hash; the fixture helper (<code>modules/fixture.ts</code>) reads the file and refuses another content. Tests start the same way from <code>backend/fixtures/</code>.</li>
 <li><b>The log</b>: the server writes every call to <code>app/logs/&lt;time&gt;.ces</code>; it replays with <code>ceb --test backend --script</code>.</li>
-<li><b>An LLM</b> uses a ce instance of the same CE with only <code>Llm</code> callable, never while the window is in use. Both load the file and save it.</li>
+<li><b>An LLM</b> uses a ce instance of the same CE with only <code>Llm</code> callable, never while a window has the file open. Both load the file and save it; the instance's disk work is <code>dg</code>'s (<code>vibes/LLM_USAGE.md</code>).</li>
 <li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype at the cutover, after +4.</li>
 </ul></div>
 </div>
-<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3) and <code>vibes/backend/full/specs/</code> (everything).</p>`
+<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3 + 4) and <code>vibes/backend/full/specs/</code> (everything).</p>`
 export default [{
     name: "diagrammer v2", dir: "diagrammer/vibes",
-    note: "The core is built and approved; +2 and +3 are built, to be approved; a follow-up of five asks is designed and tested, not built; +4 is a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
+    note: "The core is built and approved; +2, +3 and the follow-up of five asks are built, to be approved; +4 (Llm, for an LLM on ce) is designed and tested, not built. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
     left_out: "tests; the page's files beyond its four parts; the copy the LLM's ce instance has of the same modules (drawn once: the two never run together).",
     above, below,
     processes: [[
@@ -126,7 +145,8 @@ export default [{
             Bezier: "curve math",
         } }, glue: [
             { id: "server.ts", at: "top", says: "http, calls Gui in-process, logs a .ces, hashes a file to open" },
-            { id: "LLM through ce", at: "top", says: "its own instance; never while the window is used" },
+            { id: "LLM through ce", at: "top", says: "its own instance; never while a window has the file open" },
+            { id: "dg", at: "bottom", says: "an LLM's instance and the disk: load a copy, save, export" },
             { id: "fixture.ts", at: "bottom", says: "pure helper: reads a JSON file by path + hash" },
             { id: "color.ts", at: "bottom", says: "pure helper: hex, alpha, OKLCH. Used by Doc, Render and the page (no arrows drawn)" },
             { id: "external.ts", at: "bottom", says: "writes, lists, png, emacs" },
@@ -141,7 +161,8 @@ export default [{
         ["server.ts", "backend.Gui", "call", "events"],
         ["LLM through ce", "backend.Llm", "ce", "Llm.*"],
         ["backend.Gui", "external.ts", "call", "sends, receives"],
-        ["backend.Llm", "external.ts", "call", ""],
+        ["dg", "backend.Llm", "ce", "file_text, export_svg, saved"],
+        ["dg", "external.ts", "call", "write, png"],
         ["backend.Diagram", "fixture.ts", "call", "read(path, hash)"],
         ["fixture.ts", "diagrams/*.json", "io", "reads"],
         ["external.ts", "diagrams/*.json", "io", ""],

@@ -46,7 +46,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
 /* @expose Doc.fields Doc.can_delete_snapshot */   // +inc1
 /* @expose Doc.prop_fits Doc.can_remove_color */   // +inc3
-/* @expose Doc.can_connect */   // +inc4
+/* @expose Doc.can_connect Doc.bbox Doc.text_block */   // +inc4
 
 /*** protos ***/
 interface _interface {
@@ -164,6 +164,11 @@ interface _interface {
     /* .effect: Doc.put_copies; the copies alone are selected; recorded as "paste 1 element" or "paste <n> elements" */
     /* .errors: what Doc.put_copies refuses */
 
+    load_element(element_fixture: Path, hash: Sha256);
+    /* .effect: adds the element in the file <element_fixture> to the current snapshot with a new id, read as though its JSON had been passed in (the fixture helper, Doc.put_copies); it alone is selected; recorded as "load element" */
+    /* .details: the fixture pattern at a smaller grain (weston's example, above). It was +inc4's; +4 as designed leaves it out (vibes/TODO_plus4_llm.md: an LLM draws with verbs), and it needs Doc.put_copies, which is +inc1's */
+    /* .errors: what the fixture helper refuses; the file's value is not a whole element */
+
     nudge(ids: ElementId[], dx: number, dy: number);
     /* .effect: Doc.move. When the step before was a nudge of the same <ids>, the two are one step (the entry is recorded over); otherwise recorded as "nudge" */
     /* .details: holding an arrow key is one undo, not thirty. Needs a History.record_over (replace the present entry), to be added with it */
@@ -192,7 +197,7 @@ interface _interface {
 
     set_prop(ids: ElementId[], prop: PropName, value: PropValue);
     /* .effect: Doc.set_prop; recorded as "set <prop>" ("set label", "set file"). The selection stays as it was. When every one of the elements already had that value nothing changed, and nothing is recorded */
-    /* .details: was +inc1's, behind its edit pane. The one step that changes a property: Gui.set_label and set_file are over it, and an LLM's set (+inc4) */
+    /* .details: was +inc1's, behind its edit pane. The one step that changes a property: Gui.set_label and set_file are over it, and Llm exposes it (+inc4) */
     /* .errors: what Doc.set_prop refuses */
 
     swing_line(id: ElementId, end: "p0" | "p3", to: Point);
@@ -223,13 +228,8 @@ interface _interface {
 
     /** +inc4: for an LLM **/
 
-    load_element(element_fixture: Path, hash: Sha256);
-    /* .effect: adds the element in the file <element_fixture> to the current snapshot with a new id, read as though its JSON had been passed in (the fixture helper, Doc.put_copies); it alone is selected; recorded as "load element" */
-    /* .details: the fixture pattern at a smaller grain: a test of a long brush stroke, an LLM adding an element it prepared in a file */
-    /* .errors: what the fixture helper refuses; the file's value is not a whole element */
-
     connect(from: ElementId, to: ElementId, color: Hex);
-    /* .effect: Doc.connect; recorded as "connect" */
+    /* .effect: Doc.connect; the new line alone is selected, as after add_line; recorded as "connect" */
     /* .errors: what Doc.connect refuses */
 
 }

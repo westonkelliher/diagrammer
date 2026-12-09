@@ -1,0 +1,82 @@
+# Doc.connect (+4): an arrow from one box to another, by their ids. Its ends are Links.route's, it is straight, and it is on the two boxes from the start.
+
+Doc.reset
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_box {"rect": {"x": 500, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_box {"rect": {"x": 305, "y": 100, "w": 20, "h": 100}, "color": "#000000"}
+Doc.can_connect {"from": 1, "to": 2}
+> true
+Doc.connect {"from": 1, "to": 2, "color": "#d93a2b"}
+Doc.last_added
+> [4]
+# a whole line, as add_line makes one, with the ends of Links.route and the control points at the thirds.
+# from_box is 1 though box 3's border is nearer to p0 (1px, box 1's is 4): the caller named the box, nothing is looked up
+Doc.elements
+> [*, *, *, {"id": 4, "type": "line", "p0": {"x": 304.0, "y": 150.0}, "c1": {"x": 368.0, "y": 150.0}, "c2": {"x": 432.0, "y": 150.0}, "p3": {"x": 496.0, "y": 150.0}, "color": "#d93a2b", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+Links.box_at {"point": {"x": 304, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "box", "x": 305, "y": 100, "w": 20, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 3
+
+# from then on it is a line like any other: it follows its boxes
+Doc.move {"ids": [2], "dx": 0, "dy": 60}
+Doc.elements
+> [*, *, *, {"id": 4, "p0": {"x": 304, "y": 150}, "p3": {"x": 496, "y": 210}, "from_box": 1, "to_box": 2}]
+# and an end put elsewhere is looked up: p0, put where it was, is on the sliver now
+Doc.set_line_point {"id": 4, "point": "p0", "to": {"x": 304, "y": 150}}
+Doc.elements
+> [*, *, *, {"id": 4, "from_box": 3, "to_box": 2}]
+
+# the other way, at a slant, in another color: a second line between the same boxes is fine
+Doc.connect {"from": 2, "to": 1, "color": "#000000"}
+Doc.last_added
+> [5]
+Doc.elements
+> [*, *, *, *, {"id": 5, "type": "line", "from_box": 2, "to_box": 1, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "file": null}]
+
+# --- can_connect: two boxes of the current snapshot with room between them. It answers false, it does not refuse
+Doc.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#000000"}
+Doc.can_connect {"from": 1, "to": 6}
+> false
+Doc.can_connect {"from": 6, "to": 1}
+> false
+Doc.can_connect {"from": 4, "to": 2}
+> false
+Doc.can_connect {"from": 1, "to": 99}
+> false
+Doc.can_connect {"from": 1, "to": 1}
+> false
+# box 3 touches the reach of box 1 but not box 1: 5 apart along the line through their middles is no room (8 is not enough either)
+Doc.can_connect {"from": 1, "to": 3}
+> false
+Doc.can_connect {"from": 3, "to": 2}
+> true
+
+# --- refused, and nothing is added: what can_connect says no to; a color that is none
+Doc.connect {"from": 1, "to": 6, "color": "#000000"}
+! *
+Doc.connect {"from": 99, "to": 1, "color": "#000000"}
+! *
+Doc.connect {"from": 1, "to": 1, "color": "#000000"}
+! *
+Doc.connect {"from": 1, "to": 3, "color": "#000000"}
+! *
+Doc.connect {"from": 1, "to": 2, "color": "red"}
+! *
+Doc.last_added
+> [6]
+Doc.elements
+> [*, *, *, *, *, *]
+
+# --- the boxes are those of the current snapshot: in a new one without box 2 there is nothing to connect to
+Doc.new_snapshot
+Doc.remove {"ids": [5, 4, 2]}
+Doc.can_connect {"from": 3, "to": 2}
+> false
+Doc.select_snapshot {"id": 0}
+Doc.can_connect {"from": 3, "to": 2}
+> true
+
+# --- Shapes.bbox and Shapes.text_block, passed up for Llm (which has one child, Diagram): the same answers
+Doc.bbox {"element": {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> {"x": 500, "y": 100, "w": 200, "h": 100}
+Doc.text_block {"text": "a\nb", "size": 20, "bold": false}
+> {"w": *, "h": 50}

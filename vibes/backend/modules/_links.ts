@@ -5,7 +5,7 @@
 // (from_box for p0, to_box for p3; null: the end is free). Doc asks here on every change; the page
 // bundles this file too, so a box being dragged takes its arrows along by the same rule.
 import { type YldResult, ok, err, isObj, isCount, isPoint, isRect, copy } from "./_util.ts"
-import { element_problem } from "./checks.ts"
+import { element_problem, arrow_ends } from "./checks.ts"
 import type { Point, Rect } from "./_bezier.ts"
 import type { Line, Box, ElementId } from "./_shapes.ts"
 
@@ -18,6 +18,10 @@ const REACH = 24   // an end is on a box when the box's border is no further fro
 
 function is_line(x: unknown): x is Line {
     return isObj(x) && x.type === "line" && element_problem(x) === null
+}
+
+function is_box(x: unknown): x is Box {
+    return isObj(x) && x.type === "box" && element_problem(x) === null
 }
 
 function is_boxes(x: unknown): x is Box[] {
@@ -110,6 +114,7 @@ interface _interface {
     box_at(args: { point: Point, boxes: Box[] }): YldResult<ElementId | null>;
     linked(args: { line: Line, afresh: LineEnd[], boxes: Box[] }): YldResult<Line>;
     followed(args: { lines: Line[], changes: BoxChange[] }): YldResult<Line[]>;
+    route(args: { from: Box, to: Box }): YldResult<Point[]>;
 }
 
 export const _muts: string[] = [];
@@ -166,5 +171,19 @@ export const _module: _interface = {
     /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width. Then every coordinate of an end on a changed box is rounded to one decimal (Math.round(v x 10) / 10, as Shapes.simplified rounds a stroke), and its control point is shifted by what the end moved after the rounding, and rounded the same way */
     /* .details: so an end on the box's border stays on the border, and an end outside the box stays as far from its border as it was (each to within the rounding, 0.05px): neither leaves the reach. An end inside the box keeps its place in proportion: a box that grows can leave it further inside than the reach (an end 20 inside a side is 40 inside when the box is twice the size). It is on its box all the same: an end on a box is not looked up again (linked) */
     /* .details: the rounding keeps long fractions out of the file: a third of a box's width is 163.3, not 163.33333333333331. An end on a changed box is rounded also where it did not move (a v1 file has long fractions everywhere); a line with no end on a changed box is not touched */
+
+    /** for an LLM, which names boxes and no coordinates **/
+
+    route(args: { from: Box, to: Box }): YldResult<Point[]> {
+        if (!isObj(args) || !is_box(args.from)) return err("route: from must be a whole box")
+        if (!is_box(args.to)) return err("route: to must be a whole box")
+        // the geometry is checks.ts's (arrow_ends): Doc.can_connect asks it the same question
+        const ends = arrow_ends(args.from, args.to)
+        if (ends === null) return err(`route: no room for an arrow between boxes ${args.from.id} and ${args.to.id} (they overlap, touch, or are less than 8px apart)`)
+        return ok(ends)
+    },
+    /* .returns: p0 and p3, in that order, of a straight arrow from <from> to <to>: both on the line through the middles of the two rects, p0 4px outside <from>'s outline and p3 4px outside <to>'s, each coordinate rounded to one decimal. For a caller that names two boxes and no coordinates (Doc.connect, for an LLM) */
+    /* .details: with c the middle of <from>'s rect, e the middle of <to>'s, L the distance between them and d = (e - c) / L: a rect is left, going from its middle along d, after t = the smaller of (w / 2) / |d.x| and (h / 2) / |d.y| (the one whose d is 0 is left out; a box of no size: 0). p0 = c + d x (t of <from> + 4), p3 = e - d x (t of <to> + 4). So each end is 4px or less from its own box's border, well within the reach, and the arrow's round tip just clears a box's stroke */
+    /* .errors: <from> or <to> is not a whole box; there is no room for the arrow: L is not more than t of <from> + t of <to> + 8 (the boxes overlap, touch, or are less than 8px apart along that line; two boxes with one middle; one box given twice) */
 
 }

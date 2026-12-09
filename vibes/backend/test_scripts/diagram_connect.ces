@@ -1,0 +1,58 @@
+# Diagram.connect (+4): Doc.connect as one step.
+
+# before there is a diagram
+Diagram.connect {"from": 1, "to": 2, "color": "#000000"}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.add_box {"rect": {"x": 500, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/x.json"}
+Diagram.can_connect {"from": 1, "to": 2}
+> true
+Diagram.connect {"from": 1, "to": 2, "color": "#000000"}
+Diagram.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 304.0, "y": 150.0}, "c1": {"x": 368.0, "y": 150.0}, "c2": {"x": 432.0, "y": 150.0}, "p3": {"x": 496.0, "y": 150.0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+# one step, "connect"; the new line alone is selected, as after add_line; the diagram is dirty
+Diagram.undo_label
+> "connect"
+Diagram.selected
+> [3]
+Diagram.last_added
+> [3]
+Diagram.is_dirty
+> true
+
+# one undo takes the arrow away and puts the selection back; redo brings both
+Diagram.undo
+Diagram.elements
+> [*, *]
+Diagram.selected
+> [2]
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.elements
+> [*, *, {"id": 3, "from_box": 1, "to_box": 2}]
+Diagram.selected
+> [3]
+
+# refused: no step is recorded and nothing changes
+Diagram.connect {"from": 1, "to": 1, "color": "#000000"}
+! *
+Diagram.connect {"from": 1, "to": 3, "color": "#000000"}
+! *
+Diagram.connect {"from": 1, "to": 2, "color": "black"}
+! *
+Diagram.can_connect {"from": 1, "to": 3}
+> false
+Diagram.undo_label
+> "connect"
+Diagram.elements
+> [*, *, *]
+
+# Shapes.bbox and text_block, passed up through Doc
+Diagram.bbox {"element": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> {"x": 100, "y": 100, "w": 200, "h": 100}
+Diagram.text_block {"text": "hello", "size": 38, "bold": true}
+> {"w": *, "h": 47.5}

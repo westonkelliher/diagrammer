@@ -1,0 +1,89 @@
+# Llm.add_box, add_text (+4): boxes and texts, placed by the caller or not. Everything is drawn in the palette's first color.
+# The numbers of a text's place come from the font's table (modules/dm_sans_widths.ts): its block is put in the middle of its box.
+
+Llm.new_diagram
+# --- a box where and as large as the caller says. last_added is its id
+Llm.add_box {"text": null, "at": {"x": 100, "y": 100}, "size": {"w": 300, "h": 150}}
+Llm.last_added
+> [1]
+Llm.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 300, "h": 150, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+
+# --- with a text: a text element in the middle of the box (its block's middle is the box's; 100 high, a 47.5 high line starts 26.25 down: 26.3),
+# size 38 and bold as every new text. The text is added first: last_added is the box, its text is the id before
+Llm.add_box {"text": "Db", "at": {"x": 500, "y": 100}, "size": {"w": 200, "h": 100}}
+Llm.last_added
+> [3]
+Llm.elements
+> [*, {"id": 2, "type": "text", "x": 574.1, "y": 126.3, "text": "Db", "color": "#000000", "size": 38, "bold": true}, {"id": 3, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Llm.describe
+> [*, *, "box 1 100,100 300x150 #000000: no text", "box 3 500,100 200x100 #000000: text 2 \"Db\""]
+
+# --- no size: 200 x 100, or what the text needs: its block and 48, up to a whole 20. No place: place_for.
+# The first free place is in the top row (y 40), right of both boxes: 80 clear of box 3's right edge (700) is x 780. Left of that every place is within 80 of box 1 or box 3
+Llm.add_box {"text": "A much longer title", "at": null, "size": null}
+Llm.elements
+> [*, *, *, {"id": 4, "type": "text", "x": 813.2, "y": 66.3, "text": "A much longer title", "color": "#000000", "size": 38, "bold": true}, {"id": 5, "type": "box", "x": 780, "y": 40, "w": 420, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# three lines are 142.5 high: with 48 that is 190.5, so 200. A short text keeps the box at 200 wide
+Llm.add_box {"text": "a\nb\nc", "at": {"x": 40, "y": 420}, "size": null}
+Llm.elements
+> [*, *, *, *, *, {"id": 6, "type": "text", "x": 127.6, "y": 448.8, "text": "a\nb\nc", "color": "#000000", "size": 38, "bold": true}, {"id": 7, "type": "box", "x": 40, "y": 420, "w": 200, "h": 200, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# a box of no size is a box (the page's own would not be sent, but Doc takes it)
+Llm.add_box {"text": null, "at": {"x": 900, "y": 700}, "size": {"w": 0, "h": 0}}
+Llm.last_added
+> [8]
+
+# --- add_text: where the caller says (its top left)
+Llm.add_text {"text": "a note", "at": {"x": 1000, "y": 600}, "in_box": null}
+Llm.last_added
+> [9]
+Llm.elements
+> [*, *, *, *, *, *, *, *, {"id": 9, "type": "text", "x": 1000, "y": 600, "text": "a note", "color": "#000000", "size": 38, "bold": true}]
+# in a box: in its middle, as add_box puts one. It is that box's text from now on
+Llm.add_text {"text": "Server", "at": null, "in_box": 1}
+Llm.elements
+> [*, *, *, *, *, *, *, *, *, {"id": 10, "type": "text", "x": 189.4, "y": 151.3, "text": "Server", "color": "#000000", "size": 38, "bold": true}]
+Llm.describe
+> [*, *, "box 1 100,100 300x150 #000000: text 10 \"Server\"", ...]
+# neither: a free place for its block
+Llm.add_text {"text": "note", "at": null, "in_box": null}
+Llm.last_added
+> [11]
+Llm.place_for {"w": 85.956, "h": 47.5}
+> {"x": *, "y": *}
+
+# --- refused, each saying what is wrong, and nothing is added: a blank text; a size or a place that is none; both a place and a box; what is no box
+Llm.add_box {"text": "  ", "at": {"x": 0, "y": 0}, "size": null}
+! *blank*null*
+Llm.add_box {"text": "", "at": {"x": 0, "y": 0}, "size": null}
+! *blank*null*
+Llm.add_box {"text": null, "at": {"x": 0, "y": 0}, "size": {"w": -10, "h": 50}}
+! *size*
+Llm.add_box {"text": null, "at": {"x": 0, "y": 0}, "size": {"w": 10}}
+! *size*
+Llm.add_box {"text": null, "at": {"x": 5}, "size": null}
+! *at*
+Llm.add_box {"text": 5, "at": null, "size": null}
+! *
+Llm.add_text {"text": " \n ", "at": {"x": 0, "y": 0}, "in_box": null}
+! *blank*
+Llm.add_text {"text": "hello", "at": {"x": 0, "y": 0}, "in_box": 1}
+! *at or in_box*
+Llm.add_text {"text": "hello", "at": null, "in_box": 10}
+! *not a box*Llm.describe*
+Llm.add_text {"text": "hello", "at": null, "in_box": 99}
+! *not a box*Llm.describe*
+Llm.add_text {"text": "hello", "at": "here", "in_box": null}
+! *
+Llm.last_added
+> [11]
+Llm.elements
+> [*, *, *, *, *, *, *, *, *, *, *]
+
+# --- the palette's first color is what an LLM draws in: fixtures/described.json has another than black
+Llm.load_diagram {"diagram_fixture": "fixtures/described.json", "hash": "f273018ebf7621e4f69cab75bb16429e92e16a0754d7753bd3007a009916b46e", "path": "/home/someone/diagrams/described.json"}
+Llm.add_box {"text": "Queue", "at": {"x": 1000, "y": 600}, "size": null}
+Llm.elements
+> [*, *, *, *, *, *, *, *, *, *, *, *, *, *, {"id": 18, "type": "text", "color": "#1b1e23"}, {"id": 19, "type": "box", "color": "#1b1e23", "x": 1000, "y": 600, "w": 200, "h": 100}]
+Llm.status
+> {"dirty": true, "path": "/home/someone/diagrams/described.json", "file_hash": "f273018ebf7621e4f69cab75bb16429e92e16a0754d7753bd3007a009916b46e"}

@@ -2,9 +2,12 @@
 // The shape checks of the document's data, shared by the modules that take it: Doc (set_state
 // checks everything before it changes anything), Format (a file it calls a diagram must be one Doc
 // takes), Shapes, Render and Vsj (a whole element). Not a module. Everything is pure: a *_problem
-// function gives null for a good value, else what is wrong with it, in words.
+// function gives null for a good value, else what is wrong with it, in words. Also the one piece of
+// geometry two modules must agree on without asking each other: arrow_ends (Links.route gives it, and
+// Doc.can_connect asks whether there is one: a yld of Doc cannot branch on Links.route's err).
 import { isObj, isStr, isBool, isNum, isCount, isPoint, copy } from "./_util.ts"
 import { is_hex } from "./color.ts"
+import type { Point, Rect } from "./_bezier.ts"
 import type { Element } from "./_shapes.ts"
 import type { Row, All, DocState } from "./_doc.ts"
 
@@ -222,4 +225,33 @@ export function canon_state(state: DocState): DocState {
         snapshots: canon_row(state.snapshots),
         elements: canon_all(state.elements),
     }
+}
+
+// -- a straight arrow from one rect to another (specs/links.ts, route) -- //
+// p0 and p3 of a straight arrow from <from> to <to>: both on the line through the middles of the two
+// rects, each 4px outside its own rect's outline, each coordinate rounded to one decimal. null when
+// there is no room for it: the middles are not further apart than what the two rects take of that
+// line and 8 (they overlap, touch, are less than 8px apart along it, or have one middle)
+const ARROW_GAP = 4
+export function arrow_ends(from: Rect, to: Rect): Point[] | null {
+    const c = { x: from.x + from.w / 2, y: from.y + from.h / 2 }
+    const e = { x: to.x + to.w / 2, y: to.y + to.h / 2 }
+    const length = Math.hypot(e.x - c.x, e.y - c.y)
+    if (length === 0) return null
+    const d = { x: (e.x - c.x) / length, y: (e.y - c.y) / length }
+    // how far from its middle, going along d, a rect is left: the nearer of its side and its top or bottom
+    const leaves = (rect: Rect): number => {
+        let t = Infinity
+        if (d.x !== 0) t = Math.min(t, rect.w / 2 / Math.abs(d.x))
+        if (d.y !== 0) t = Math.min(t, rect.h / 2 / Math.abs(d.y))
+        return t
+    }
+    const t_from = leaves(from)
+    const t_to = leaves(to)
+    if (!(length > t_from + t_to + 2 * ARROW_GAP)) return null
+    const r1 = (v: number): number => Math.round(v * 10) / 10
+    return [
+        { x: r1(c.x + d.x * (t_from + ARROW_GAP)), y: r1(c.y + d.y * (t_from + ARROW_GAP)) },
+        { x: r1(e.x - d.x * (t_to + ARROW_GAP)), y: r1(e.y - d.y * (t_to + ARROW_GAP)) },
+    ]
 }

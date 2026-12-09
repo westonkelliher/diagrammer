@@ -1,0 +1,47 @@
+---
+created: 2026-12-09
+last_edited: 2026-12-09
+author: claude
+note: not reviewed by weston. 09-Dec implemented (the implementor's ticks under "for the implementor"). the designer's handoff for increment +4: the `Llm` surface on `ce`, the last increment before the cutover. weston, as the coordinator passed it on: file-only, an instance of its own (`ceb --build --expose Llm`), never while a window has the file open, no live channel to the page (v3)
+---
+# TODO: +4 the Llm surface on ce
+Rules: `backend/specs/` (cut `--with 2,3,4`; the module is `specs/llm.ts`); one line each: `DESIGN_CALLS.md` (+4); picture: `design/index.html`; what an LLM is handed: `LLM_USAGE.md`.
+
+## done on the spec side (designer, 09-Dec)
+- [x] `backend/specs/` = core + 2 + 3 + 4: `python3 tools/cut_core.py full/specs specs --with 2,3,4`. One new module, `Llm` (12 modules).
+- [x] **Llm sends nothing.** Found by reading ce's source and by trying: nothing connects `external.ts` in a ce instance; a `--rollback` replays every logged mut, sends included; and an instance loaded straight from its file is **dead** at the first `--rollback` after a save (the load's hash no longer matches). So: Llm yields what is to be written (`file_text`, `export_svg`), the command `backend/dg` writes it outside the instance with `external.ts` **as it is**, and answers a save through ce (`Llm.saved`, in the log). `dg load` loads a copy that is never written again.
+- [x] Llm's own protos: `new_diagram`, `load_diagram(diagram_fixture, hash, path)`, `saved(path, hash)`, `status`, `describe` (lines of text), `place_for(w, h)`, `add_box(text, at, size)`, `add_text(text, at, in_box)`, `connect(from, to, label)`. State: `file_hash`. Exposed from Diagram: `move`, `resize_box`, `set_text`, `set_prop`, `set_line_point`, `remove`, `new_snapshot`, `select_snapshot`, `last_added`, `elements`, `can_connect`, `prop_fits`, `file_text`, `export_svg`.
+- [x] Under it: `Links.route` (spelled out), `Doc.connect` / `can_connect`, `Diagram.connect`; `Doc` exposes `Shapes.bbox`, `text_block`, and `Diagram` passes them and `can_connect` on (Llm has one child). Gone from the first draft: `save`, `save_as`, `export`, `exported`, `last_error`, `set`; `Diagram.load_element` and `Doc.put_copies` are back under the dropped +1.
+- [x] Tests: 73 → 82 scripts, 3117 → 3419 calls, 1332 → 1527 asserts; `check_tests.mts` 0 problems (run it with tsx: `node --import file://$HOME/dev/grim/vibes/executor/node_modules/tsx/dist/loader.mjs tools/check_tests.mts .`). The 73 old scripts and 12 old fixtures are byte for byte what they were. New: `links_route`, `doc_connect`, `diagram_connect`, `llm_start`, `llm_describe`, `llm_place`, `llm_add`, `llm_connect`, `llm_edit`; fixture `described.json`. No script writes a file: a save is played by `Llm.saved`.
+- [x] `gen_tests.py` reads the bold widths from `modules/dm_sans_widths.ts` (a centred text's x): a new font table means running it again.
+- [x] Checked against a throwaway model and a prototype `dg` (in scratch, not in the repo): lint silent, 82/82, 43 of 43 wrong variants of it fail the tests; and the whole "done when" run below on a real ce instance, the png looked at.
+
+## for the implementor (done 09-Dec)
+Backend (`ceb --gen .` after the modules: Doc gets 2 forwarders, Diagram 20, Llm 14; lint has 7 findings now):
+- [x] `_links.ts`: `route` (formula in its `.details`; `L > t_from + t_to + 8` or refuse; round to 0.1).
+- [x] `_doc.ts`: `connect` (ends from `Links.route`, `Shapes.straight`, from_box / to_box set, **no look-up**), `can_connect` (false, never an err, for what is no box). `_diagram.ts`: `connect` ("connect"; the new line alone selected).
+- [x] `_llm.ts`, new: one child (`_diagram.ts`), no import of `external.ts`, of `_shapes.ts` or of `fs`; `node:crypto` for the sha256 of `file_text()` in `saved`. The err texts are in `specs/llm.ts`: the tests match on their words.
+- [x] `backend/dg` (bash: `exec node <here>/dg.ts "$@"`) and `backend/dg.ts` (node strips the types, as for `server.ts`). It calls the instance with `ce <instance> "Llm.<proto> <json>"` (`CE_HOME` passes through) and writes with `external.ts`'s `connect`, `fs_write`, `export_picture`. **`external.ts` is not changed.** Exit 0, or 1 with a message on stderr that says what to do; 2 for usage.
+  - `dg load <instance> <file> [--force]`: no such file: say so (and how to start a new diagram). The instance is dirty: refuse without `--force`. Copy the bytes to `${DIAGRAMMER_LOADED:-~/.local/state/diagrammer/loaded}/<sha256>.json` when it is not there (whole, then renamed), then `Llm.load_diagram { diagram_fixture: the copy, hash, path: the file's absolute path }`.
+  - `dg describe <instance>`: `Llm.describe`, a line to a line.
+  - `dg save <instance> [<file>] [--force]`: `Llm.status`; no diagram, or no path and no `<file>`: say what to run. The target exists and its sha256 is not `status.file_hash`: write nothing; own file: "changed on disk since this instance loaded or saved it" with the three ways on (another file; `dg load` again; `--force`); another file: "is there already". Clean and unchanged: "nothing to save", exit 0. Else `Llm.file_text`, `fs_write`, read the file back, `Llm.saved { path, hash }`.
+  - `dg export <instance> <out.png | out.svg> [--snapshot <id>] [--paper <#hex>]`: `Llm.status` (snapshot shown, page), paper from `--page` of `:root` in `app/web/theme.css` unless given, `Llm.export_svg`, `export_picture`. Ylds only: nothing in the instance or its log changes.
+- [x] Not touched: `external.ts`, `_gui.ts`, `_vsj.ts`, `app/server.ts`, the page. (The page's bundle gets `Links.route`, unused, when it is next built: no rebuild for this.)
+
+Tests and checks:
+- [x] `backend/test_dg.sh`: a real instance under a scratch `CE_HOME`, scratch `DIAGRAMMER_LOADED`, every file under `mktemp -d`; nothing in `<repo>/diagrams`, `~/.ce` or `~/.local`. Cases: load / describe / change / save round trip (the saved file loads again and describes the same); `--rollback` after a save still works, and after it `dg save` refuses until `--force`; the file changed underneath: refused, nothing written, the message names the three ways; save to another existing file refused; save of a new diagram without a file refused, with one written; "nothing to save"; load over unsaved changes refused; export svg (has `@font-face`) and png (1600 x 900; chrome stubbed as `app/e2e/stubs` does, and once for real); `--snapshot`, `--paper`; a bad instance name or a closed instance: ce's own message, exit 1.
+- [x] `LLM_USAGE.md`: run its block as written; fix the doc where the build differs. `README.md`, `STATUS.md`.
+- [x] Done when: `ceb --lint .` silent (7 findings now), `ceb --test .` 82/82 (73 now; failing: the 9 new scripts), `npm run check` in `backend/`, `app/test.sh` as before (nothing of the app changed), every `app/logs/*.ces` still replays, `test_dg.sh`, and **end to end by hand in a scratch directory, through a real ce instance**: `ceb --build <backend> --expose Llm --out <scratch>/dg.mjs --name dg`; `CE_HOME=<scratch>/ce ce --init <scratch>/dg.mjs d1`; `dg load d1 <a copy of diagrams/quicktest.json in scratch>`; `dg describe d1`; two `Llm.add_box` (one with no place and no size, one with both), one `Llm.connect` between them with a label; `dg save d1`; `dg export d1 <scratch>/out.png`; **look at the png** (the two boxes with centred text, the arrow touching both, its label); `ce d1 --rollback` then `dg describe d1`; `ce --close d1`.
+- [x] Never restart 3122 or rebuild `app/web/dist` for this; never write to `<repo>/diagrams`. (kept: `app/test.sh` ran in a scratch mirror)
+- As built: lint silent; 82/82; `test_dg.sh` 94 checks (97 with `REAL_CHROME=1`); `app/test.sh` routes 84, start.sh 19, e2e 308; nine logs replay. Differs: `arrow_ends` in `modules/checks.ts` is the geometry of `Links.route` and what `Doc.can_connect` asks (a yld may not branch on an err; the spec has no `Links.can_route`); `tsconfig.json` includes `dg.ts`; `LLM_USAGE.md` corrected on what `--rollback` counts.
+
+## for weston
+- **A small command, `dg`, does load / save / export**; every other verb is plain `ce`. Or: connect `external.ts` inside the instance (one tool, but every `--rollback` writes the files and rasters the pictures again, and a rollback after a save kills the instance).
+- **The window is protected one way**: an LLM's save is refused when the file changed since it loaded. A window does not notice an LLM's save and overwrites it. Or: the window's save checks the same hash (a Gui change); or `dg` asks the running server which file is open.
+- **A box's text is the text whose middle is in the box** (the smallest such box). Or: a real link in the file, so text moves with its box (a model change: v3).
+- **`connect` is box to box, straight, middle to middle**; bends and other ends by `set_line_point`. No arrow from nothing to nothing. Or: `connect` takes points too.
+- **No place given: the first free place, row by row, 80 clear.** Or: beside the box added last.
+- **Pictures on the window's paper** (`#f2f2f2`, from the theme file). Or: always white (white elements vanish).
+- **`describe` is text lines**, `elements` the JSON. Or: one JSON tree.
+- **Copies of loaded files stay in `~/.local/state/diagrammer/loaded/`** (a few KB each), so rollback works after a save. Or: no copy, and close the instance after every save.
+- **`load_element` is dropped** (nothing asked needs a prepared element). Or: keep it, with `Doc.put_copies`.

@@ -1,0 +1,55 @@
+# Llm.describe (+4): the snapshot shown, as lines an LLM reads. fixtures/described.json has one of everything a line can say.
+# Run from backend/.
+
+Llm.load_diagram {"diagram_fixture": "fixtures/described.json", "hash": "f273018ebf7621e4f69cab75bb16429e92e16a0754d7753bd3007a009916b46e", "path": "/home/someone/diagrams/described.json"}
+# the snapshots and which is shown; the page and the palette; then boxes, arrows, the texts that belong to no box, brush strokes, each in the order added.
+# A text belongs to the box the middle of its block is in, the smallest of them: "API" is box 2's, not the frame's; "Backend" is the frame's.
+# A box says which box it is in. An arrow names its boxes by id and title (the first of a box's texts); a free end says where it is.
+# Strings are written as JSON writes them: the note's quotes and its line break do not break the line.
+Llm.describe
+> ["snapshots: 0 \"overview\" (current), 1 \"the detail\"", "page 1600x900; palette #1b1e23 #ffffff #2f7cf6", "box 1 60,60 700x400 #6b7280 dashed: text 4 \"Backend\"", "box 2 100,160 200x100 #1b1e23 in box 1: text 5 \"API\"", "box 3 460,160 200x100 #2f7cf6 fill tint in box 1: text 6 \"Db\", text 7 \"replica\"", "box 8 1000,160 200x100 #1b1e23 fill solid: no text", "arrow 10 #1b1e23: box 2 \"API\" -> box 3 \"Db\" label \"reads\" file \"src/db.ts\"", "arrow 11 #1b1e23 dashed: box 3 \"Db\" -> free end at 900.5,600", "arrow 12 #d93a2b kickback: free end at 1300,700 -> free end at 1500,800", "arrow 13 #1b1e23: free end at 1100,400 -> box 8", "text 9 1000,500 #1b1e23 \"a \\\"note\\\"\\nhere\"", "brush 14 #18914a 800,700 60x40"]
+
+# the other snapshot. Two boxes with one rect: the text is the one's that was added last, and neither is in the other
+Llm.select_snapshot {"id": 1}
+Llm.describe
+> ["snapshots: 0 \"overview\", 1 \"the detail\" (current)", "page 1600x900; palette #1b1e23 #ffffff #2f7cf6", "box 2 100,100 200x100 #1b1e23: no text", "box 16 100,100 200x100 #1b1e23: text 5 \"API\"", "arrow 17 #1b1e23: box 16 \"API\" -> box 16 \"API\""]
+# showing another snapshot is no change to save
+Llm.status
+> {"dirty": false, "snapshot": 1}
+
+# --- a text is a box's by where it is, and by nothing else: moved out of its box it is a text of no box, and the arrows lose the title
+Llm.select_snapshot {"id": 0}
+Llm.move {"ids": [5], "dx": 0, "dy": 400}
+Llm.describe
+> [*, *, *, "box 2 100,160 200x100 #1b1e23 in box 1: no text", *, *, "arrow 10 #1b1e23: box 2 -> box 3 \"Db\" label \"reads\" file \"src/db.ts\"", *, *, *, "text 5 160,586 #1b1e23 \"API\"", *, *]
+# a box moved without its text leaves the text behind: it is the frame's now. A move names both ids
+Llm.move {"ids": [3], "dx": 0, "dy": 200}
+Llm.describe
+> [*, *, "box 1 60,60 700x400 #6b7280 dashed: text 4 \"Backend\", text 6 \"Db\", text 7 \"replica\"", *, "box 3 460,360 200x100 #2f7cf6 fill tint in box 1: no text", ...]
+Llm.move {"ids": [6, 7], "dx": 0, "dy": 200}
+Llm.describe
+> [*, *, "box 1 60,60 700x400 #6b7280 dashed: text 4 \"Backend\"", *, "box 3 460,360 200x100 #2f7cf6 fill tint in box 1: text 6 \"Db\", text 7 \"replica\"", ...]
+# a box that no longer lies wholly in the frame is in no box
+Llm.move {"ids": [2], "dx": -60, "dy": 0}
+Llm.describe
+> [*, *, *, "box 2 40,160 200x100 #1b1e23: no text", ...]
+
+# --- what the lines leave out, elements gives: every element of the snapshot shown, whole
+Llm.elements
+> [{"id": 1, "width": 6, "radius": 6}, *, *, *, *, *, {"id": 7, "size": 30, "bold": false}, *, *, {"id": 10, "c1": *, "label_off": null}, *, *, *, *]
+
+# --- it is the middle of a text that counts, not its corner. Box 1 is (100, 100, 200, 100). Text 2 starts 10 left of it and its middle is inside: the box's.
+# Text 3 starts inside, 10 from the box's right edge, and its middle is outside: a text of no box
+Llm.new_diagram
+Llm.add_box {"text": null, "at": {"x": 100, "y": 100}, "size": {"w": 200, "h": 100}}
+Llm.add_text {"text": "hello", "at": {"x": 90, "y": 120}, "in_box": null}
+Llm.add_text {"text": "hello", "at": {"x": 290, "y": 140}, "in_box": null}
+Llm.describe
+> [*, *, "box 1 100,100 200x100 #000000: text 2 \"hello\"", "text 3 290,140 #000000 \"hello\""]
+# --- an arrow that is both: dashed is said before kickback
+Llm.add_box {"text": null, "at": {"x": 500, "y": 100}, "size": {"w": 200, "h": 100}}
+Llm.connect {"from": 1, "to": 4, "label": null}
+Llm.set_prop {"ids": [5], "prop": "dashed", "value": true}
+Llm.set_prop {"ids": [5], "prop": "kickback", "value": true}
+Llm.describe
+> [*, *, *, "box 4 500,100 200x100 #000000: no text", "arrow 5 #000000 dashed kickback: box 1 \"hello\" -> box 4", *]

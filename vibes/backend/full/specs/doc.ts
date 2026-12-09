@@ -6,7 +6,7 @@
 /**** Doc ****/
 /* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", the starting palette of ten colors (state.palette), a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
 // +inc1: it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line)
-// +inc3: properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM's set, +inc4, uses all of it). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
+// +inc3: properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM, +inc4, uses all of it: Llm exposes Diagram.set_prop). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
 // +inc3: the palette is changed with add_color, change_color and remove_color (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md: "i cant edit the palette anymore?"; v1 could, and it went with the dropped +inc1). Pulled in from +inc1 as set_prop was: these three and can_remove_color, nothing else of it
 // +inc2: lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end is in reach of no box (Links.box_at: within 24px of no box's border; it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
 import { type Point, type Rect } from "./bezier.js";
@@ -52,6 +52,7 @@ var box_radius: number = 6;
 /*** child_modules ***/
 /* @child Shapes shapes.ts */
 /* @child Links links.ts */   // +inc2
+/* @expose Shapes.bbox Shapes.text_block */   // +inc4
 
 /*** protos ***/
 interface _interface {
@@ -127,7 +128,7 @@ interface _interface {
     get_state(): DocState;
     /* .returns: a copy of the whole document */
 
-    /** +inc1 (dropped): the edit pane's fields, labels moved, snapshot rename and delete (the palette's verbs were here: they are +inc3's now) **/
+    /** +inc1 (dropped): the edit pane's fields, labels moved, copies, snapshot rename and delete (the palette's verbs were here: they are +inc3's now) **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: the label_off of the line <id> becomes <off> */
@@ -140,6 +141,11 @@ interface _interface {
     delete_snapshot(id: SnapshotId);
     /* .effect: takes <id> out of the row and forgets its elements. When it was current, the one that takes its place in the row becomes current, or the last one */
     /* .errors: can_delete_snapshot() is false; no snapshot <id> */
+
+    put_copies(elements: Element[], dx: number, dy: number);
+    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
+    /* .details: paste and duplicate. 09-Dec it was kept for a while as +inc4's, for Diagram.load_element; +4 as designed has no use for either (vibes/TODO_plus4_llm.md), so it is with the dropped +inc1 again */
+    /* .errors: <elements> is empty; one of them is not a whole element of its type */
 
     fields(ids: ElementId[]): Field[];
     /* .returns: one Field per property that every one of the elements <ids> of the current snapshot has, in the table's order; [] for no ids */
@@ -191,19 +197,15 @@ interface _interface {
     can_remove_color(): boolean;
     /* .returns: whether the palette has more than one color: it is never empty */
 
-    /** +inc4: for an LLM **/
-
-    put_copies(elements: Element[], dx: number, dy: number);
-    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
-    /* .details: was +inc1's (paste, duplicate). Kept for Diagram.load_element alone, which an LLM uses */
-    /* .errors: <elements> is empty; one of them is not a whole element of its type */
+    /** +inc4: for an LLM, which names two boxes and no coordinates **/
 
     connect(from: ElementId, to: ElementId, color: Hex);
-    /* .effect: adds a straight line from the box <from> to the box <to> (Links.route), on them from the start */
-    /* .errors: <from> or <to> is not a box of the current snapshot; what Links.route refuses */
+    /* .effect: adds a line from the box <from> to the box <to> in <color>, with the next id: its ends are Links.route's (each 4px outside its box, on the line through the two middles), it is straight (Shapes.straight) and otherwise as add_line makes a line (width draw_width, no kickback, not dashed, no label, no file). from_box is <from> and to_box is <to> from the start. last_added becomes its id */
+    /* .details: neither end is looked up: the caller named the boxes, and an end on a box stays on it though another box's border is nearer (specs/links.ts). From then on it is a line like any other: it follows its boxes, and an end put elsewhere is looked up */
+    /* .errors: can_connect(<from>, <to>) is false; <color> is not a Hex */
 
     can_connect(from: ElementId, to: ElementId): boolean;
-    /* .returns: whether connect(<from>, <to>) would succeed */
+    /* .returns: whether connect(<from>, <to>) would add a line: both are boxes of the current snapshot, they are two boxes and not one, and Links.route does not refuse them (there is room for an arrow between them) */
 
     /** reading **/
 

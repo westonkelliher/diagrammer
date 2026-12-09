@@ -5049,6 +5049,821 @@ Gui.get_full_vsj
 > {{"palette": {{"colors": ["#ffffff"], "current": "#ffffff"}}}}
 """)
 
+# ================================================================ +4: the Llm surface (vibes/TODO_plus4_llm.md)
+# An LLM's verbs, on a ce instance of its own. Three protos under it are new (Links.route, Doc.connect and can_connect, Diagram.connect), and
+# Shapes.bbox and text_block are passed up (Doc, Diagram) so Llm reaches them through its one child. No script here writes a file: Llm sends nothing
+# (what is written, `dg save` and `dg export` write, outside the instance), so a save is played by its answer, Llm.saved, as the Gui scripts play theirs.
+# Text widths: Llm puts a text in the middle of its box, so an expectation needs the width of a text. They are read from the table the font gave
+# (modules/dm_sans_widths.ts, generated from vibes/fonts/dm-sans): a new table means this script is run again.
+import re as _re, math as _math
+_BOLD = {int(k): v for k, v in json.loads(_re.search(r"export const BOLD: Record<number, number> = (\{[^}]*\})", open(B + "/modules/dm_sans_widths.ts").read()).group(1)).items()}
+def tblock(t, size=38):   # Shapes.text_block(t, size, bold): (w, h)
+    def lw(s): return sum(_BOLD.get(ord(ch), _BOLD[0x6e]) for ch in s) * size / 1000
+    lines = t.split("\n")
+    return max(lw(s if s != "" else " ") for s in lines), len(lines) * size * 1.25
+def mid(x, y, w, h, t):   # the top left of the text <t> put in the middle of the rect: each coordinate rounded to one decimal
+    tw, th = tblock(t)
+    return r1(x + (w - tw) / 2), r1(y + (h - th) / 2)
+def fit(t):               # the size of a box made for the text <t>: its block + 48, up to a whole 20, never under 200 x 100
+    tw, th = tblock(t)
+    return max(200, _math.ceil((tw + 48) / 20) * 20), max(100, _math.ceil((th + 48) / 20) * 20)
+def js(v):                # a number as JSON.stringify writes it
+    return str(int(v)) if float(v).is_integer() else repr(float(v))
+def py_route(a, b):       # Links.route as specs/links.ts gives it; None: refused
+    cx, cy, ex, ey = a["x"] + a["w"] / 2, a["y"] + a["h"] / 2, b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
+    L = _math.sqrt((ex - cx) ** 2 + (ey - cy) ** 2)
+    if L == 0: return None
+    dx, dy = (ex - cx) / L, (ey - cy) / L
+    def leave(k):
+        ts = ([(k["w"] / 2) / abs(dx)] if dx != 0 else []) + ([(k["h"] / 2) / abs(dy)] if dy != 0 else [])
+        return min(ts)
+    ta, tb = leave(a), leave(b)
+    if not L > ta + tb + 8: return None
+    return [P(r1(cx + dx * (ta + 4)), r1(cy + dy * (ta + 4))), P(r1(ex - dx * (tb + 4)), r1(ey - dy * (tb + 4)))]
+def arrow(id, a, b, **kw):   # the line Doc.connect adds from box <a> to box <b>
+    p0, p3 = py_route(a, b)
+    third = lambda u, v, k: r1(u + (v - u) * k / 3)
+    return whole(line(id, (p0["x"], p0["y"]), (third(p0["x"], p3["x"], 1), third(p0["y"], p3["y"], 1)), (third(p0["x"], p3["x"], 2), third(p0["y"], p3["y"], 2)), (p3["x"], p3["y"]), **kw), a["id"], b["id"])
+def L(proto, **args): return f"Llm.{proto}" + (" " + c(args) if args else "")
+def OKV(v): return "> " + c(v)
+NONE_YET = "! *no diagram yet*Llm.new_diagram*dg load*"
+
+# ---------------------------------------------------------------- Links.route
+def route(a, b): return f'Links.route {{"from": {c(a)}, "to": {c(b)}}}'
+RA, RB, RC = box(1, 100, 100, 200, 100), box(2, 500, 100, 200, 100), box(3, 100, 400, 200, 100)
+RSQ1, RSQ2 = box(1, 0, 0, 100, 100), box(2, 300, 300, 100, 100)
+RTALL = box(2, 500, 300, 100, 400)       # middle (550, 500)
+RDOT = box(1, 0, 0, 0, 0)
+assert py_route(RA, RB) == [P(304, 150), P(496, 150)] and py_route(RA, RC) == [P(200, 204), P(200, 396)]
+assert py_route(RC, RB) == [P(269.9, 397.6), P(530.1, 202.4)] and py_route(RSQ1, RSQ2) == [P(102.8, 102.8), P(297.2, 297.2)]
+assert py_route(RA, RTALL) == [P(252.8, 202.8), P(497.2, 447.2)]
+assert py_route(box(1, 0, 0, 100, 100), box(2, 108, 0, 100, 100)) is None and py_route(box(1, 0, 0, 100, 100), box(2, 109, 0, 100, 100)) == [P(104, 50), P(105, 50)]
+script("links_route", f"""
+# Links.route (+4): the two ends of a straight arrow from one box to another, for a caller that names boxes and no coordinates.
+# Both ends are on the line through the middles of the two rects, each 4px outside its own box's outline, rounded to one decimal.
+
+# --- side by side: (100, 100, 200, 100) and (500, 100, 200, 100). The line through the middles is y 150; it leaves the first at x 300, enters the second at 500
+{route(RA, RB)}
+> [{c(P(304, 150))}, {c(P(496, 150))}]
+# the other way round: p0 is always the end at <from>
+{route(RB, RA)}
+> [{c(P(496, 150))}, {c(P(304, 150))}]
+# one above the other: out through the bottom, in through the top
+{route(RA, RC)}
+> [{c(P(200, 204))}, {c(P(200, 396))}]
+
+# --- at a slant: from (100, 400, 200, 100), middle (200, 450), to (500, 100, 200, 100), middle (600, 150). d = (0.8, -0.6).
+# A 200 x 100 rect is left after the smaller of 100 / 0.8 = 125 and 50 / 0.6 = 83.33: through its top, at 83.33. 4 further is 87.33: (200 + 69.87, 450 - 52.4)
+{route(RC, RB)}
+> [{c(P(269.9, 397.6))}, {c(P(530.1, 202.4))}]
+# two squares on a diagonal leave through their corners: 70.71 along it, and 4 more
+{route(RSQ1, RSQ2)}
+> [{c(P(102.8, 102.8))}, {c(P(297.2, 297.2))}]
+# a wide box to a tall one: (100, 100, 200, 100), middle (200, 150), to (500, 300, 100, 400), middle (550, 500). The first is left through its bottom, the second entered through its left side
+{route(RA, RTALL)}
+> [{c(P(252.8, 202.8))}, {c(P(497.2, 447.2))}]
+# a box of no size is a point: the arrow starts 4 from it
+{route(RDOT, box(2, 100, -50, 100, 100))}
+> [{c(P(4, 0))}, {c(P(96, 0))}]
+
+# --- the ends are within the reach of their own boxes: looked up, each is on its box (4 from the border)
+Links.box_at {{"point": {c(P(304, 150))}, "boxes": {c([RA, RB])}}}
+> 1
+Links.box_at {{"point": {c(P(530.1, 202.4))}, "boxes": {c([RC, RB])}}}
+> 2
+
+# --- no room for an arrow. Two 100 x 100 boxes 8 apart: the ends would meet (L 108 is not more than 50 + 50 + 8)
+{route(box(1, 0, 0, 100, 100), box(2, 108, 0, 100, 100))}
+! *
+# 9 apart: an arrow 1px long
+{route(box(1, 0, 0, 100, 100), box(2, 109, 0, 100, 100))}
+> [{c(P(104, 50))}, {c(P(105, 50))}]
+# touching, overlapping, one inside the other, one middle for both, one box given twice
+{route(box(1, 0, 0, 100, 100), box(2, 100, 0, 100, 100))}
+! *
+{route(box(1, 0, 0, 100, 100), box(2, 50, 20, 100, 100))}
+! *
+{route(box(1, 0, 0, 400, 400), box(2, 100, 120, 50, 50))}
+! *
+{route(box(1, 0, 0, 400, 400), box(2, 150, 150, 100, 100))}
+! *
+{route(RA, RA)}
+! *
+# what is no whole box
+{route(RA, text(2, 500, 100, "hello"))}
+! *
+{route({"x": 0, "y": 0, "w": 10, "h": 10}, RA)}
+! *
+""")
+
+# ---------------------------------------------------------------- Doc.connect, can_connect; Shapes.bbox and text_block passed up
+CN = box(3, 305, 100, 20, 100)             # a sliver whose left side (x 305) is 1px from where the arrow leaves box 1 (304, 150): nearer than box 1's own border
+A12 = arrow(4, RA, RB)
+assert A12 == whole(line(4, (304, 150), (368, 150), (432, 150), (496, 150)), 1, 2)
+DADD3 = f'Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(500, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(305, 100, 20, 100))}, "color": "#000000"}}'
+script("doc_connect", f"""
+# Doc.connect (+4): an arrow from one box to another, by their ids. Its ends are Links.route's, it is straight, and it is on the two boxes from the start.
+
+Doc.reset
+{DADD3}
+Doc.can_connect {{"from": 1, "to": 2}}
+> true
+Doc.connect {{"from": 1, "to": 2, "color": "#d93a2b"}}
+Doc.last_added
+> [4]
+# a whole line, as add_line makes one, with the ends of Links.route and the control points at the thirds.
+# from_box is 1 though box 3's border is nearer to p0 (1px, box 1's is 4): the caller named the box, nothing is looked up
+Doc.elements
+> [*, *, *, {c(dict(A12, color="#d93a2b"))}]
+Links.box_at {{"point": {c(P(304, 150))}, "boxes": {c([RA, RB, CN])}}}
+> 3
+
+# from then on it is a line like any other: it follows its boxes
+Doc.move {{"ids": [2], "dx": 0, "dy": 60}}
+Doc.elements
+> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(496, 210))}, "from_box": 1, "to_box": 2}}]
+# and an end put elsewhere is looked up: p0, put where it was, is on the sliver now
+Doc.set_line_point {{"id": 4, "point": "p0", "to": {c(P(304, 150))}}}
+Doc.elements
+> [*, *, *, {{"id": 4, "from_box": 3, "to_box": 2}}]
+
+# the other way, at a slant, in another color: a second line between the same boxes is fine
+Doc.connect {{"from": 2, "to": 1, "color": "#000000"}}
+Doc.last_added
+> [5]
+Doc.elements
+> [*, *, *, *, {{"id": 5, "type": "line", "from_box": 2, "to_box": 1, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "file": null}}]
+
+# --- can_connect: two boxes of the current snapshot with room between them. It answers false, it does not refuse
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+Doc.can_connect {{"from": 1, "to": 6}}
+> false
+Doc.can_connect {{"from": 6, "to": 1}}
+> false
+Doc.can_connect {{"from": 4, "to": 2}}
+> false
+Doc.can_connect {{"from": 1, "to": 99}}
+> false
+Doc.can_connect {{"from": 1, "to": 1}}
+> false
+# box 3 touches the reach of box 1 but not box 1: 5 apart along the line through their middles is no room (8 is not enough either)
+Doc.can_connect {{"from": 1, "to": 3}}
+> false
+Doc.can_connect {{"from": 3, "to": 2}}
+> true
+
+# --- refused, and nothing is added: what can_connect says no to; a color that is none
+Doc.connect {{"from": 1, "to": 6, "color": "#000000"}}
+! *
+Doc.connect {{"from": 99, "to": 1, "color": "#000000"}}
+! *
+Doc.connect {{"from": 1, "to": 1, "color": "#000000"}}
+! *
+Doc.connect {{"from": 1, "to": 3, "color": "#000000"}}
+! *
+Doc.connect {{"from": 1, "to": 2, "color": "red"}}
+! *
+Doc.last_added
+> [6]
+Doc.elements
+> [*, *, *, *, *, *]
+
+# --- the boxes are those of the current snapshot: in a new one without box 2 there is nothing to connect to
+Doc.new_snapshot
+Doc.remove {{"ids": [5, 4, 2]}}
+Doc.can_connect {{"from": 3, "to": 2}}
+> false
+Doc.select_snapshot {{"id": 0}}
+Doc.can_connect {{"from": 3, "to": 2}}
+> true
+
+# --- Shapes.bbox and Shapes.text_block, passed up for Llm (which has one child, Diagram): the same answers
+Doc.bbox {{"element": {c(RB)}}}
+> {c(R(500, 100, 200, 100))}
+Doc.text_block {{"text": "a\\nb", "size": 20, "bold": false}}
+> {{"w": *, "h": 50}}
+""")
+
+GADD2 = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(500, 100, 200, 100))}, "color": "#000000"}}'
+A12_3 = arrow(3, RA, RB)
+script("diagram_connect", f"""
+# Diagram.connect (+4): Doc.connect as one step.
+
+# before there is a diagram
+Diagram.connect {{"from": 1, "to": 2, "color": "#000000"}}
+! *no diagram yet*
+
+Diagram.new_diagram
+{GADD2}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/x.json"}}
+Diagram.can_connect {{"from": 1, "to": 2}}
+> true
+Diagram.connect {{"from": 1, "to": 2, "color": "#000000"}}
+Diagram.elements
+> [*, *, {c(A12_3)}]
+# one step, "connect"; the new line alone is selected, as after add_line; the diagram is dirty
+Diagram.undo_label
+> "connect"
+Diagram.selected
+> [3]
+Diagram.last_added
+> [3]
+Diagram.is_dirty
+> true
+
+# one undo takes the arrow away and puts the selection back; redo brings both
+Diagram.undo
+Diagram.elements
+> [*, *]
+Diagram.selected
+> [2]
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.elements
+> [*, *, {{"id": 3, "from_box": 1, "to_box": 2}}]
+Diagram.selected
+> [3]
+
+# refused: no step is recorded and nothing changes
+Diagram.connect {{"from": 1, "to": 1, "color": "#000000"}}
+! *
+Diagram.connect {{"from": 1, "to": 3, "color": "#000000"}}
+! *
+Diagram.connect {{"from": 1, "to": 2, "color": "black"}}
+! *
+Diagram.can_connect {{"from": 1, "to": 3}}
+> false
+Diagram.undo_label
+> "connect"
+Diagram.elements
+> [*, *, *]
+
+# Shapes.bbox and text_block, passed up through Doc
+Diagram.bbox {{"element": {c(RA)}}}
+> {c(R(100, 100, 200, 100))}
+Diagram.text_block {{"text": "hello", "size": 38, "bold": true}}
+> {{"w": *, "h": 47.5}}
+""")
+
+# ---------------------------------------------------------------- fixture of +4
+# described.json: a file written since +3, exactly as Format.encode writes it, with everything describe tells apart: a frame with boxes in it, a box with
+# one text, with two, with none, a text in no box, arrows box to box (with a label and a file), box to nowhere, nowhere to nowhere, nowhere to a box,
+# a brush stroke; a second snapshot where two boxes are one rect. Its first color is not black: what an LLM adds is drawn in it.
+INK = "#1b1e23"
+DB1 = box(1, 60, 60, 700, 400, color="#6b7280", dashed=True)                 # the frame
+DB2 = box(2, 100, 160, 200, 100, color=INK)
+DB3 = box(3, 460, 160, 200, 100, color="#2f7cf6", fill="tint")
+DT4 = text(4, 80, 70, "Backend", color=INK)                                  # in the frame, above the two boxes
+DT5 = text(5, 160, 186, "API", color=INK)
+DT6 = text(6, 480, 165, "Db", color=INK)
+DT7 = text(7, 480, 208, "replica", color=INK, size=30, bold=False)
+DB8 = box(8, 1000, 160, 200, 100, color=INK, fill="solid")
+DT9 = text(9, 1000, 500, 'a "note"\nhere', color=INK)
+DL10 = whole(line(10, (304, 210), (354.7, 210), (405.3, 210), (456, 210), color=INK, label="reads"), 2, 3, file="src/db.ts")
+DL11 = whole(line(11, (560, 264), (673.5, 376), (787, 488), (900.5, 600), color=INK, dashed=True), 3, None)
+DL12 = whole(line(12, (1300, 700), (1366.7, 733.3), (1433.3, 766.7), (1500, 800), color="#d93a2b", kickback=True))
+DL13 = whole(line(13, (1100, 400), (1100, 354.7), (1100, 309.3), (1100, 264), color=INK), None, 8)
+DS14 = brush(14, [[800, 700], [820, 740], [860, 720]], color="#18914a")
+DB2b = box(2, 100, 100, 200, 100, color=INK)
+DT5b = text(5, 160, 126, "API", color=INK)
+DB16 = box(16, 100, 100, 200, 100, color=INK)                                # the same rect as box 2, added after it
+DL17 = whole(line(17, (304, 120), (360, 130), (360, 170), (304, 180), color=INK), 16, 16)
+DESC_STATE = {"page": PAGE, "palette": [INK, "#ffffff", "#2f7cf6"],
+              "snapshots": {"order": [0, 1], "names": {"0": "overview", "1": "the detail"}, "current": 0, "counter": 2},
+              "elements": {"by_snapshot": {"0": [DB1, DB2, DB3, DT4, DT5, DT6, DT7, DB8, DT9, DL10, DL11, DL12, DL13, DS14], "1": [DB2b, DT5b, DB16, DL17]}, "next_id": 18}}
+DESC_TEXT = text_of(file_of(DESC_STATE))
+write(FX + "/described.json", DESC_TEXT)
+H["described.json"] = sha(FX + "/described.json")
+def middle(t):   # the middle of a text's block
+    tw, th = tblock(t["text"], t["size"]) if t["bold"] else (None, None)
+    return t["x"] + tw / 2, t["y"] + th / 2
+def within(b, p): return b["x"] <= p[0] <= b["x"] + b["w"] and b["y"] <= p[1] <= b["y"] + b["h"]
+# the fixture is what the comments say it is, whatever the font's table says (a regular text is narrower than a bold one: 7 is checked as if bold)
+assert within(DB1, middle(DT4)) and not within(DB2, middle(DT4)) and not within(DB3, middle(DT4))
+assert within(DB2, middle(DT5)) and within(DB3, middle(DT6)) and within(DB3, middle(dict(DT7, bold=True))) and DT7["x"] + 0 >= DB3["x"]
+assert not any(within(b, middle(DT9)) for b in (DB1, DB2, DB3, DB8)) and within(DB2b, middle(DT5b))
+def lfx(name, path): return c({"diagram_fixture": "fixtures/" + name, "hash": H[name], "path": path})
+DESC_0 = ['snapshots: 0 "overview" (current), 1 "the detail"',
+          f"page 1600x900; palette {INK} #ffffff #2f7cf6",
+          'box 1 60,60 700x400 #6b7280 dashed: text 4 "Backend"',
+          f'box 2 100,160 200x100 {INK} in box 1: text 5 "API"',
+          'box 3 460,160 200x100 #2f7cf6 fill tint in box 1: text 6 "Db", text 7 "replica"',
+          f"box 8 1000,160 200x100 {INK} fill solid: no text",
+          f'arrow 10 {INK}: box 2 "API" -> box 3 "Db" label "reads" file "src/db.ts"',
+          f'arrow 11 {INK} dashed: box 3 "Db" -> free end at 900.5,600',
+          "arrow 12 #d93a2b kickback: free end at 1300,700 -> free end at 1500,800",
+          f"arrow 13 {INK}: free end at 1100,400 -> box 8",
+          f'text 9 1000,500 {INK} "a \\"note\\"\\nhere"',
+          "brush 14 #18914a 800,700 60x40"]
+DESC_1 = ['snapshots: 0 "overview", 1 "the detail" (current)',
+          f"page 1600x900; palette {INK} #ffffff #2f7cf6",
+          f"box 2 100,100 200x100 {INK}: no text",
+          f'box 16 100,100 200x100 {INK}: text 5 "API"',
+          f'arrow 17 {INK}: box 16 "API" -> box 16 "API"']
+
+# ---------------------------------------------------------------- Llm
+NEW_FILE = text_of(file_of(NEW_STATE))
+def hash_of(text): return hashlib.sha256(text.encode()).hexdigest()
+def state_with(els, next_id): return dict(NEW_STATE, elements={"by_snapshot": {"0": els}, "next_id": next_id})
+ONE_BOX = text_of(file_of(state_with([box(1, 100, 100, 200, 100)], 2)))
+def status(**kw): return OKV(dict({"started": True, "path": None, "file_hash": None, "dirty": False, "snapshot": 0, "page": PAGE}, **kw))
+BOX_AT_100 = L("add_box", text=None, at=P(100, 100), size={"w": 200, "h": 100})
+script("llm_start", f"""
+# Llm (+4): the file. An instance loads a diagram or starts a new one, and is told when it was saved.
+# Nothing here writes: Llm sends nothing. `dg save` reads file_text, writes it and answers with saved; a script plays the answer.
+# Run from backend/ (the fixtures' paths).
+
+# --- before there is a diagram: status answers, everything else says what to do first
+{L("status")}
+{status(started=False)}
+{L("describe")}
+{NONE_YET}
+{L("place_for", w=200, h=100)}
+{NONE_YET}
+{L("add_box", text=None, at=None, size=None)}
+{NONE_YET}
+{L("add_text", text="hello", at=None, in_box=None)}
+{NONE_YET}
+{L("connect", **{"from": 1, "to": 2, "label": None})}
+{NONE_YET}
+{L("saved", path="/tmp/diagrammer-test-dir/x.json", hash=hash_of(NEW_FILE))}
+{NONE_YET}
+{L("status")}
+{status(started=False)}
+
+# --- a new diagram: no file, nothing to save
+{L("new_diagram")}
+{L("status")}
+{status()}
+{L("file_text")}
+> {c(NEW_FILE)}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" (current)", "page 1600x900; palette {" ".join(START_PALETTE)}"]
+
+# --- saved: the answer of dg save, with the hash of what the file holds now. The diagram has a file, and is not dirty
+{BOX_AT_100}
+{L("status")}
+{status(dirty=True)}
+{L("saved", path="/tmp/diagrammer-test-dir/x.json", hash=hash_of(ONE_BOX))}
+{L("status")}
+{status(path="/tmp/diagrammer-test-dir/x.json", file_hash=hash_of(ONE_BOX))}
+# a change makes it dirty; the hash stays what the file holds
+{L("move", ids=[1], dx=10, dy=0)}
+{L("status")}
+{status(path="/tmp/diagrammer-test-dir/x.json", file_hash=hash_of(ONE_BOX), dirty=True)}
+# an answer whose hash is not that of the diagram as it is now is no save (here: the hash of what was saved before). It says what to run
+{L("saved", path="/tmp/diagrammer-test-dir/x.json", hash=hash_of(ONE_BOX))}
+! *dg save*
+{L("saved", path="/tmp/diagrammer-test-dir/x.json", hash=ZERO)}
+! *dg save*
+{L("saved", path="", hash=hash_of(ONE_BOX))}
+! *
+{L("status")}
+{status(path="/tmp/diagrammer-test-dir/x.json", file_hash=hash_of(ONE_BOX), dirty=True)}
+# saved under another name: that is its file from now on
+{L("move", ids=[1], dx=-10, dy=0)}
+{L("saved", path="/tmp/diagrammer-test-dir/y.json", hash=hash_of(ONE_BOX))}
+{L("status")}
+{status(path="/tmp/diagrammer-test-dir/y.json", file_hash=hash_of(ONE_BOX))}
+
+# --- load_diagram: the fixture is what is read, the path is the diagram's file (dg load gives a copy that is never written again, and the file itself)
+Llm.load_diagram {lfx("two_snapshots.json", "/home/someone/diagrams/two.json")}
+{L("status")}
+{status(path="/home/someone/diagrams/two.json", file_hash=H["two_snapshots.json"], snapshot=1)}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\", 1 \\"after\\" (current)", "page 1600x900; palette #000000 #ffffff #11223380", "box 1 100,400 200x100 #000000: no text", "text 4 120,300 #000000 \\"hello\\\\nworld\\""]
+# a version 1 file loads too, and is not dirty; saved, it is written as version 2 (the hash is another from then on)
+Llm.load_diagram {lfx("v1_minimal.json", "fixtures/v1_minimal.json")}
+{L("status")}
+{status(path="fixtures/v1_minimal.json", file_hash=H["v1_minimal.json"], snapshot=1)}
+{L("saved", path="fixtures/v1_minimal.json", hash=hash_of(V1_MIN_AS_V2))}
+{L("status")}
+{status(path="fixtures/v1_minimal.json", file_hash=hash_of(V1_MIN_AS_V2), snapshot=1)}
+
+# refused, in Diagram's words, and nothing changes: another hash, no such file, not a diagram, no path
+Llm.load_diagram {c({"diagram_fixture": "fixtures/two_snapshots.json", "hash": ZERO, "path": "/x.json"})}
+! *hash is*
+Llm.load_diagram {c({"diagram_fixture": "fixtures/nowhere.json", "hash": ZERO, "path": "/x.json"})}
+! *no such file*
+Llm.load_diagram {lfx("not_a_diagram.json", "/x.json")}
+! *not a diagram*
+Llm.load_diagram {lfx("two_snapshots.json", "")}
+! *
+{L("status")}
+{status(path="fixtures/v1_minimal.json", file_hash=hash_of(V1_MIN_AS_V2), snapshot=1)}
+
+# --- a new diagram has no file and no hash again
+{L("new_diagram")}
+{L("status")}
+{status()}
+""")
+
+script("llm_describe", f"""
+# Llm.describe (+4): the snapshot shown, as lines an LLM reads. fixtures/described.json has one of everything a line can say.
+# Run from backend/.
+
+Llm.load_diagram {lfx("described.json", "/home/someone/diagrams/described.json")}
+# the snapshots and which is shown; the page and the palette; then boxes, arrows, the texts that belong to no box, brush strokes, each in the order added.
+# A text belongs to the box the middle of its block is in, the smallest of them: "API" is box 2's, not the frame's; "Backend" is the frame's.
+# A box says which box it is in. An arrow names its boxes by id and title (the first of a box's texts); a free end says where it is.
+# Strings are written as JSON writes them: the note's quotes and its line break do not break the line.
+{L("describe")}
+{OKV(DESC_0)}
+
+# the other snapshot. Two boxes with one rect: the text is the one's that was added last, and neither is in the other
+{L("select_snapshot", id=1)}
+{L("describe")}
+{OKV(DESC_1)}
+# showing another snapshot is no change to save
+{L("status")}
+> {{"dirty": false, "snapshot": 1}}
+
+# --- a text is a box's by where it is, and by nothing else: moved out of its box it is a text of no box, and the arrows lose the title
+{L("select_snapshot", id=0)}
+{L("move", ids=[5], dx=0, dy=400)}
+{L("describe")}
+> [*, *, *, "box 2 100,160 200x100 {INK} in box 1: no text", *, *, "arrow 10 {INK}: box 2 -> box 3 \\"Db\\" label \\"reads\\" file \\"src/db.ts\\"", *, *, *, "text 5 160,586 {INK} \\"API\\"", *, *]
+# a box moved without its text leaves the text behind: it is the frame's now. A move names both ids
+{L("move", ids=[3], dx=0, dy=200)}
+{L("describe")}
+> [*, *, "box 1 60,60 700x400 #6b7280 dashed: text 4 \\"Backend\\", text 6 \\"Db\\", text 7 \\"replica\\"", *, "box 3 460,360 200x100 #2f7cf6 fill tint in box 1: no text", ...]
+{L("move", ids=[6, 7], dx=0, dy=200)}
+{L("describe")}
+> [*, *, "box 1 60,60 700x400 #6b7280 dashed: text 4 \\"Backend\\"", *, "box 3 460,360 200x100 #2f7cf6 fill tint in box 1: text 6 \\"Db\\", text 7 \\"replica\\"", ...]
+# a box that no longer lies wholly in the frame is in no box
+{L("move", ids=[2], dx=-60, dy=0)}
+{L("describe")}
+> [*, *, *, "box 2 40,160 200x100 {INK}: no text", ...]
+
+# --- what the lines leave out, elements gives: every element of the snapshot shown, whole
+{L("elements")}
+> [{{"id": 1, "width": 6, "radius": 6}}, *, *, *, *, *, {{"id": 7, "size": 30, "bold": false}}, *, *, {{"id": 10, "c1": *, "label_off": null}}, *, *, *, *]
+
+# --- it is the middle of a text that counts, not its corner. Box 1 is (100, 100, 200, 100). Text 2 starts 10 left of it and its middle is inside: the box's.
+# Text 3 starts inside, 10 from the box's right edge, and its middle is outside: a text of no box
+{L("new_diagram")}
+{L("add_box", text=None, at=P(100, 100), size={"w": 200, "h": 100})}
+{L("add_text", text="hello", at=P(90, 120), in_box=None)}
+{L("add_text", text="hello", at=P(290, 140), in_box=None)}
+{L("describe")}
+> [*, *, "box 1 100,100 200x100 #000000: text 2 \\"hello\\"", "text 3 290,140 #000000 \\"hello\\""]
+# --- an arrow that is both: dashed is said before kickback
+{L("add_box", text=None, at=P(500, 100), size={"w": 200, "h": 100})}
+{L("connect", **{"from": 1, "to": 4, "label": None})}
+{L("set_prop", ids=[5], prop="dashed", value=True)}
+{L("set_prop", ids=[5], prop="kickback", value=True)}
+{L("describe")}
+> [*, *, *, "box 4 500,100 200x100 #000000: no text", "arrow 5 #000000 dashed kickback: box 1 \\"hello\\" -> box 4", *]
+""")
+
+# place_for: the first free place, row by row. A rect is free when, grown by 80, it overlaps no element's bbox
+def at_auto(text=None, size=None): return L("add_box", text=text, at=None, size=size)
+HELLO_W = tblock("hello")[0]
+HELLO_FREE_X = 40 + 20 * _math.ceil((HELLO_W + 80) / 20)   # the first x of 40, 60, 80 ... that is 80 right of the text's right edge
+assert 2 < (HELLO_W + 80) % 20 < 18 and HELLO_W / 2 > 10, "the hello cases sit too near an edge for this font table"
+script("llm_place", f"""
+# Llm.place_for (+4): where add_box and add_text put what is given no place. The places are x = 40, 60, 80 ... and y = 40, 60, 80 ...,
+# 40 inside the page (1600 x 900), tried row by row from the top; one is free when the rect, grown by 80 on every side, overlaps the bbox of no element.
+
+{L("new_diagram")}
+# an empty page: the top left place
+{L("place_for", w=200, h=100)}
+> {c(P(40, 40))}
+{L("place_for", w=0, h=0)}
+> {c(P(40, 40))}
+# what does not fit 40 inside the page has no place: the widest is 1520, the highest 820
+{L("place_for", w=1520, h=820)}
+> {c(P(40, 40))}
+{L("place_for", w=1521, h=100)}
+> null
+{L("place_for", w=200, h=821)}
+> null
+# refused: what is no size
+{L("place_for", w=-1, h=100)}
+! *
+{L("place_for", w="200", h=100)}
+! *
+
+# --- a box at (40, 40, 200, 100). The next 200 x 100 place in its row is 80 clear of it: x 320 (grown by 80 it starts at 240, where the box ends: touching is free)
+{at_auto()}
+{L("elements")}
+> [{c(box(1, 40, 40, 200, 100))}]
+{L("place_for", w=200, h=100)}
+> {c(P(320, 40))}
+# a rect too wide for what is left of the row goes below: 80 under the box's bottom edge (140) is y 220
+{L("place_for", w=1300, h=100)}
+> {c(P(40, 220))}
+# it asks, it changes nothing
+{L("status")}
+> {{"dirty": true}}
+{L("elements")}
+> [*]
+
+# --- a row fills from the left: x 40, 320, 600, 880, 1160; a sixth would end at 1640, outside, and starts the next row
+{at_auto()}
+{at_auto()}
+{at_auto()}
+{at_auto()}
+{L("elements")}
+> [*, {{"x": 320, "y": 40}}, {{"x": 600, "y": 40}}, {{"x": 880, "y": 40}}, {{"x": 1160, "y": 40}}]
+{at_auto()}
+{L("last_added")}
+> [6]
+{L("elements")}
+> [*, *, *, *, *, {c(box(6, 40, 220, 200, 100))}]
+# a gap is taken first: without the third box, x 600 is the first free place again
+{L("remove", ids=[3])}
+{L("place_for", w=200, h=100)}
+> {c(P(600, 40))}
+# but not by what does not fit it: between the boxes at 320 and 880 there are 360, and a 201 wide rect needs 361
+{L("place_for", w=201, h=100)}
+> {c(P(320, 220))}
+
+# --- every element counts, by its bbox: an arrow's is its curve and its head. From box 1 (40, 40) to box 6 (40, 220) it runs down x 140, from y 144 to 216
+{L("connect", **{"from": 1, "to": 6, "label": None})}
+{L("place_for", w=20, h=20)}
+> {c(P(600, 40))}
+{L("remove", ids=[2])}
+# with the box at 320 gone, the first place right of box 1 is still x 320 (80 clear of box 1's right edge, 240): the arrow is narrower than its boxes
+{L("place_for", w=20, h=20)}
+> {c(P(320, 40))}
+
+# --- not only boxes: a text alone on the page ("hello" at (40, 40), {js(r1(HELLO_W))} wide) keeps its row clear for 80 beyond its right edge
+{L("new_diagram")}
+{L("add_text", text="hello", at=P(40, 40), in_box=None)}
+{L("place_for", w=200, h=100)}
+> {c(P(HELLO_FREE_X, 40))}
+# an arrow alone: its two boxes removed, it lies from x 244 to 596 at y 90, both ends free. The first place in its row is 80 right of its head
+{L("new_diagram")}
+{L("add_box", text=None, at=P(40, 40), size={"w": 200, "h": 100})}
+{L("add_box", text=None, at=P(600, 40), size={"w": 200, "h": 100})}
+{L("connect", **{"from": 1, "to": 2, "label": None})}
+{L("remove", ids=[1, 2])}
+{L("describe")}
+> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 596,90"]
+{L("place_for", w=200, h=100)}
+> {c(P(680, 40))}
+
+# --- a page with no free place: null, and add_box and add_text say what to give
+{L("new_diagram")}
+{L("add_box", text=None, at=P(0, 0), size={"w": 1600, "h": 900})}
+{L("place_for", w=200, h=100)}
+> null
+{at_auto()}
+! *no free place*give at*
+{L("add_text", text="hello", at=None, in_box=None)}
+! *no free place*give at*
+{L("elements")}
+> [*]
+""")
+
+# add_box, add_text
+T_DB = mid(500, 100, 200, 100, "Db")
+W_LONG, H_LONG = fit("A much longer title")
+assert fit("Db") == (200, 100) and W_LONG > 200 and H_LONG == 100 and fit("a\nb\nc")[1] == 200 and fit("a\nb\nc")[0] == 200 and T_DB[1] == 126.3
+T_LONG = mid(40, 40, W_LONG, H_LONG, "A much longer title")
+ABC = "a\nb\nc"
+BLANK_LINES = " \n "
+T_IN = mid(100, 100, 300, 150, "Server")
+TW_NOTE, TH_NOTE = tblock("note")
+script("llm_add", f"""
+# Llm.add_box, add_text (+4): boxes and texts, placed by the caller or not. Everything is drawn in the palette's first color.
+# The numbers of a text's place come from the font's table (modules/dm_sans_widths.ts): its block is put in the middle of its box.
+
+{L("new_diagram")}
+# --- a box where and as large as the caller says. last_added is its id
+{L("add_box", text=None, at=P(100, 100), size={"w": 300, "h": 150})}
+{L("last_added")}
+> [1]
+{L("elements")}
+> [{c(box(1, 100, 100, 300, 150))}]
+
+# --- with a text: a text element in the middle of the box (its block's middle is the box's; 100 high, a 47.5 high line starts 26.25 down: 26.3),
+# size 38 and bold as every new text. The text is added first: last_added is the box, its text is the id before
+{L("add_box", text="Db", at=P(500, 100), size={"w": 200, "h": 100})}
+{L("last_added")}
+> [3]
+{L("elements")}
+> [*, {c(text(2, T_DB[0], T_DB[1], "Db"))}, {c(box(3, 500, 100, 200, 100))}]
+{L("describe")}
+> [*, *, "box 1 100,100 300x150 #000000: no text", "box 3 500,100 200x100 #000000: text 2 \\"Db\\""]
+
+# --- no size: 200 x 100, or what the text needs: its block and 48, up to a whole 20. No place: place_for.
+# The first free place is in the top row (y 40), right of both boxes: 80 clear of box 3's right edge (700) is x 780. Left of that every place is within 80 of box 1 or box 3
+{L("add_box", text="A much longer title", at=None, size=None)}
+{L("elements")}
+> [*, *, *, {c(text(4, mid(780, 40, W_LONG, H_LONG, "A much longer title")[0], mid(780, 40, W_LONG, H_LONG, "A much longer title")[1], "A much longer title"))}, {c(box(5, 780, 40, W_LONG, H_LONG))}]
+# three lines are 142.5 high: with 48 that is 190.5, so 200. A short text keeps the box at 200 wide
+{L("add_box", text=ABC, at=P(40, 420), size=None)}
+{L("elements")}
+> [*, *, *, *, *, {c(text(6, mid(40, 420, 200, 200, ABC)[0], mid(40, 420, 200, 200, ABC)[1], ABC))}, {c(box(7, 40, 420, 200, 200))}]
+# a box of no size is a box (the page's own would not be sent, but Doc takes it)
+{L("add_box", text=None, at=P(900, 700), size={"w": 0, "h": 0})}
+{L("last_added")}
+> [8]
+
+# --- add_text: where the caller says (its top left)
+{L("add_text", text="a note", at=P(1000, 600), in_box=None)}
+{L("last_added")}
+> [9]
+{L("elements")}
+> [*, *, *, *, *, *, *, *, {c(text(9, 1000, 600, "a note"))}]
+# in a box: in its middle, as add_box puts one. It is that box's text from now on
+{L("add_text", text="Server", at=None, in_box=1)}
+{L("elements")}
+> [*, *, *, *, *, *, *, *, *, {c(text(10, T_IN[0], T_IN[1], "Server"))}]
+{L("describe")}
+> [*, *, "box 1 100,100 300x150 #000000: text 10 \\"Server\\"", ...]
+# neither: a free place for its block
+{L("add_text", text="note", at=None, in_box=None)}
+{L("last_added")}
+> [11]
+{L("place_for", w=TW_NOTE, h=TH_NOTE)}
+> {{"x": *, "y": *}}
+
+# --- refused, each saying what is wrong, and nothing is added: a blank text; a size or a place that is none; both a place and a box; what is no box
+{L("add_box", text="  ", at=P(0, 0), size=None)}
+! *blank*null*
+{L("add_box", text="", at=P(0, 0), size=None)}
+! *blank*null*
+{L("add_box", text=None, at=P(0, 0), size={"w": -10, "h": 50})}
+! *size*
+{L("add_box", text=None, at=P(0, 0), size={"w": 10})}
+! *size*
+{L("add_box", text=None, at={"x": 5}, size=None)}
+! *at*
+{L("add_box", text=5, at=None, size=None)}
+! *
+{L("add_text", text=BLANK_LINES, at=P(0, 0), in_box=None)}
+! *blank*
+{L("add_text", text="hello", at=P(0, 0), in_box=1)}
+! *at or in_box*
+{L("add_text", text="hello", at=None, in_box=10)}
+! *not a box*Llm.describe*
+{L("add_text", text="hello", at=None, in_box=99)}
+! *not a box*Llm.describe*
+{L("add_text", text="hello", at="here", in_box=None)}
+! *
+{L("last_added")}
+> [11]
+{L("elements")}
+> [*, *, *, *, *, *, *, *, *, *, *]
+
+# --- the palette's first color is what an LLM draws in: fixtures/described.json has another than black
+Llm.load_diagram {lfx("described.json", "/home/someone/diagrams/described.json")}
+{L("add_box", text="Queue", at=P(1000, 600), size=None)}
+{L("elements")}
+> [*, *, *, *, *, *, *, *, *, *, *, *, *, *, {{"id": 18, "type": "text", "color": "{INK}"}}, {{"id": 19, "type": "box", "color": "{INK}", "x": 1000, "y": 600, "w": 200, "h": 100}}]
+{L("status")}
+> {{"dirty": true, "path": "/home/someone/diagrams/described.json", "file_hash": "{H["described.json"]}"}}
+""")
+
+LA1, LB2, LC3 = RA, RB, RC
+LL4 = arrow(4, LA1, LB2, label="calls")
+LL5 = arrow(5, LA1, LC3)
+LL6 = arrow(6, LC3, LB2)
+THREE = "\n".join(L("add_box", text=None, at=P(b["x"], b["y"]), size={"w": b["w"], "h": b["h"]}) for b in (LA1, LB2, LC3))
+script("llm_connect", f"""
+# Llm.connect (+4): an arrow from a box to a box, by their ids, with a label or without. It is on the two boxes from the start.
+
+{L("new_diagram")}
+{THREE}
+{L("can_connect", **{"from": 1, "to": 2})}
+> true
+{L("connect", **{"from": 1, "to": 2, "label": "calls"})}
+{L("last_added")}
+> [4]
+# straight, from 4 outside the one box to 4 outside the other, in the palette's first color, with its label
+{L("elements")}
+> [*, *, *, {c(LL4)}]
+# no label: null or ""
+{L("connect", **{"from": 1, "to": 3, "label": None})}
+{L("connect", **{"from": 3, "to": 2, "label": ""})}
+{L("elements")}
+> [*, *, *, *, {c(LL5)}, {c(LL6)}]
+{L("describe")}
+> [*, *, *, *, *, "arrow 4 #000000: box 1 -> box 2 label \\"calls\\"", "arrow 5 #000000: box 1 -> box 3", "arrow 6 #000000: box 3 -> box 2"]
+
+# --- it follows its boxes: box 2 moved down by 100 takes the ends on it along
+{L("move", ids=[2], dx=0, dy=100)}
+{L("elements")}
+> [*, *, *, {{"id": 4, "p0": {c(P(304, 150))}, "p3": {c(P(496, 250))}, "from_box": 1, "to_box": 2}}, *, {{"id": 6, "p3": {c(P(530.1, 302.4))}, "to_box": 2}}]
+
+# --- an end put elsewhere (set_line_point) is looked up as the window does it: within 24px of a border it is on that box, further it is free
+{L("set_line_point", id=4, point="p3", to=P(400, 600))}
+{L("describe")}
+> [*, *, *, *, *, "arrow 4 #000000: box 1 -> free end at 400,600 label \\"calls\\"", *, *]
+{L("set_line_point", id=4, point="p3", to=P(200, 380))}
+{L("describe")}
+> [*, *, *, *, *, "arrow 4 #000000: box 1 -> box 3 label \\"calls\\"", *, *]
+# a control point bends it; nothing is looked up
+{L("set_line_point", id=4, point="c1", to=P(400, 300))}
+{L("elements")}
+> [*, *, *, {{"id": 4, "c1": {c(P(400, 300))}, "from_box": 1, "to_box": 3}}, *, *]
+
+# --- a label, a file and a color are set with set_prop (Doc's table); prop_fits asks first
+{L("prop_fits", prop="file", value="")}
+> false
+{L("set_prop", ids=[5], prop="label", value="reads")}
+{L("set_prop", ids=[5], prop="file", value="src/db.ts")}
+{L("set_prop", ids=[5, 1], prop="color", value="#d93a2b")}
+{L("set_prop", ids=[5], prop="dashed", value=True)}
+{L("describe")}
+> [*, *, "box 1 100,100 200x100 #d93a2b: no text", *, *, *, "arrow 5 #d93a2b dashed: box 1 -> box 3 label \\"reads\\" file \\"src/db.ts\\"", *]
+
+# --- refused, each saying what to do, and nothing is added: what is no box; one box; boxes with no room between them; a label that is none
+{L("add_text", text="hello", at=P(1000, 700), in_box=None)}
+{L("connect", **{"from": 1, "to": 7, "label": None})}
+! *7 is not a box*Llm.describe*
+{L("connect", **{"from": 99, "to": 1, "label": None})}
+! *99 is not a box*Llm.describe*
+{L("connect", **{"from": 4, "to": 1, "label": None})}
+! *4 is not a box*Llm.describe*
+{L("connect", **{"from": 1, "to": 1, "label": None})}
+! *one box*
+{L("add_box", text=None, at=P(250, 150), size={"w": 200, "h": 100})}
+{L("can_connect", **{"from": 1, "to": 8})}
+> false
+{L("connect", **{"from": 1, "to": 8, "label": None})}
+! *1 and 8*Llm.move*
+{L("connect", **{"from": 1, "to": 2, "label": 5})}
+! *label*
+{L("last_added")}
+> [8]
+{L("elements")}
+> [*, *, *, *, *, *, *, *]
+# moved apart, they connect
+{L("move", ids=[8], dx=600, dy=500)}
+{L("connect", **{"from": 1, "to": 8, "label": None})}
+{L("last_added")}
+> [9]
+""")
+
+TWO_PATH = "/home/someone/diagrams/two.json"
+script("llm_edit", f"""
+# Llm (+4): the verbs it passes up from Diagram, as an LLM's session on a file: move, resize, set a text, set a property, remove, snapshots, and what dg reads to write.
+# Run from backend/.
+
+Llm.load_diagram {lfx("two_snapshots.json", TWO_PATH)}
+{L("select_snapshot", id=0)}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" (current), 1 \\"after\\"", "page 1600x900; palette #000000 #ffffff #11223380", "box 1 100,100 200x100 #000000: no text", "box 2 500,100 200x100 #11223380 fill tint dashed: no text",
+> "arrow 3 #000000 kickback: box 1 -> box 2 label \\"calls\\"", "text 4 120,300 #000000 \\"hello\\\\nworld\\"", "brush 5 #ffffff 800,400 40x10"]
+# showing a snapshot is no change: nothing to save
+{L("status")}
+{status(path=TWO_PATH, file_hash=H["two_snapshots.json"])}
+
+# --- move: the text into box 1 (it is the box's text then, and the arrow names the box by it); a box and its text together
+{L("move", ids=[4], dx=20, dy=-195)}
+{L("describe")}
+> [*, *, "box 1 100,100 200x100 #000000: text 4 \\"hello\\\\nworld\\"", *, "arrow 3 #000000 kickback: box 1 \\"hello\\\\nworld\\" -> box 2 label \\"calls\\"", *]
+{L("move", ids=[1, 4], dx=0, dy=300)}
+{L("describe")}
+> [*, *, "box 1 100,400 200x100 #000000: text 4 \\"hello\\\\nworld\\"", ...]
+{L("status")}
+> {{"dirty": true}}
+# resize_box, set_text, set_prop, remove
+{L("resize_box", id=2, rect=R(500, 100, 300, 200))}
+{L("set_text", id=4, text="Server")}
+{L("set_prop", ids=[2], prop="fill", value="none")}
+{L("set_prop", ids=[2], prop="dashed", value=False)}
+{L("remove", ids=[5])}
+{L("describe")}
+> [*, *, "box 1 100,400 200x100 #000000: text 4 \\"Server\\"", "box 2 500,100 300x200 #11223380: no text", "arrow 3 #000000 kickback: box 1 \\"Server\\" -> box 2 label \\"calls\\""]
+
+# --- snapshots: a new one is a copy and is shown; the verbs work on the one shown
+{L("new_snapshot")}
+{L("status")}
+> {{"snapshot": 2}}
+{L("remove", ids=[3])}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\", 1 \\"after\\", 2 \\"snapshot_2\\" (current)", *, *, *]
+{L("select_snapshot", id=0)}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" (current), 1 \\"after\\", 2 \\"snapshot_2\\"", *, *, *, *]
+{L("select_snapshot", id=7)}
+! *
+
+# --- what dg reads: the file's text, and a snapshot's picture on a paper (any snapshot, not only the one shown). Neither changes anything
+{L("file_text")}
+{L("export_svg", snapshot=2, paper="#f2f2f2")}
+{L("export_svg", snapshot=7, paper="#f2f2f2")}
+! *
+{L("export_svg", snapshot=0, paper="white")}
+! *
+{L("status")}
+{status(path=TWO_PATH, file_hash=H["two_snapshots.json"], dirty=True)}
+
+# --- refused, in Diagram's words: an id that is not in the snapshot shown
+{L("move", ids=[99], dx=1, dy=1)}
+! *
+{L("set_prop", ids=[1], prop="label", value="x")}
+! *
+{L("remove", ids=[])}
+! *
+""")
+
 
 for stale in os.listdir(TS):
     if stale.endswith(".ces") and stale[:-4] not in scripts: sys.exit("a script here was not generated: " + stale)

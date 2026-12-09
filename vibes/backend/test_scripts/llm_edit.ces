@@ -1,0 +1,60 @@
+# Llm (+4): the verbs it passes up from Diagram, as an LLM's session on a file: move, resize, set a text, set a property, remove, snapshots, and what dg reads to write.
+# Run from backend/.
+
+Llm.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "path": "/home/someone/diagrams/two.json"}
+Llm.select_snapshot {"id": 0}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" (current), 1 \"after\"", "page 1600x900; palette #000000 #ffffff #11223380", "box 1 100,100 200x100 #000000: no text", "box 2 500,100 200x100 #11223380 fill tint dashed: no text",
+> "arrow 3 #000000 kickback: box 1 -> box 2 label \"calls\"", "text 4 120,300 #000000 \"hello\\nworld\"", "brush 5 #ffffff 800,400 40x10"]
+# showing a snapshot is no change: nothing to save
+Llm.status
+> {"started": true, "path": "/home/someone/diagrams/two.json", "file_hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "dirty": false, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+
+# --- move: the text into box 1 (it is the box's text then, and the arrow names the box by it); a box and its text together
+Llm.move {"ids": [4], "dx": 20, "dy": -195}
+Llm.describe
+> [*, *, "box 1 100,100 200x100 #000000: text 4 \"hello\\nworld\"", *, "arrow 3 #000000 kickback: box 1 \"hello\\nworld\" -> box 2 label \"calls\"", *]
+Llm.move {"ids": [1, 4], "dx": 0, "dy": 300}
+Llm.describe
+> [*, *, "box 1 100,400 200x100 #000000: text 4 \"hello\\nworld\"", ...]
+Llm.status
+> {"dirty": true}
+# resize_box, set_text, set_prop, remove
+Llm.resize_box {"id": 2, "rect": {"x": 500, "y": 100, "w": 300, "h": 200}}
+Llm.set_text {"id": 4, "text": "Server"}
+Llm.set_prop {"ids": [2], "prop": "fill", "value": "none"}
+Llm.set_prop {"ids": [2], "prop": "dashed", "value": false}
+Llm.remove {"ids": [5]}
+Llm.describe
+> [*, *, "box 1 100,400 200x100 #000000: text 4 \"Server\"", "box 2 500,100 300x200 #11223380: no text", "arrow 3 #000000 kickback: box 1 \"Server\" -> box 2 label \"calls\""]
+
+# --- snapshots: a new one is a copy and is shown; the verbs work on the one shown
+Llm.new_snapshot
+Llm.status
+> {"snapshot": 2}
+Llm.remove {"ids": [3]}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\", 1 \"after\", 2 \"snapshot_2\" (current)", *, *, *]
+Llm.select_snapshot {"id": 0}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" (current), 1 \"after\", 2 \"snapshot_2\"", *, *, *, *]
+Llm.select_snapshot {"id": 7}
+! *
+
+# --- what dg reads: the file's text, and a snapshot's picture on a paper (any snapshot, not only the one shown). Neither changes anything
+Llm.file_text
+Llm.export_svg {"snapshot": 2, "paper": "#f2f2f2"}
+Llm.export_svg {"snapshot": 7, "paper": "#f2f2f2"}
+! *
+Llm.export_svg {"snapshot": 0, "paper": "white"}
+! *
+Llm.status
+> {"started": true, "path": "/home/someone/diagrams/two.json", "file_hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb", "dirty": true, "snapshot": 0, "page": {"w": 1600, "h": 900}}
+
+# --- refused, in Diagram's words: an id that is not in the snapshot shown
+Llm.move {"ids": [99], "dx": 1, "dy": 1}
+! *
+Llm.set_prop {"ids": [1], "prop": "label", "value": "x"}
+! *
+Llm.remove {"ids": []}
+! *

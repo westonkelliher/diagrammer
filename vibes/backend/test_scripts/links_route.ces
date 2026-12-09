@@ -1,0 +1,55 @@
+# Links.route (+4): the two ends of a straight arrow from one box to another, for a caller that names boxes and no coordinates.
+# Both ends are on the line through the middles of the two rects, each 4px outside its own box's outline, rounded to one decimal.
+
+# --- side by side: (100, 100, 200, 100) and (500, 100, 200, 100). The line through the middles is y 150; it leaves the first at x 300, enters the second at 500
+Links.route {"from": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 304, "y": 150}, {"x": 496, "y": 150}]
+# the other way round: p0 is always the end at <from>
+Links.route {"from": {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 496, "y": 150}, {"x": 304, "y": 150}]
+# one above the other: out through the bottom, in through the top
+Links.route {"from": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 3, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 200, "y": 204}, {"x": 200, "y": 396}]
+
+# --- at a slant: from (100, 400, 200, 100), middle (200, 450), to (500, 100, 200, 100), middle (600, 150). d = (0.8, -0.6).
+# A 200 x 100 rect is left after the smaller of 100 / 0.8 = 125 and 50 / 0.6 = 83.33: through its top, at 83.33. 4 further is 87.33: (200 + 69.87, 450 - 52.4)
+Links.route {"from": {"id": 3, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 269.9, "y": 397.6}, {"x": 530.1, "y": 202.4}]
+# two squares on a diagonal leave through their corners: 70.71 along it, and 4 more
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 300, "y": 300, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 102.8, "y": 102.8}, {"x": 297.2, "y": 297.2}]
+# a wide box to a tall one: (100, 100, 200, 100), middle (200, 150), to (500, 300, 100, 400), middle (550, 500). The first is left through its bottom, the second entered through its left side
+Links.route {"from": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 500, "y": 300, "w": 100, "h": 400, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 252.8, "y": 202.8}, {"x": 497.2, "y": 447.2}]
+# a box of no size is a point: the arrow starts 4 from it
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 100, "y": -50, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 4, "y": 0}, {"x": 96, "y": 0}]
+
+# --- the ends are within the reach of their own boxes: looked up, each is on its box (4 from the border)
+Links.box_at {"point": {"x": 304, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+Links.box_at {"point": {"x": 530.1, "y": 202.4}, "boxes": [{"id": 3, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 500, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 2
+
+# --- no room for an arrow. Two 100 x 100 boxes 8 apart: the ends would meet (L 108 is not more than 50 + 50 + 8)
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 108, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+# 9 apart: an arrow 1px long
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 109, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+> [{"x": 104, "y": 50}, {"x": 105, "y": 50}]
+# touching, overlapping, one inside the other, one middle for both, one box given twice
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 100, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 50, "y": 20, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 400, "h": 400, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 100, "y": 120, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+Links.route {"from": {"id": 1, "type": "box", "x": 0, "y": 0, "w": 400, "h": 400, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "box", "x": 150, "y": 150, "w": 100, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+Links.route {"from": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *
+# what is no whole box
+Links.route {"from": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "to": {"id": 2, "type": "text", "x": 500, "y": 100, "text": "hello", "color": "#000000", "size": 38, "bold": true}}
+! *
+Links.route {"from": {"x": 0, "y": 0, "w": 10, "h": 10}, "to": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}}
+! *

@@ -9,6 +9,7 @@
 // > 09-Dec-2026 limit is good
 // > 09-Dec-2026 the current reparenting behavior works quite well; the only change needed is the edge vs inside change.
 // claude: the reach (24px: it was 12, and an arrow that ended 15px from a box stayed free), the distance (straight, so the reach is round at a corner) and the tie (the topmost) are claude's
+// note: 09-Dec +4 (vibes/TODO_plus4_llm.md) route is spelled out: the first draft said "on the line between their centers, each 4px outside its box's edge" and no more
 // claude: his words settle that an end follows its box and that the line carries the ids. The rest is claude's (vibes/DESIGN_CALLS.md, lines): an end stays on its box when another box is put over it; a box that comes to lie under a free end takes it; where an end goes when its box is resized
 
 /**** Links ****/
@@ -39,7 +40,8 @@ interface _interface {
     /** +inc4: for an LLM, which names boxes and no coordinates **/
 
     route(from: Box, to: Box): Point[];
-    /* .returns: p0 and p3 of a straight line from <from> to <to>: on the line between their centers, each 4px outside its box's edge. For a caller that names two boxes and no coordinates (an LLM) */
-    /* .errors: <from> and <to> are one box; the boxes overlap so that no such line exists */
+    /* .returns: p0 and p3, in that order, of a straight arrow from <from> to <to>: both on the line through the middles of the two rects, p0 4px outside <from>'s outline and p3 4px outside <to>'s, each coordinate rounded to one decimal. For a caller that names two boxes and no coordinates (Doc.connect, for an LLM) */
+    /* .details: with c the middle of <from>'s rect, e the middle of <to>'s, L the distance between them and d = (e - c) / L: a rect is left, going from its middle along d, after t = the smaller of (w / 2) / |d.x| and (h / 2) / |d.y| (the one whose d is 0 is left out; a box of no size: 0). p0 = c + d x (t of <from> + 4), p3 = e - d x (t of <to> + 4). So each end is 4px or less from its own box's border, well within the reach, and the arrow's round tip just clears a box's stroke */
+    /* .errors: <from> or <to> is not a whole box; there is no room for the arrow: L is not more than t of <from> + t of <to> + 8 (the boxes overlap, touch, or are less than 8px apart along that line; two boxes with one middle; one box given twice) */
 
 }

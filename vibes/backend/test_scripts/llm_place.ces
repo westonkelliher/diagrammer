@@ -1,0 +1,93 @@
+# Llm.place_for (+4): where add_box and add_text put what is given no place. The places are x = 40, 60, 80 ... and y = 40, 60, 80 ...,
+# 40 inside the page (1600 x 900), tried row by row from the top; one is free when the rect, grown by 80 on every side, overlaps the bbox of no element.
+
+Llm.new_diagram
+# an empty page: the top left place
+Llm.place_for {"w": 200, "h": 100}
+> {"x": 40, "y": 40}
+Llm.place_for {"w": 0, "h": 0}
+> {"x": 40, "y": 40}
+# what does not fit 40 inside the page has no place: the widest is 1520, the highest 820
+Llm.place_for {"w": 1520, "h": 820}
+> {"x": 40, "y": 40}
+Llm.place_for {"w": 1521, "h": 100}
+> null
+Llm.place_for {"w": 200, "h": 821}
+> null
+# refused: what is no size
+Llm.place_for {"w": -1, "h": 100}
+! *
+Llm.place_for {"w": "200", "h": 100}
+! *
+
+# --- a box at (40, 40, 200, 100). The next 200 x 100 place in its row is 80 clear of it: x 320 (grown by 80 it starts at 240, where the box ends: touching is free)
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.elements
+> [{"id": 1, "type": "box", "x": 40, "y": 40, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+Llm.place_for {"w": 200, "h": 100}
+> {"x": 320, "y": 40}
+# a rect too wide for what is left of the row goes below: 80 under the box's bottom edge (140) is y 220
+Llm.place_for {"w": 1300, "h": 100}
+> {"x": 40, "y": 220}
+# it asks, it changes nothing
+Llm.status
+> {"dirty": true}
+Llm.elements
+> [*]
+
+# --- a row fills from the left: x 40, 320, 600, 880, 1160; a sixth would end at 1640, outside, and starts the next row
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.elements
+> [*, {"x": 320, "y": 40}, {"x": 600, "y": 40}, {"x": 880, "y": 40}, {"x": 1160, "y": 40}]
+Llm.add_box {"text": null, "at": null, "size": null}
+Llm.last_added
+> [6]
+Llm.elements
+> [*, *, *, *, *, {"id": 6, "type": "box", "x": 40, "y": 220, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# a gap is taken first: without the third box, x 600 is the first free place again
+Llm.remove {"ids": [3]}
+Llm.place_for {"w": 200, "h": 100}
+> {"x": 600, "y": 40}
+# but not by what does not fit it: between the boxes at 320 and 880 there are 360, and a 201 wide rect needs 361
+Llm.place_for {"w": 201, "h": 100}
+> {"x": 320, "y": 220}
+
+# --- every element counts, by its bbox: an arrow's is its curve and its head. From box 1 (40, 40) to box 6 (40, 220) it runs down x 140, from y 144 to 216
+Llm.connect {"from": 1, "to": 6, "label": null}
+Llm.place_for {"w": 20, "h": 20}
+> {"x": 600, "y": 40}
+Llm.remove {"ids": [2]}
+# with the box at 320 gone, the first place right of box 1 is still x 320 (80 clear of box 1's right edge, 240): the arrow is narrower than its boxes
+Llm.place_for {"w": 20, "h": 20}
+> {"x": 320, "y": 40}
+
+# --- not only boxes: a text alone on the page ("hello" at (40, 40), 89.8 wide) keeps its row clear for 80 beyond its right edge
+Llm.new_diagram
+Llm.add_text {"text": "hello", "at": {"x": 40, "y": 40}, "in_box": null}
+Llm.place_for {"w": 200, "h": 100}
+> {"x": 220, "y": 40}
+# an arrow alone: its two boxes removed, it lies from x 244 to 596 at y 90, both ends free. The first place in its row is 80 right of its head
+Llm.new_diagram
+Llm.add_box {"text": null, "at": {"x": 40, "y": 40}, "size": {"w": 200, "h": 100}}
+Llm.add_box {"text": null, "at": {"x": 600, "y": 40}, "size": {"w": 200, "h": 100}}
+Llm.connect {"from": 1, "to": 2, "label": null}
+Llm.remove {"ids": [1, 2]}
+Llm.describe
+> [*, *, "arrow 3 #000000: free end at 244,90 -> free end at 596,90"]
+Llm.place_for {"w": 200, "h": 100}
+> {"x": 680, "y": 40}
+
+# --- a page with no free place: null, and add_box and add_text say what to give
+Llm.new_diagram
+Llm.add_box {"text": null, "at": {"x": 0, "y": 0}, "size": {"w": 1600, "h": 900}}
+Llm.place_for {"w": 200, "h": 100}
+> null
+Llm.add_box {"text": null, "at": null, "size": null}
+! *no free place*give at*
+Llm.add_text {"text": "hello", "at": null, "in_box": null}
+! *no free place*give at*
+Llm.elements
+> [*]
