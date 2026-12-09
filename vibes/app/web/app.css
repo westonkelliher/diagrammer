@@ -91,6 +91,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .marquee { fill: var(--selectFill); stroke: var(--select); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .handle { fill: var(--handle); stroke: var(--select); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
 .handle.ctrl { fill: var(--select); }
+.handle.on { fill: var(--link); stroke: var(--link); }
+.link-target { fill: var(--linkFill); stroke: var(--link); stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .handle-guide { stroke: var(--select); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 .text-editor { position: absolute; margin: 0; padding: 0; border: none; outline: 1px dashed var(--select); outline-offset: 3px; background: transparent; resize: none; overflow: hidden;

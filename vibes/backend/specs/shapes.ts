@@ -2,7 +2,8 @@
 // note: not reviewed by weston. A port of v1: the numbers of a line's geometry that this spec does not give (the arrow head's points, the kickback arrow, which side a label without an offset is on) are v1's (vibes/prototype/web/js/render.js lineGeom, model.js labelAnchor, labelPos)
 // note: from v1's model.js and render.js (makeBox, makeText, makeLine, makeBrush, bbox, translate, labelAnchor, labelPos, lineGeom, simplify) and main.js (marqueeHits, the handle rules); the text widths replace v1's canvas measureText, which only a browser has
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): the element shapes were Elements', the text widths were the module TextMetrics, Hex was Color's. Color is now a pure helper file, modules/color.ts, described at Hex below
-// note: the core cut of full/specs/shapes.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
+// note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
+// note: cut from full/specs/shapes.ts by tools/cut_core.py: the core and +inc2. What is of another increment (marked +incN there) is left out
 
 /**** Shapes ****/
 /* .description: what an element is, where it is and what moving it gives: the shapes of the four element types (the datashapes below; label_off is v1's labelOff), bounding boxes, how wide text is, the geometry of a line (its path, arrow head, kickback arrow, label), and the rules of a move, a resize and a marquee. No state, ylds only: every proto takes elements and gives back numbers or new elements. Doc holds elements and changes them with it, Render draws with it, and the page bundles it to draw a drag in progress. Text is measured from a table of advance widths that is part of the module, not by a browser, so the backend, an LLM's export and the page all get the same box around the same text. The font is DM Sans in two weights, regular (400) and bold (700); its files are vendored under vibes/ (the page and the export load the same files), and the implementor generates the table from them: this spec names the font, the weights and the fallback rule (a character the table lacks counts as "n"), not the numbers. Kerning is left out: a width can be a few pixels off what the browser paints, which only shows in the box around a label. */
@@ -24,6 +25,8 @@ type Line = {
     kickback: boolean, dashed: boolean,
     label: string,              // "" is no label
     label_off: Point | null,    // the label's position from its anchor on the line; null: beside the line
+    from_box: ElementId | null, // the id of the box p0 is on, a box of the line's own snapshot; null: that end is free (specs/links.ts)
+    to_box: ElementId | null,   // the same for p3
 };
 type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
 type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (a color is a Hex; w, h, width, radius and size are not negative; a brush has at least one point)
@@ -55,6 +58,7 @@ interface _interface {
 
     moved(element: Element, dx: number, dy: number): Element;
     /* .returns: <element> shifted by <dx>, <dy>: every point of it. A line's label keeps its offset from the line */
+    /* .details: Shapes knows no boxes under a line's ends: moved and with_point give the line back with the from_box and to_box it came with. Doc keeps them right, with Links */
 
     with_point(line: Line, point: LinePoint, to: Point): Line;
     /* .returns: <line> with <point> at <to>. An end takes its control point along by the same shift: p0 carries c1, p3 carries c2. A control point moves alone */

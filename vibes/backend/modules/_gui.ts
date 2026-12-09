@@ -225,7 +225,7 @@ export const _module: _interface = {
         return answer()
     },
     /* .endpoint */
-    /* .effect: state.color becomes the palette's color at <index>; it answers. Since +inc1, when elements are selected they get that color too (one step, as set_prop) */
+    /* .effect: state.color becomes the palette's color at <index>; it answers */
     /* .errors: if the vsj does not allow the event; no color at <index> */
 
     /** selecting: one undo step when the selection changes, none when it does not **/

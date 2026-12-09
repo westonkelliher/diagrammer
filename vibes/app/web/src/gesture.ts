@@ -2,8 +2,11 @@
 // note: not reviewed by weston. What a gesture in progress comes to: pure functions of the vsj and the guiState.
 // draw.ts lays their result over the vsj's elements, and main.ts sends the same numbers when the gesture ends,
 // so what is let go of is what was on screen. The rules are v1's (prototype main.js: pointermove, applyGrab).
-import { Shapes, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
-import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, Point, Rect } from "./backend.ts"
+// Lines know their boxes (backend specs/links.ts): the lines on a box that is dragged, grabbed or resized are
+// shown following it, composed with Links as Doc.move and Doc.resize_box compose it, and an end that is being
+// placed is shown on the box it would land on. Which end is on which box stays the backend's: nothing is kept here.
+import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
+import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
 
 // the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/doc.ts next_id)
@@ -72,6 +75,44 @@ export function is_line_point(handle: string): handle is LinePoint {
     return handle === "p0" || handle === "c1" || handle === "c2" || handle === "p3"
 }
 
+export function is_line_end(handle: string): handle is LineEnd {
+    return handle === "p0" || handle === "p3"
+}
+
+// the boxes of the vsj's canvas, in order (the topmost last): what Links looks an end up among
+function boxes_of(vsj: Vsj): Box[] {
+    const boxes: Box[] = []
+    for (const id of vsj.canvas.order) {
+        const el = vsj.canvas.elements[id]
+        if (el !== undefined && el.type === "box") boxes.push(el)
+    }
+    return boxes
+}
+
+// the boxes that the ends being placed would land on (Links.box_at), each once: both ends of a line being drawn,
+// the end whose handle is being dragged. [] when no end is being placed, or it is over no box
+export function landing_boxes(vsj: Vsj, gui: GuiState): ElementId[] {
+    const drag = gui.drag
+    if (drag === null || !drag.moved) return []
+    const points: Point[] = []
+    if (drag.kind === "line") {
+        points.push(drag.start, drag.now)
+    } else if (drag.kind === "handle" && drag.id !== null && is_line_end(drag.handle)) {
+        const el = vsj.canvas.elements[drag.id]
+        if (el !== undefined && el.type === "line") {
+            const d = drag_delta(drag)
+            points.push(dragged_point(el, drag.handle, d.dx, d.dy))
+        }
+    }
+    const boxes = boxes_of(vsj)
+    const out: ElementId[] = []
+    for (const point of points) {
+        const id = val_of(Links.box_at({ point, boxes }))
+        if (id !== null && !out.includes(id)) out.push(id)
+    }
+    return out
+}
+
 // the element that a drag with the box, line or brush tool is drawing; null when there is none to show yet
 function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
     const color = vsj.palette.current
@@ -80,7 +121,11 @@ function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
         return { id: NEW_ID, type: "box", x: r.x, y: r.y, w: r.w, h: r.h, color, width: DRAW_WIDTH, fill: "none", radius: BOX_RADIUS, dashed: false }
     } else if (drag.kind === "line" && drag.moved) {
         const curve = val_of(Shapes.straight({ p0: drag.start, p3: drag.now }))
-        return { id: NEW_ID, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3, color, width: DRAW_WIDTH, kickback: false, dashed: false, label: "", label_off: null }
+        const line: Line = {
+            id: NEW_ID, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3, color, width: DRAW_WIDTH,
+            kickback: false, dashed: false, label: "", label_off: null, from_box: null, to_box: null,
+        }
+        return val_of(Links.linked({ line, afresh: ["p0", "p3"], boxes: boxes_of(vsj) }))
     } else if (drag.kind === "brush" && drag.points.length > 0) {
         return { id: NEW_ID, type: "brush", points: drag.points, color, width: DRAW_WIDTH }
     } else {
@@ -89,7 +134,8 @@ function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
 }
 
 // the elements of the canvas, in order, with the gesture in progress laid over them: the moved ones moved, the
-// resized one resized, the one being drawn last. This is what the canvas shows; the vsj itself is never changed
+// resized one resized, the lines on a moved or resized box following it, the one being drawn last. This is what
+// the canvas shows; the vsj itself is never changed
 export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
     const drag = gui.drag
     let moving: ElementId[] = []
@@ -108,9 +154,11 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
     }
 
     const out: DgElement[] = []
+    const changes: BoxChange[] = []   // the boxes the gesture moves or resizes
     for (const id of vsj.canvas.order) {
-        let el = vsj.canvas.elements[id]
-        if (el === undefined) continue
+        const was = vsj.canvas.elements[id]
+        if (was === undefined) continue
+        let el = was
         if (moving.includes(id)) {
             el = val_of(Shapes.moved({ element: el, dx, dy }))
         } else if (drag !== null && drag.kind === "handle" && drag.id === id) {
@@ -120,9 +168,25 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
                 el = { ...el, x: r.x, y: r.y, w: r.w, h: r.h }
             } else if (el.type === "line" && is_line_point(drag.handle)) {
                 el = val_of(Shapes.with_point({ line: el, point: drag.handle, to: dragged_point(el, drag.handle, d.dx, d.dy) }))
+                // an end that is being placed is on the box it would be let go on (Doc.set_line_point)
+                if (is_line_end(drag.handle)) el = val_of(Links.linked({ line: el, afresh: [drag.handle], boxes: boxes_of(vsj) }))
             }
         }
+        if (was.type === "box" && el.type === "box" && el !== was) {
+            changes.push({ id, before: { x: was.x, y: was.y, w: was.w, h: was.h }, after: { x: el.x, y: el.y, w: el.w, h: el.h } })
+        }
         out.push(el)
+    }
+    if (changes.length > 0) {
+        // the lines that are not moved themselves follow the boxes that are (Doc.move, Doc.resize_box)
+        const lines: Line[] = []
+        for (const el of out) {
+            if (el.type === "line" && !moving.includes(el.id)) lines.push(el)
+        }
+        const followed = val_of(Links.followed({ lines, changes }))
+        for (const line of followed) {
+            out[out.findIndex(el => el.id === line.id)] = line
+        }
     }
     if (drag !== null) {
         const drawn = drawn_element(vsj, drag)

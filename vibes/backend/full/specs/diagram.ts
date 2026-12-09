@@ -6,9 +6,11 @@
 // > 04-Dec-2026 [proc2 RULINGS.md] […] this means a replay fails if you are trying to replay the wrong file, and therefore we are still guaranteed to replay deterministically if we have the fixture […]
 // claude: his words do not say who reads the file and checks the hash, or what a mismatch gives. claude's calls: the hash is sha256, and a mismatch is a BugNotif (vibes/DESIGN_CALLS.md)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a fixture was the module Fixture (one yld); it is now a pure helper file, modules/fixture.ts, described under "the fixture helper" below
+// note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
 
 /**** Diagram ****/
 /* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through the fixture helper (below), the one place of the backend that does, the wrapper of node's fs and crypto; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
+// +inc2: lines know their boxes (specs/links.ts), and Doc keeps them right inside its verbs: a line that follows a box, or an end that a box takes or lets go, changes in the same step as the verb that did it. So one undo puts the box and its lines back together, links included (a Step is the whole document). A label counts what the verb named, not the lines that followed: a box moved with three arrows on it is "move 1 element". Nothing of this is a step of its own, and no step is recorded for a link alone
 import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke } from "./shapes.js";
 import { type SnapshotId, type SnapshotInfo, type DocState } from "./doc.js";
@@ -54,7 +56,8 @@ interface _interface {
 
     load_diagram(diagram_fixture: Path, hash: Sha256);
     /* .effect: the document becomes the diagram in the file <diagram_fixture>, read as though its JSON had been passed in (the fixture helper, Format.decode), with nothing selected; a new history starts from it; path becomes <diagram_fixture>; it is not dirty */
-    /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/. Since +inc2 the lines' boxes are looked up after the load (Doc.relink_all) */
+    /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/ */
+    /* .details: after Doc.set_state the free ends of every snapshot's lines are looked up (Doc.link_free_ends), before the history starts: a version 1 file and a file the core wrote get their from_box and to_box here, a file written since loads as it was saved. Either way it is not dirty: the file gets the two keys when it is next saved */   // +inc2
     /* .errors: what the fixture helper refuses (no such file, the hash of another content, not JSON), in its words; fixture_problem(<diagram_fixture>, <hash>) is not null */
 
     fixture_problem(diagram_fixture: Path, hash: Sha256): string | null;
@@ -128,7 +131,8 @@ interface _interface {
 
     select_snapshot(id: SnapshotId);
     /* .effect: <id> becomes the snapshot shown and edited (Doc.select_snapshot) and nothing is selected; recorded as "show snapshot". When <id> is already shown nothing changes and nothing is recorded */
-    /* .details: a step because the selection belongs to the snapshot shown: with it every Step is a document, the snapshot shown and a selection in it, and undo only ever puts a whole Step back. Since +inc1 a show right after a show is one step (History.record_over), so flipping through the row is one undo */
+    /* .details: a step because the selection belongs to the snapshot shown: with it every Step is a document, the snapshot shown and a selection in it, and undo only ever puts a whole Step back */
+    // +inc1: a show right after a show is one step (History.record_over), so flipping through the row is one undo
     /* .errors: no snapshot <id> */
 
     /** history **/
@@ -148,7 +152,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** +inc1: properties, labels, copies, palette, snapshot rename and delete, recovery **/
+    /** +inc1 (dropped): properties, labels, copies, palette, snapshot rename and delete, recovery **/
 
     set_prop(ids: ElementId[], prop: PropName, value: PropValue);
     /* .effect: Doc.set_prop; recorded as "set <prop>" */

@@ -3,15 +3,19 @@
 // the page's script when it is built (web/build.sh), so the canvas and a gesture in progress are drawn by the code
 // the backend draws thumbnails with (and later exports with), and drawing never calls the backend.
 // Render and Shapes bring Bezier (Shapes' child), the text width table and the color helper with them.
+// Links (which box a line's end is on, where an end follows its box to) is here so that a box being dragged takes
+// its arrows along, and the box an end would land on is known, by the rule Doc will apply when the gesture ends.
 import { _module as Render } from "../../../backend/modules/_render.ts"
 import { _module as Shapes } from "../../../backend/modules/_shapes.ts"
+import { _module as Links } from "../../../backend/modules/_links.ts"
 // what a new element starts with: the same constants Doc adds with
 import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS } from "../../../backend/modules/checks.ts"
 
-export { Render, Shapes, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS }
+export { Render, Shapes, Links, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS }
 
 export type { Vsj, JsonPatch, JsonPatchOp, DiagramFileInfo, Tool } from "../../../backend/modules/_vsj.ts"
 export type { Element as DgElement, ElementId, Box, Line, Text, Brush, Stroke, LinePoint } from "../../../backend/modules/_shapes.ts"
+export type { LineEnd, BoxChange } from "../../../backend/modules/_links.ts"
 export type { SnapshotId } from "../../../backend/modules/_doc.ts"
 export type { Point, Rect } from "../../../backend/modules/_bezier.ts"
 export type { SelectMode } from "../../../backend/modules/_selection.ts"

@@ -4,6 +4,9 @@
 // writes version 2 and reads versions 1 and 2 (version 1 is what vibes/prototype writes). A file
 // that is not a diagram is not a bug: problem says why in words. What it calls a diagram is a
 // document Doc.set_state takes (checks.ts: state_problem).
+// A line's from_box and to_box are written as they are. Read, one that names no box of the line's
+// own snapshot is null (so is every one of a version 1 file): Format looks nothing up, Doc does
+// (link_free_ends) after the load.
 import { type YldResult, ok, err, isObj, isStr, isCount, isPoint } from "./_util.ts"
 import {
     DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, DEFAULT_COLOR, PAGE_W, PAGE_H, NEW_PALETTE,
@@ -59,6 +62,9 @@ function upgraded_v1(el: Record<string, any>): { el: Record<string, any> } | { p
     const out: Record<string, any> = { ...el }
     if (out.type !== "line") return { el: out }
     if (out.label_off === undefined && out.labelOff !== undefined) out.label_off = out.labelOff
+    // what v1 wrote when it saved is dropped: every end is looked up after the load
+    out.from_box = null
+    out.to_box = null
     if (out.m !== undefined && out.m !== null) {
         // v1's own upgradeLine (vibes/prototype/web/js/model.js): p0 c1 c2 m | m c3 c4 p3 was a
         // split at the middle, and this is its inverse, so the end tangents are kept
@@ -91,6 +97,8 @@ function with_defaults(el: Record<string, any>): Record<string, any> {
         if (out.dashed === undefined) out.dashed = false
         if (out.label === undefined) out.label = ""
         if (out.label_off === undefined) out.label_off = null
+        if (out.from_box === undefined) out.from_box = null
+        if (out.to_box === undefined) out.to_box = null
     } else if (out.type === "brush") {
         if (out.width === undefined) out.width = DRAW_WIDTH
     }
@@ -135,6 +143,11 @@ function read(file: unknown): Reading {
             id = snap.id
         }
         if (order.includes(id)) return { problem: `the snapshot id ${id} is used twice` }
+        // the ids of this snapshot's boxes: what a line's from_box and to_box may name
+        const boxes: unknown[] = []
+        for (const el of snap.elements) {
+            if (isObj(el) && el.type === "box") boxes.push(el.id)
+        }
         const elements: Element[] = []
         for (let e = 0; e < snap.elements.length; e++) {
             let el = snap.elements[e]
@@ -145,10 +158,15 @@ function read(file: unknown): Reading {
                 el = up.el
             }
             el = with_defaults(el)
+            if (el.type === "line") {
+                // an end that names no box of its own snapshot is read as free
+                if (!boxes.includes(el.from_box)) el.from_box = null
+                if (!boxes.includes(el.to_box)) el.to_box = null
+            }
             const problem = element_problem(el)
             if (problem !== null) return { problem: `snapshot ${s}, element ${e}: ${problem}` }
             if (el.id > largest_id) largest_id = el.id
-            // from_box, to_box and whatever else is no field of the type are dropped here
+            // whatever is no field of the type is dropped here
             elements.push(canon_element(el as Element))
         }
         order.push(id)

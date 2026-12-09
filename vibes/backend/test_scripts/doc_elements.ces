@@ -37,7 +37,7 @@ Doc.move {"ids": [1, 2], "dx": 10, "dy": -5}
 Doc.elements
 > [{"id": 1, "type": "box", "x": 110, "y": 95, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "line", "p0": {"x": 10, "y": -5}, "c1": {"x": 110, "y": 45}, "c2": {"x": 210, "y": 95}, "p3": {"x": 310, "y": 145}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, {"id": 3, "x": 120, "y": 300}, {"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}]
 
-# resize_box gives the box a rect
+# resize_box gives the box a rect (+2: the line's p3 was on the box's right edge, half way down: it is there still, at 50, 30)
 Doc.resize_box {"id": 1, "rect": {"x": 0, "y": 0, "w": 50, "h": 60}}
 Doc.elements
 > [{"id": 1, "type": "box", "x": 0, "y": 0, "w": 50, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, ...]
@@ -46,7 +46,7 @@ Doc.elements
 Doc.set_line_point {"id": 2, "point": "p0", "to": {"x": 0, "y": 0}}
 Doc.set_line_point {"id": 2, "point": "c2", "to": {"x": 7, "y": 8}}
 Doc.elements
-> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 7, "y": 8}, "p3": {"x": 310, "y": 145}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}, ...]
+> [*, {"id": 2, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 7, "y": 8}, "p3": {"x": 50, "y": 30}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 1}, ...]
 
 # set_text changes the text
 Doc.set_text {"id": 3, "text": "world"}

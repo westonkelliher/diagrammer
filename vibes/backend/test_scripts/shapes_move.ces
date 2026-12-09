@@ -13,18 +13,18 @@ Shapes.moved {"element": {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi",
 Shapes.moved {"element": {"id": 3, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#000000", "width": 6}, "dx": 10, "dy": 20}
 > {"id": 3, "type": "brush", "points": [[11, 22], [13, 24]], "color": "#000000", "width": 6}
 # all four points of a line; its label keeps its offset from the line
-Shapes.moved {"element": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}, "dx": 10, "dy": 20}
-> {"id": 1, "type": "line", "p0": {"x": 10, "y": 20}, "c1": {"x": 110, "y": 70}, "c2": {"x": 210, "y": 120}, "p3": {"x": 310, "y": 170}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}
+Shapes.moved {"element": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}, "dx": 10, "dy": 20}
+> {"id": 1, "type": "line", "p0": {"x": 10, "y": 20}, "c1": {"x": 110, "y": 70}, "c2": {"x": 210, "y": 120}, "p3": {"x": 310, "y": 170}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}
 
 # with_point: an end takes its control point along by the same shift
-Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}, "point": "p0", "to": {"x": 30, "y": 60}}
+Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}, "point": "p0", "to": {"x": 30, "y": 60}}
 > {"p0": {"x": 30, "y": 60}, "c1": {"x": 130, "y": 110}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "id": 1, "label": "calls"}
-Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}, "point": "p3", "to": {"x": 310, "y": 140}}
+Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}, "point": "p3", "to": {"x": 310, "y": 140}}
 > {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 210, "y": 90}, "p3": {"x": 310, "y": 140}}
 # a control point moves alone
-Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}, "point": "c1", "to": {"x": 5, "y": 5}}
+Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}, "point": "c1", "to": {"x": 5, "y": 5}}
 > {"p0": {"x": 0, "y": 0}, "c1": {"x": 5, "y": 5}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}}
-Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}, "point": "c2", "to": {"x": 5, "y": 5}}
+Shapes.with_point {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}, "point": "c2", "to": {"x": 5, "y": 5}}
 > {"p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 5, "y": 5}, "p3": {"x": 300, "y": 150}}
 
 # rect_of: any two opposite corners, never a negative size

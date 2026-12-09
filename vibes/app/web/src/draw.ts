@@ -10,7 +10,7 @@ import type { Vsj, DgElement, DiagramFileInfo } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { shown_elements, marquee_rect, NEW_ID } from "./gesture.ts"
+import { shown_elements, landing_boxes, marquee_rect, NEW_ID } from "./gesture.ts"
 import { descriptions } from "./commands.ts"
 
 function part(id: string): HTMLElement {
@@ -151,10 +151,17 @@ function draw_tools(vsj: Vsj) {
 }
 
 // -- canvas -- //
-// what the application lays over the diagram: a dashed box round each selected element, the handles of one
-// selected box or line, the marquee. <elements> are the shown ones, so all of it follows a drag
+// what the application lays over the diagram: an outline round the box an end that is being placed would land
+// on, a dashed box round each selected element, the handles of one selected box or line (the handle of an end
+// that is on a box is filled: class on), the marquee. <elements> are the shown ones, so all of it follows a drag
 function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
     let out = ""
+    const landing = landing_boxes(vsj, gui)
+    for (const el of elements) {
+        if (el.type !== "box" || !landing.includes(el.id)) continue
+        const pad = el.width / 2 + 5
+        out += `<rect class="link-target" data-id="${el.id}" x="${el.x - pad}" y="${el.y - pad}" width="${el.w + pad * 2}" height="${el.h + pad * 2}" rx="${el.radius + pad}"/>`
+    }
     const selected: DgElement[] = []
     for (const el of elements) {
         if (!vsj.canvas.selected.includes(el.id)) continue
@@ -178,8 +185,12 @@ function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
             out += `<line class="handle-guide" x1="${el.p3.x}" y1="${el.p3.y}" x2="${el.c2.x}" y2="${el.c2.y}"/>`
             out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c1" cx="${el.c1.x}" cy="${el.c1.y}" r="6"/>`
             out += `<circle class="handle ctrl" data-id="${el.id}" data-handle="c2" cx="${el.c2.x}" cy="${el.c2.y}" r="6"/>`
-            out += `<circle class="handle" data-id="${el.id}" data-handle="p0" cx="${el.p0.x}" cy="${el.p0.y}" r="7"/>`
-            out += `<circle class="handle" data-id="${el.id}" data-handle="p3" cx="${el.p3.x}" cy="${el.p3.y}" r="7"/>`
+            let p0_cls = "handle"
+            if (el.from_box !== null) p0_cls += " on"
+            let p3_cls = "handle"
+            if (el.to_box !== null) p3_cls += " on"
+            out += `<circle class="${p0_cls}" data-id="${el.id}" data-handle="p0" cx="${el.p0.x}" cy="${el.p0.y}" r="7"/>`
+            out += `<circle class="${p3_cls}" data-id="${el.id}" data-handle="p3" cx="${el.p3.x}" cy="${el.p3.y}" r="7"/>`
         } else if (el.type === "box") {
             const corners: [string, number, number][] = [["nw", el.x, el.y], ["ne", el.x + el.w, el.y], ["sw", el.x, el.y + el.h], ["se", el.x + el.w, el.y + el.h]]
             for (const [handle, x, y] of corners) {

@@ -1,6 +1,7 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. diagrammer v2 end to end: the real page in headless chrome, driven with real mouse
 // and key events; after each step the DOM and the backend's state (asked of the server) are checked.
+// The last part is +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized).
 // run.sh starts the server on a scratch diagrams directory and stops it. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node e2e.mjs <url> <diagrams dir>      the dir holds egstagram.json, a copy of a v1 file
 import fs from "node:fs"
@@ -529,6 +530,103 @@ await idle(page)
     const s = await state()
     same("reload: the same file, elements and selection", [before.file.name, before.canvas.order, before.canvas.selected], [s.file.name, s.canvas.order, s.canvas.selected])
     same("reload: the page shows them", [before.canvas.order.length, before.canvas.selected.length > 0], [await count("#diagram g.el:not(.lbl)"), (await count("#overlay .sel-box")) > 0])
+}
+
+// ---- lines know their boxes (+2): an arrow's ends are on boxes and follow them; the page shows it while the gesture lasts
+{
+    // the numbers of a drawn line's path: p0, c1, c2, p3
+    const drawn = async (id) => (await page.locator(`#diagram g.el[data-id="${id}"] path`).first().getAttribute("d")).match(/-?[0-9.]+/g).map(Number)
+    const targets = () => page.locator("#overlay .link-target").evaluateAll(els => els.map(el => el.getAttribute("data-id")))
+    const line_of = async () => (await state()).canvas.elements[3]
+
+    await key(page, "Alt+n")
+    same("links: a new diagram", [[], false], [(await state()).canvas.order, (await state()).file.dirty])
+    await key(page, "r")
+    await drag(page, [[200, 200], [350, 300], [500, 400]])    // box 1: 200, 200, 300 x 200
+    await key(page, "r")
+    await drag(page, [[900, 200], [1050, 300], [1200, 400]])  // box 2: 900, 200, 300 x 200
+
+    // drawing a line from box to box: the box an end would land on is outlined
+    await key(page, "l")
+    await press_and_drag(page, [[500, 300], [600, 300], [700, 300]])
+    same("line tool, mid drag from a box: the box under its start is outlined, the backend has no line", [["1"], 2], [await targets(), (await state()).canvas.order.length])
+    await move_to(page, 900, 300)
+    same("line tool, the mouse over the second box: both are outlined", ["1", "2"], await targets())
+    await page.mouse.up()
+    await idle(page)
+    {
+        const line = await line_of()
+        same("line from box to box: it is on both", [1, 2, [3]], [line.from_box, line.to_box, (await state()).canvas.selected])
+        same("line on two boxes: both end handles are filled, no outline is left", [2, 0], [await count("#overlay circle.handle.on"), await count("#overlay .link-target")])
+    }
+
+    // a box dragged takes its arrow along, on the page before the backend has heard of it
+    await click_at(page, 200, 300)   // box 1, by its left edge
+    await press_and_drag(page, [[200, 300], [200, 380], [200, 450]])
+    {
+        const line = await line_of()
+        near("box mid drag: the backend's line is as it was", [500, 300, 633.3, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y])
+        near("box mid drag: the canvas shows the line's end and its control point following, the other end staying", [500, 450, 633.3, 450, 766.7, 300, 900, 300], await drawn(3))
+    }
+    await page.mouse.up()
+    await idle(page)
+    {
+        const s = await state()
+        const line = s.canvas.elements[3]
+        near("box let go: the backend's line followed", [500, 450, 633.3, 450, 766.7, 300, 900, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.p3.x, line.p3.y])
+        same("box let go: the line is on its boxes still, one step named by the box", [1, 2, "undo: move 1 element"], [line.from_box, line.to_box, await page.locator("#undo").getAttribute("title")])
+        near("box let go: the canvas shows what the backend has", [500, 450, 633.3, 450, 766.7, 300, 900, 300], await drawn(3))
+    }
+    await key(page, "Control+z")
+    {
+        const s = await state()
+        near("one undo: the box and the line are back", [200, 500, 300], [s.canvas.elements[1].y, s.canvas.elements[3].p0.x, s.canvas.elements[3].p0.y])
+    }
+    await key(page, "Control+Shift+z")
+
+    // a grab does the same
+    await move_to(page, 600, 600)
+    await key(page, "g")
+    await move_to(page, 600, 500)
+    near("box grabbed: the canvas shows the line following", [500, 350, 633.3, 350], (await drawn(3)).slice(0, 4))
+    near("box grabbed: the backend's line is as it was", [500, 450], [(await line_of()).p0.x, (await line_of()).p0.y])
+    await key(page, "Enter")
+    near("grab confirmed: the backend's line followed", [500, 350, 633.3, 350], [(await line_of()).p0.x, (await line_of()).p0.y, (await line_of()).c1.x, (await line_of()).c1.y])
+
+    // a resize: the end keeps its place along the edge (box 1 is at 200, 250, 300 x 200; the end is half way down its right edge)
+    await press_and_drag(page, [[500, 450], [550, 500], [600, 550]])
+    near("box resized, mid drag: the canvas shows the end half way down the new right edge", [600, 400, 733.3, 400], (await drawn(3)).slice(0, 4))
+    near("box resized, mid drag: the backend's line is as it was", [500, 350], [(await line_of()).p0.x, (await line_of()).p0.y])
+    await page.mouse.up()
+    await idle(page)
+    {
+        const line = await line_of()
+        near("box resized: the backend's line followed", [600, 400, 733.3, 400, 900, 300], [line.p0.x, line.p0.y, line.c1.x, line.c1.y, line.p3.x, line.p3.y])
+        same("box resized: on its boxes still, one step", [1, 2, "undo: resize box"], [line.from_box, line.to_box, await page.locator("#undo").getAttribute("title")])
+    }
+
+    // an end handle: let go off its box it is free, let go on a box it is on it; the page shows which before it is let go
+    await click_at(page, 750, 350)   // the line's middle
+    same("the line is selected, both end handles filled", [[3], 2], [(await state()).canvas.selected, await count("#overlay circle.handle.on")])
+    await press_and_drag(page, [[600, 400], [630, 500], [650, 620]])
+    same("end handle mid drag, off every box: no outline, that handle is not filled, the backend's end is on its box", [[], 1, 1],
+        [await targets(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
+    await page.mouse.up()
+    await idle(page)
+    same("end let go off its box: free; the other end is not touched", [null, 2, 1], [(await line_of()).from_box, (await line_of()).to_box, await count("#overlay circle.handle.on")])
+    await press_and_drag(page, [[650, 620], [800, 500], [1000, 400]])
+    same("end handle mid drag, over box 2: it is outlined and the handle is filled, the backend's end is free", [["2"], 2, null],
+        [await targets(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
+    await page.mouse.up()
+    await idle(page)
+    same("end let go on box 2: on it", [2, 2, 0], [(await line_of()).from_box, (await line_of()).to_box, await count("#overlay .link-target")])
+
+    // the box deleted: the line stays, its ends free; undone, they are on it again
+    await click_at(page, 1200, 300)   // box 2, by its right edge
+    await key(page, "x")
+    same("box deleted: the line stays, both its ends free", [[1, 3], null, null], [(await state()).canvas.order, (await line_of()).from_box, (await line_of()).to_box])
+    await key(page, "Control+z")
+    same("undone: the box is back and the line is on it", [[1, 2, 3], 2, 2], [(await state()).canvas.order, (await line_of()).from_box, (await line_of()).to_box])
 }
 
 same("no page error and no console error", [], errors)

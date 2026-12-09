@@ -2,7 +2,8 @@
 created: 2026-12-09
 last_edited: 2026-12-09
 author: claude
-note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Nothing is built. Picture: design/index.html
+note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Picture: design/index.html
+note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2_links.md)
 ---
 # v2 design calls
 
@@ -10,6 +11,7 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 - 1 arrows follow their boxes. 2 plain TS page, no fsj, no frontend CE. 3 guiState is any gesture in progress.
 - 4 selection is NOT kept out of undo: it is recorded with each step. 5 explicit Save plus a recovery file.
 - Render stays in the backend so Llm can export; the page has its own bundled copy (build time, no call).
+- 09-Dec: the reduction to 10 modules is approved. **+1 (v1 parity) is dropped**: "we don't need v1 parity". What below says "+1" is not planned.
 
 ## modules (backend/specs = the core, backend/full/specs = everything, `+incN` marks what comes later)
 - Two sibling surfaces, Gui (the page) and Llm (ce), over one Diagram; neither is named Driver.
@@ -26,9 +28,16 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 - Never undone: tool, color in hand, clipboard, file path, load, save.
 - Selecting and showing do not make the file dirty: the document has a revision; dirty = it is not the saved one.
 
-## lines
-- from_box / to_box live on the line and in the file: the topmost box whose rect, grown 12px, holds the end (v1's rule).
-- An end on a box follows it when the box moves or resizes; a free end stays free.
+## lines (+2; weston's: arrows follow their boxes, lines carry from_box / to_box; the rest is claude's)
+- from_box / to_box live on the line and in the file. Looking an end up: the topmost box whose rect, grown 12px, holds it (v1's rule; the smallest such box would suit a frame drawn round finished boxes better: one yld, `Links.box_at`, if weston wants it).
+- The link is kept, not worked out again each time: an end is looked up when the user puts it somewhere (line drawn, end let go, line moved without that box). So a box put over an end that is on another box does not take it.
+- A free end never lies on a box: a box drawn, moved or resized over it takes it; the box deleted, the end is on what is still under it, or free. So what the file says is what the picture shows.
+- Following: a move shifts the end and its control point; a resize keeps its place along the edge (in proportion within the box, the same distance outside it).
+- A line moved together with its box stays on it; moved without it, that end is looked up where it lands.
+- The lines that followed are part of the box's step: one undo, one revision; the label counts what was named ("move 1 element").
+- A snapshot's lines name that snapshot's boxes; a copied snapshot keeps them.
+- No new Gui event and no change of the vsj's shape. The page bundles Links: a dragged box takes its arrows along, the box an end would land on is outlined, the handle of an end on a box is filled.
+- The file stays version 2, with two more keys on a line. A v1 file and a file the core saved have every end looked up on load; a file saved since loads as saved; a from_box / to_box that names no box of its snapshot is read as free. A load is never dirty.
 - `file` is a field of the line; shift-click its label or `o` opens it: Gui.open_pointed_file sends, external.ts spawns gnome-terminal + tmux + emacs -nw.
 
 ## drawing (coordinator's rulings, 09-Dec)

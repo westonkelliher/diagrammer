@@ -1,7 +1,7 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. A port of v1: what this spec does not say about the markup (halo widths, dash pattern, tint opacity, the arrow head, the kickback arrow, the label and its connector) is as vibes/prototype/web/js/render.js and model.js draw it. Tests pin structure (layer order, data-id groups, which parts are there), not exact strings
 // note: from v1's render.js; the idea of a pure module that builds the whole svg is ~/dev/vibes/propeller specs/prop_render.ts
-// note: the core cut of full/specs/render.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
+// note: cut from full/specs/render.ts by tools/cut_core.py: the core and +inc2. What is of another increment (marked +incN there) is left out
 
 /**** Render ****/
 /* .description: elements to SVG markup. No state, no DOM, ylds only. The one drawing code of the diagram: the backend uses it for the snapshot thumbnails and the export, the page has its own copy, built into its script (bundled at build time: the page never calls the backend to draw), and draws the canvas with it (the vsj's elements with the drag in progress laid over them), so what is exported is what is on screen. Layers, bottom to top: boxes, brush strokes, lines, line labels, text; within a layer, in the order given. Every stroke has an edge in the paper's color so it looks to pass over what is under it: all round a box and a text, along the length of a line but not at its ends. A color's alpha fades the whole element as one: it is painted in the color without its alpha byte, at the opacity of that byte (the color helper's split_alpha: specs/shapes.ts, at Hex). */

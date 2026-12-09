@@ -185,10 +185,14 @@ export const _module: _interface = {
         if (isErr(state)) return state
         const set = Doc.set_state({ state: val(state) })
         if (isErr(set)) return set
+        // before the history starts: the free ends are on their boxes in its first step, and a load is not dirty
+        const linked = Doc.link_free_ends(null)
+        if (isErr(linked)) return linked
         return start(args.diagram_fixture)
     },
     /* .effect: the document becomes the diagram in the file <diagram_fixture>, read as though its JSON had been passed in (the fixture helper, Format.decode), with nothing selected; a new history starts from it; path becomes <diagram_fixture>; it is not dirty */
-    /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/. Since +inc2 the lines' boxes are looked up after the load (Doc.relink_all) */
+    /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/ */
+    /* .details: after Doc.set_state the free ends of every snapshot's lines are looked up (Doc.link_free_ends), before the history starts: a version 1 file and a file the core wrote get their from_box and to_box here, a file written since loads as it was saved. Either way it is not dirty: the file gets the two keys when it is next saved */
     /* .errors: what the fixture helper refuses (no such file, the hash of another content, not JSON), in its words; fixture_problem(<diagram_fixture>, <hash>) is not null */
 
     fixture_problem(args: { diagram_fixture: Path, hash: Sha256 }): YldResult<string | null> {
@@ -435,7 +439,7 @@ export const _module: _interface = {
         return History.record({ state: val(step), label: "show snapshot" })
     },
     /* .effect: <id> becomes the snapshot shown and edited (Doc.select_snapshot) and nothing is selected; recorded as "show snapshot". When <id> is already shown nothing changes and nothing is recorded */
-    /* .details: a step because the selection belongs to the snapshot shown: with it every Step is a document, the snapshot shown and a selection in it, and undo only ever puts a whole Step back. Since +inc1 a show right after a show is one step (History.record_over), so flipping through the row is one undo */
+    /* .details: a step because the selection belongs to the snapshot shown: with it every Step is a document, the snapshot shown and a selection in it, and undo only ever puts a whole Step back */
     /* .errors: no snapshot <id> */
 
     /** history **/

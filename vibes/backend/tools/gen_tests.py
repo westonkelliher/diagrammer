@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for the core of diagrammer v2.
+# gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core and +2 (lines know their boxes).
+# 09-Dec +2 (vibes/TODO_plus2_links.md): the scripts of +2 are at the end ("+2" below). Of the core's 44 scripts 11 changed, and only where the
+# spec did: a line that is an argument is a whole line now (whole(): from_box, to_box), and where a line was on a box it follows it.
+# fixtures/two_snapshots.json is kept byte for byte as the core wrote it (no from_box, to_box): it is the old file that must still open.
 # 09-Dec fewer modules (vibes/TODO_reduce_modules.md): the cases of Elements, Snapshots and Palette are under Doc, Tools' under Gui,
 # TextMetrics' under Shapes, Fixture's under Diagram, Color's under Doc (what a Hex is) and Render (alpha). A script that took their place says which.
 # The hashes and the exact file texts in the scripts come from the fixtures written here, so they cannot drift apart.
@@ -23,6 +26,8 @@ def text(id, x, y, t, color="#000000", size=38, bold=True):
 def P(x, y): return {"x": x, "y": y}
 def line(id, p0, c1, c2, p3, color="#000000", width=6, kickback=False, dashed=False, label="", label_off=None):
     return {"id": id, "type": "line", "p0": P(*p0), "c1": P(*c1), "c2": P(*c2), "p3": P(*p3), "color": color, "width": width, "kickback": kickback, "dashed": dashed, "label": label, "label_off": label_off}
+def whole(l, from_box=None, to_box=None):   # +2: a whole line: the box each end is on, or None for a free end. line() alone is a line as the core had it:
+    return dict(l, from_box=from_box, to_box=to_box)   # a pattern that does not say where the ends are, or a line of a file the core wrote
 def brush(id, points, color="#000000", width=6):
     return {"id": id, "type": "brush", "points": points, "color": color, "width": width}
 def R(x, y, w, h): return {"x": x, "y": y, "w": w, "h": h}
@@ -48,7 +53,12 @@ B1b = box(1, 100, 400, 200, 100)
 TWO_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff", "#11223380"],
              "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "after"}, "current": 1, "counter": 2},
              "elements": {"by_snapshot": {"0": [B1, B2, L3, T4, S5], "1": [B1b, T4]}, "next_id": 6}}
-TWO_TEXT = text_of(file_of(TWO_STATE))
+TWO_TEXT = text_of(file_of(TWO_STATE))   # the file as the core wrote it: its line has no from_box, to_box
+def two(l3):
+    st = json.loads(json.dumps(TWO_STATE)); st["elements"]["by_snapshot"]["0"][2] = l3; return st
+TWO_FREE = two(whole(L3))           # +2: what Format.decode makes of that file: both ends free. Format looks nothing up
+TWO_LINKED = two(whole(L3, 1, 2))   # +2: what loading it gives: the line runs from the first box's right edge to the second's left edge
+TWO_LINKED_TEXT = text_of(file_of(TWO_LINKED))
 NEW_TEXT = text_of(file_of(NEW_STATE))
 write(FX + "/two_snapshots.json", TWO_TEXT)
 write(FX + "/empty_v2.json", NEW_TEXT)
@@ -68,7 +78,9 @@ V1_MIN_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
                 "elements": {"by_snapshot": {
                     "0": [box(1, 10, 20, 100, 50, color="#112233"), line(2, (0, 0), (20, 10), (80, 30), (100, 50), width=4, label="calls", label_off=P(5, -7))],
                     "1": [box(1, 10, 220, 100, 50, color="#112233"), text(3, 5, 6, "hi")]}, "next_id": 4}}
-V1_MIN_AS_V2 = text_of(file_of(V1_MIN_STATE))
+# +2: loaded, its line is looked up: p0 (0, 0) is on no box, p3 (100, 50) is in the box. The file's own from_box 1, to_box null were stale, and are dropped
+V1_MIN_LINKED = json.loads(json.dumps(V1_MIN_STATE)); V1_MIN_LINKED["elements"]["by_snapshot"]["0"][1] = whole(V1_MIN_STATE["elements"]["by_snapshot"]["0"][1], None, 1)
+V1_MIN_AS_V2 = text_of(file_of(V1_MIN_LINKED))
 
 # weston's real version 1 file, copied byte for byte
 shutil.copyfile("/home/weston/dev/diagrammer/diagrams/egstagram.json", FX + "/v1_egstagram.json")
@@ -308,8 +320,8 @@ cap += ['History.present', '> 200', 'History.undo_label', '> "s200"', 'History.c
 script("history_cap", "\n".join(cap))
 
 # ================================================================ Shapes
-LN = line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls", label_off=P(5, -7))
-LN_moved = line(1, (10, 20), (110, 70), (210, 120), (310, 170), label="calls", label_off=P(5, -7))
+LN = whole(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls", label_off=P(5, -7)))
+LN_moved = whole(line(1, (10, 20), (110, 70), (210, 120), (310, 170), label="calls", label_off=P(5, -7)))
 script("shapes_move", f'''
 # Shapes: straight, moved, with_point, rect_of
 
@@ -350,7 +362,7 @@ Shapes.rect_of {{"a": {c(P(3, 3))}, "b": {c(P(3, 3))}}}
 ''')
 BX = box(1, 100, 100, 200, 100)
 BR = brush(2, [[800, 400], [820, 410], [840, 400]])
-LS = line(3, (0, 0), (100, 50), (200, 100), (300, 150))
+LS = whole(line(3, (0, 0), (100, 50), (200, 100), (300, 150)))
 TX = text(4, 120, 300, "hello")
 def touch(el, r, want, why):
     return f'# {why}\nShapes.touches {{"element": {c(el)}, "rect": {c(R(*r))}}}\n> {"true" if want else "false"}'
@@ -388,27 +400,27 @@ script("shapes_line_geom", f'''
 # so this pins the parts that are stated: which parts there are, the head's length, when there is a kickback arrow.
 
 # a plain line: a head of three points, 9 + width x 2.5 long; no kickback arrow; a label box 31 high
-Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0)))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0))))}}}
 > {GEOM % ("24", "[]")}
-Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), width=2)))}}}
 > {GEOM % ("14", "[]")}
 
 # kickback on a long line: a small arrow of two points, tail then tip
-Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 0), (200, 0), (300, 0), kickback=True)))}}}
 > {GEOM % ("24", "[*, *]")}
 
 # kickback on a line shorter than head_len + 30 (here 40 against 54): none
-Shapes.line_geom {{"line": {c(line(1, (0, 0), (10, 0), (30, 0), (40, 0), kickback=True))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (10, 0), (30, 0), (40, 0), kickback=True)))}}}
 > {GEOM % ("24", "[]")}
 
 # a labelled line, with and without an offset of its own, answers too
-Shapes.line_geom {{"line": {c(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls"))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (0, 0), (100, 50), (200, 100), (300, 150), label="calls")))}}}
 > {GEOM % ("24", "[]")}
 Shapes.line_geom {{"line": {c(LN)}}}
 > {GEOM % ("24", "[]")}
 
 # a line of no length still answers
-Shapes.line_geom {{"line": {c(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True))}}}
+Shapes.line_geom {{"line": {c(whole(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True)))}}}
 > {GEOM % ("24", "[]")}
 ''')
 
@@ -440,7 +452,7 @@ Shapes.text_block {"text": "", "size": 20, "bold": false}
 ''')
 
 # ================================================================ Render
-ALL_EL = [B1, B2, L3, T4, S5]
+ALL_EL = [B1, B2, whole(L3), T4, S5]
 script("render", f'''
 # Render: elements to SVG markup. A script can compare a string only whole, and the markup is a port of v1
 # that the spec does not give character by character: so these prove only that every kind of element and
@@ -466,7 +478,7 @@ Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, color="red")])}, "targets
 ! *
 
 # boxes of every fill; a box of no size; a line of no length
-Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60, 0, 50, 50, fill="tint", radius=60), box(3, 7, 7, 0, 0), line(4, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True, label="x")])}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
+Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60, 0, 50, 50, fill="tint", radius=60), box(3, 7, 7, 0, 0), whole(line(4, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True, label="x"))])}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
 ''')
 
 # ================================================================ Format
@@ -579,9 +591,10 @@ Format.encode {{"state": {c(NEW_STATE)}}}
 > {json.dumps(NEW_TEXT)}
 
 # snapshots in row order with their ids and names, elements in the order added with the keys of their type,
-# current, snap_counter and next_id from the document (this text is fixtures/two_snapshots.json)
-Format.encode {{"state": {c(TWO_STATE)}}}
-> {json.dumps(TWO_TEXT)}
+# current, snap_counter and next_id from the document (fixtures/two_snapshots.json is this text as the core wrote it:
+# without the from_box and to_box of its line, which are null here)
+Format.encode {{"state": {c(TWO_FREE)}}}
+> {json.dumps(text_of(file_of(TWO_FREE)))}
 
 # the row order decides, not the ids: a row of 4 then 1
 Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}})}}}
@@ -630,7 +643,7 @@ Doc.move {{"ids": [1, 2], "dx": 10, "dy": -5}}
 Doc.elements
 > [{c(box(1, 110, 95, 200, 100))}, {c(line(2, (10, -5), (110, 45), (210, 95), (310, 145)))}, {{"id": 3, "x": 120, "y": 300}}, {{"id": 4, "points": [[0, 0], [2, 0], [10, 0]]}}]
 
-# resize_box gives the box a rect
+# resize_box gives the box a rect (+2: the line's p3 was on the box's right edge, half way down: it is there still, at 50, 30)
 Doc.resize_box {{"id": 1, "rect": {c(R(0, 0, 50, 60))}}}
 Doc.elements
 > [{c(box(1, 0, 0, 50, 60))}, ...]
@@ -639,7 +652,7 @@ Doc.elements
 Doc.set_line_point {{"id": 2, "point": "p0", "to": {c(P(0, 0))}}}
 Doc.set_line_point {{"id": 2, "point": "c2", "to": {c(P(7, 8))}}}
 Doc.elements
-> [*, {c(line(2, (0, 0), (100, 50), (7, 8), (310, 145)))}, ...]
+> [*, {c(whole(line(2, (0, 0), (100, 50), (7, 8), (50, 30)), 1, 1))}, ...]
 
 # set_text changes the text
 Doc.set_text {{"id": 3, "text": "world"}}
@@ -763,8 +776,8 @@ Doc.add_box {{"rect": {c(R(0, 0, 10, 10))}, "color": "#000000"}}
 Doc.last_added
 > [4]
 ''')
-BAD_STATE = json.loads(json.dumps(TWO_STATE)); BAD_STATE["elements"]["by_snapshot"]["2"] = []
-BAD_STATE2 = json.loads(json.dumps(TWO_STATE)); del BAD_STATE2["elements"]["by_snapshot"]["1"]
+BAD_STATE = json.loads(json.dumps(TWO_FREE)); BAD_STATE["elements"]["by_snapshot"]["2"] = []
+BAD_STATE2 = json.loads(json.dumps(TWO_FREE)); del BAD_STATE2["elements"]["by_snapshot"]["1"]
 script("doc_state", f'''
 # Doc: the whole document as one value, which is what undo restores and a file holds
 
@@ -777,9 +790,9 @@ Doc.palette
 > ["#000000", "#ffffff"]
 
 # set_state: the document is exactly that, and get_state gives it back
-Doc.set_state {{"state": {c(TWO_STATE)}}}
+Doc.set_state {{"state": {c(TWO_FREE)}}}
 Doc.get_state
-> {c(TWO_STATE)}
+> {c(TWO_FREE)}
 Doc.current_snapshot
 > 1
 Doc.snapshots
@@ -816,7 +829,7 @@ Doc.last_added
 script("doc_marquee", f'''
 # Doc.ids_touching: what a marquee selects in the current snapshot, in the order added
 
-Doc.set_state {{"state": {c(dict(TWO_STATE, snapshots=dict(TWO_STATE["snapshots"], current=0)))}}}
+Doc.set_state {{"state": {c(dict(TWO_FREE, snapshots=dict(TWO_FREE["snapshots"], current=0)))}}}
 
 # all round everything
 Doc.ids_touching {{"rect": {c(R(0, 0, 1600, 900))}}}
@@ -1411,12 +1424,14 @@ Diagram.redo_label
 > "edit text"
 Diagram.undo_label
 > "bend line"
+# (+2: the line's p3 is on the box, so the resize took it along: the bend undone, it is where the resize left it)
 Diagram.undo
 Diagram.elements
-> [*, *, {c(line(3, (0, 0), (100, 50), (200, 100), (300, 150)))}, *]
+> [*, *, {c(whole(line(3, (0, 0), (100, 50), (300, 125), (400, 175)), None, 1))}, *]
+# the resize undone: the box and the line are back in the one step
 Diagram.undo
 Diagram.elements
-> [{c(DB1)}, *, *, *]
+> [{c(DB1)}, *, {c(whole(line(3, (0, 0), (100, 50), (200, 100), (300, 150)), None, 1))}, *]
 Diagram.undo
 Diagram.elements
 > [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
@@ -1854,9 +1869,9 @@ Diagram.selected
 > []
 Diagram.can_undo
 > false
-# written back it is the same text, byte for byte
+# written back it is the same document (+2: with the from_box and to_box the core's file did not have: the line of its first snapshot is on its two boxes)
 Diagram.file_text
-> {json.dumps(TWO_TEXT)}
+> {json.dumps(TWO_LINKED_TEXT)}
 
 # work goes on from the file's counters
 {ADD1}
@@ -1935,7 +1950,7 @@ Diagram.undo
 # loading does not make it dirty, though the file on disk is still version 1
 Diagram.is_dirty
 > false
-# written back it is version 2, with nothing left of m, c3, c4, labelOff, from_box, to_box, snapCounter, nextId
+# written back it is version 2, with nothing left of m, c3, c4, labelOff, snapCounter, nextId (+2: nor of the file's stale from_box 1, to_box null: looked up, they are null and 1)
 Diagram.file_text
 > {json.dumps(V1_MIN_AS_V2)}
 # the next ids come after what the file had
@@ -2563,6 +2578,730 @@ Gui.take_tool {{"tool": "box"}}
 Gui.get_full_vsj
 > {{"palette": {{"current": "#ffffff"}}, "tools": {{"tool": "box"}}}}
 ''')
+
+# ================================================================ +2: lines know their boxes (specs/links.ts)
+# The scene of most of these: two boxes side by side and a line from the right edge of the first to the left edge of the second.
+# Every number is whole and every proportion a half or a quarter, so the answers are exact.
+LA = box(1, 100, 100, 200, 100)          # x 100..300, y 100..200; grown by 12: 88..312, 88..212
+LB = box(2, 600, 100, 200, 100)          # x 600..800; grown: 588..812
+LL = line(3, (300, 150), (400, 150), (500, 150), (600, 150))
+L12 = whole(LL, 1, 2)
+LTOP = box(4, 280, 120, 60, 60)          # a box over the line's p0, added later: the topmost there
+LIN = line(5, (120, 120), (150, 140), (180, 160), (210, 180))   # a line inside the first box
+def at(x, y, boxes): return f'Links.box_at {{"point": {c(P(x, y))}, "boxes": {c(boxes)}}}'
+script("links_box_at", f"""
+# Links.box_at: the box a point is on: the topmost whose rect, grown by 12px on every side, holds it
+
+# inside the box, on its edge, and up to 12px outside it
+{at(200, 150, [LA, LB])}
+> 1
+{at(300, 150, [LA, LB])}
+> 1
+{at(312, 150, [LA, LB])}
+> 1
+{at(313, 150, [LA, LB])}
+> null
+# the corners of the grown rect are held, a pixel beyond is not
+{at(88, 88, [LA, LB])}
+> 1
+{at(87, 88, [LA, LB])}
+> null
+{at(88, 87, [LA, LB])}
+> null
+{at(312, 212, [LA, LB])}
+> 1
+{at(312, 213, [LA, LB])}
+> null
+# the other box; between the two; no boxes at all
+{at(650, 90, [LA, LB])}
+> 2
+{at(450, 150, [LA, LB])}
+> null
+{at(200, 150, [])}
+> null
+
+# two boxes over one point: the last of the list (the latest added, the topmost) has it
+{at(300, 150, [LA, LTOP])}
+> 4
+{at(300, 150, [LTOP, LA])}
+> 1
+# the 12px round the top box count as much as its inside: 270 is outside it and inside the first box
+{at(270, 150, [LA, LTOP])}
+> 4
+# it is the topmost, not the smallest: a big box added after the small one inside it has the point
+{at(120, 120, [box(4, 100, 100, 50, 50), box(5, 0, 0, 1000, 800)])}
+> 5
+{at(120, 120, [box(5, 0, 0, 1000, 800), box(4, 100, 100, 50, 50)])}
+> 4
+
+# a box of no size still has its 12px
+{at(19, 19, [box(6, 7, 7, 0, 0)])}
+> 6
+{at(20, 19, [box(6, 7, 7, 0, 0)])}
+> null
+""")
+
+def linked(l, afresh, boxes): return f'Links.linked {{"line": {c(l)}, "afresh": {c(afresh)}, "boxes": {c(boxes)}}}'
+LFAR = line(3, (0, 0), (100, 0), (200, 0), (300, 0))
+LTOP3 = box(6, 580, 120, 60, 60)         # a box over the line's p3, added later
+LDRESSED = line(3, (300, 150), (360, 90), (440, 210), (600, 150), color="#11223380", width=2, kickback=True, dashed=True, label="calls", label_off=P(0, -30))
+script("links_linked", f"""
+# Links.linked: a line with from_box and to_box as they are among the boxes of its snapshot.
+# An end is looked up when it is free, when it is named afresh, or when its box is gone. An end on a box stays on it.
+
+# a free line across two boxes: p0 is on the first, p3 on the second
+{linked(whole(LL), [], [LA, LB])}
+> {c(L12)}
+# both ends on one box; on none
+{linked(whole(LIN), [], [LA, LB])}
+> {c(whole(LIN, 1, 1))}
+{linked(whole(LL), [], [])}
+> {c(whole(LL))}
+# nothing else of the line changes
+{linked(whole(LDRESSED), [], [LA, LB])}
+> {c(whole(LDRESSED, 1, 2))}
+
+# an end that is on a box stays on it, though a later box lies over it: only the free end is looked up
+{linked(whole(LL, 1, None), [], [LA, LB, LTOP])}
+> {c(whole(LL, 1, 2))}
+# afresh: the end the user has just put there is looked up, and the topmost box has it
+{linked(whole(LL, 1, None), ["p0"], [LA, LB, LTOP])}
+> {c(whole(LL, 4, 2))}
+# afresh p3, where there is no box: free. p0 is not looked up
+{linked(whole(LL, 1, 2), ["p3"], [LA, LTOP])}
+> {c(whole(LL, 1, None))}
+# both afresh
+{linked(whole(LL, 1, 2), ["p0", "p3"], [LA, LB, LTOP])}
+> {c(whole(LL, 4, 2))}
+# p3 the same: it stays on its box under a later one, until it is named afresh; and p0 afresh leaves p3 alone
+{linked(whole(LL, 1, 2), [], [LA, LB, LTOP, LTOP3])}
+> {c(whole(LL, 1, 2))}
+{linked(whole(LL, 1, 2), ["p0"], [LA, LB, LTOP, LTOP3])}
+> {c(whole(LL, 4, 2))}
+{linked(whole(LL, 1, 2), ["p3"], [LA, LB, LTOP, LTOP3])}
+> {c(whole(LL, 1, 6))}
+
+# a box that is gone: that end is looked up, and is on a box still under it, or free
+{linked(whole(LL, 4, 2), [], [LA, LB])}
+> {c(whole(LL, 1, 2))}
+{linked(whole(LL, 1, 2), [], [LB])}
+> {c(whole(LL, None, 2))}
+{linked(whole(LL, 1, 2), [], [])}
+> {c(whole(LL))}
+
+# linked does not ask where an end that is on a box lies: it stays on its box (that it lies there is Doc's doing, with followed)
+{linked(whole(LFAR, 2, None), [], [LA, LB])}
+> {c(whole(LFAR, 2, None))}
+""")
+
+def chg(b, after): return {"id": b["id"], "before": R(b["x"], b["y"], b["w"], b["h"]), "after": R(*after)}
+def followed(lines, changes): return f'Links.followed {{"lines": {c(lines)}, "changes": {c(changes)}}}'
+LFREE = whole(line(4, (300, 400), (400, 400), (500, 400), (600, 400)))
+def ray(x, y, on=1): return whole(line(7, (x, y), (x + 30, y + 30), (870, 770), (900, 800)), on, None)   # p0 on the box, p3 far away and free
+def rays(points, after, before=LA):   # where each p0 on the box goes when the box becomes <after>: c1 goes along
+    return "\n".join(f"# {why}\n{followed([ray(*a)], [chg(before, after)])}\n> [{c(ray(*b))}]" for a, b, why in points)
+script("links_followed", f"""
+# Links.followed: where the ends on a box go when the box moves or is resized. The control point of an end goes along
+# (p0 takes c1, p3 takes c2); no from_box or to_box changes.
+
+# a box that moved takes its end by the same move; the other end stays
+{followed([L12], [chg(LA, (110, 95, 200, 100))])}
+> [{c(whole(line(3, (310, 145), (410, 145), (500, 150), (600, 150)), 1, 2))}]
+# both boxes moved, each end with its own
+{followed([L12], [chg(LA, (110, 95, 200, 100)), chg(LB, (600, 160, 200, 100))])}
+> [{c(whole(line(3, (310, 145), (410, 145), (500, 210), (600, 210)), 1, 2))}]
+# both ends on the one box: the whole line
+{followed([whole(LIN, 1, 1)], [chg(LA, (110, 95, 200, 100))])}
+> [{c(whole(line(5, (130, 115), (160, 135), (190, 155), (220, 175)), 1, 1))}]
+# every line comes back, in its order: a free one and one on another box as they were
+{followed([LFREE, L12, whole(LIN, 1, 1)], [chg(LB, (600, 160, 200, 100))])}
+> [{c(LFREE)}, {c(whole(line(3, (300, 150), (400, 150), (500, 210), (600, 210)), 1, 2))}, {c(whole(LIN, 1, 1))}]
+# no change, no lines
+{followed([L12], [])}
+> [{c(L12)}]
+{followed([], [chg(LA, (110, 95, 200, 100))])}
+> []
+
+# --- a resize: the box (100, 100, 200, 100) becomes twice as wide and twice as high
+{rays([((300, 150), (500, 200), "on the right edge, half way down: still on the right edge, half way down"),
+       ((100, 100), (100, 100), "the top left corner stays the corner"),
+       ((150, 125), (200, 150), "a quarter in from the left and from the top: still a quarter in"),
+       ((312, 150), (512, 200), "12px right of the box: still 12px right of it"),
+       ((88, 212), (88, 312), "12px left of it and 12px below it: the same distances from the new edges")], (100, 100, 400, 200))}
+
+# --- resized from its top left corner: the left and top edges move too
+{rays([((300, 150), (450, 160), "on the right edge, half way down"),
+       ((88, 150), (38, 160), "12px left of the box"),
+       ((100, 100), (50, 60), "the top left corner")], (50, 60, 400, 200))}
+
+# --- only higher: the width did not change, so x is as it was; y keeps its place
+{rays([((150, 200), (150, 400), "on the bottom edge"),
+       ((300, 150), (300, 250), "on the right edge, half way down"),
+       ((312, 88), (312, 88), "12px above the box, 12px right of it")], (100, 100, 200, 300))}
+
+# --- shrunk to nothing: what was within is on the point, what was outside keeps its distance
+{rays([((300, 150), (100, 100), "on the edge"),
+       ((150, 125), (100, 100), "inside"),
+       ((312, 212), (112, 112), "12px right of it and below it"),
+       ((88, 88), (88, 88), "12px left of it and above it")], (100, 100, 0, 0))}
+
+# --- a box that had no width gets one
+{rays([((100, 150), (100, 150), "an end that was on it goes to the left edge"),
+       ((112, 150), (162, 150), "one right of it stays as far right of it"),
+       ((90, 150), (90, 150), "one left of it as far left")], (100, 100, 50, 100), before=box(1, 100, 100, 0, 100))}
+
+# p3 the same way, with c2
+{followed([whole(line(7, (900, 800), (870, 770), (330, 180), (300, 150)), None, 1)], [chg(LA, (100, 100, 400, 200))])}
+> [{c(whole(line(7, (900, 800), (870, 770), (530, 230), (500, 200)), None, 1))}]
+""")
+
+# ---------------------------------------------------------------- Doc
+DADD = f'Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
+def dline(p0, p3): return f'Doc.add_line {{"p0": {c(P(*p0))}, "p3": {c(P(*p3))}, "color": "#000000"}}'
+def dpoint(id, point, to): return f'Doc.set_line_point {{"id": {id}, "point": "{point}", "to": {c(P(*to))}}}'
+def dmove(ids, dx, dy): return f'Doc.move {{"ids": {c(ids)}, "dx": {dx}, "dy": {dy}}}'
+def dresize(id, r): return f'Doc.resize_box {{"id": {id}, "rect": {c(R(*r))}}}'
+L4 = line(4, (300, 400), (400, 400), (500, 400), (600, 400))
+L5 = line(5, (120, 120), (150, 140), (180, 160), (210, 180))
+L6 = line(6, (312, 212), (479, 212), (646, 212), (813, 212))
+B7 = box(7, 250, 380, 100, 100)
+B8 = box(8, 280, 120, 60, 60)
+script("doc_links_attach", f"""
+# Doc, +2: an end is on a box from the moment it is put there, or a box is put under it
+
+{DADD}
+
+# a line drawn from box to box: p0 on the first, p3 on the second
+{dline((300, 150), (600, 150))}
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+# drawn on empty paper: both ends free
+{dline((300, 400), (600, 400))}
+# drawn inside one box: both ends on it
+{dline((120, 120), (210, 180))}
+# 12px outside a box (here its grown corner) is on it; 13px outside is not
+{dline((312, 212), (813, 212))}
+Doc.elements
+> [*, *, *, {c(whole(L4))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}]
+
+# set_line_point: an end let go on a box is on it; the other end is not touched
+{dpoint(4, "p3", (650, 205))}
+Doc.elements
+> [*, *, *, {c(whole(line(4, (300, 400), (400, 400), (550, 205), (650, 205)), None, 2))}, *, *]
+# let go elsewhere on the box: still on it; let go off it: free
+{dpoint(4, "p3", (700, 150))}
+Doc.elements
+> [*, *, *, {{"id": 4, "from_box": null, "to_box": 2}}, *, *]
+{dpoint(4, "p3", (600, 400))}
+Doc.elements
+> [*, *, *, {c(whole(L4))}, *, *]
+# from one box to the other
+{dpoint(3, "p0", (700, 120))}
+Doc.elements
+> [*, *, {c(whole(line(3, (700, 120), (800, 120), (500, 150), (600, 150)), 2, 2))}, ...]
+{dpoint(3, "p0", (300, 150))}
+# a control point moves no end: nothing is looked up
+{dpoint(3, "c1", (400, 50))}
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 150), (400, 50), (500, 150), (600, 150)), 1, 2))}, ...]
+{dpoint(3, "c1", (400, 150))}
+
+# add_box: a box drawn under a free end takes it
+Doc.add_box {{"rect": {c(R(250, 380, 100, 100))}, "color": "#000000"}}
+Doc.elements
+> [*, *, *, {c(whole(L4, 7, None))}, *, *, {c(B7)}]
+# a box drawn over an end that is on a box does not: the line stays on the first box, though the new one is on top
+Doc.add_box {{"rect": {c(R(280, 120, 60, 60))}, "color": "#000000"}}
+Doc.elements
+> [*, *, {c(L12)}, *, *, *, *, {c(B8)}]
+# nor when the line's other end is let go somewhere: only the end that was put is looked up
+{dpoint(3, "p3", (610, 150))}
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 150), (400, 150), (510, 150), (610, 150)), 1, 2))}, ...]
+{dpoint(3, "p3", (600, 150))}
+# until the user lets that end go there again: now the topmost box has it
+{dpoint(3, "p0", (300, 150))}
+Doc.elements
+> [*, *, {c(whole(LL, 8, 2))}, ...]
+
+# remove: the box on top is gone, and the end is on the box still under it. The line stays where it is
+Doc.remove {{"ids": [8]}}
+Doc.elements
+> [*, *, {c(L12)}, *, *, *, *]
+# no box under it: free
+Doc.remove {{"ids": [2]}}
+Doc.elements
+> [{c(LA)}, {c(whole(LL, 1, None))}, {c(whole(L4, 7, None))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}, {c(B7)}]
+# a box removed together with a line on it: the other lines that were on it are free
+Doc.remove {{"ids": [1, 5]}}
+Doc.elements
+> [{c(whole(LL))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}]
+""")
+
+script("doc_links_follow", f"""
+# Doc, +2: an end on a box follows it when it moves or is resized; a free end stays, unless a box comes to lie under it
+
+{DADD}
+{dline((300, 150), (600, 150))}
+{dline((300, 400), (600, 400))}
+
+# a box moved alone takes the end that is on it, with its control point; the other end stays
+{dmove([1], 0, 60)}
+Doc.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, {c(whole(L4))}]
+# both boxes moved: both ends follow, so the whole line goes along
+{dmove([1, 2], 10, 0)}
+Doc.elements
+> [{c(box(1, 110, 160, 200, 100))}, {c(box(2, 610, 100, 200, 100))}, {c(whole(line(3, (310, 210), (410, 210), (510, 150), (610, 150)), 1, 2))}, {c(whole(L4))}]
+# the boxes and the line moved together: the line shifts once, not twice, and stays on them
+{dmove([1, 2, 3], -10, 0)}
+Doc.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, {c(whole(L4))}]
+
+# the line moved alone: its ends are looked up where they land. A little: still on the boxes
+{dmove([3], 5, 0)}
+Doc.elements
+> [*, *, {c(whole(line(3, (305, 210), (405, 210), (505, 150), (605, 150)), 1, 2))}, *]
+# away: both free
+{dmove([3], 0, 300)}
+Doc.elements
+> [*, *, {c(whole(line(3, (305, 510), (405, 510), (505, 450), (605, 450))))}, *]
+# back onto them: on them again
+{dmove([3], -5, -300)}
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, *]
+# the line moved with one of its boxes: that end stays on it, the other is looked up where it lands (here: off its box)
+{dmove([1, 3], 0, 100)}
+Doc.elements
+> [{c(box(1, 100, 260, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, None))}, {c(whole(L4))}]
+
+# a box moved under a free end takes it
+{dmove([2], 0, 100)}
+Doc.elements
+> [*, {c(box(2, 600, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, 2))}, {c(whole(L4))}]
+# and takes it along from then on
+{dmove([2], 50, 0)}
+Doc.elements
+> [*, {c(box(2, 650, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4))}]
+
+# a box moved over an end that is on another box does not take it, and does not move it when it goes
+Doc.add_box {{"rect": {c(R(0, 0, 40, 40))}, "color": "#000000"}}
+{dmove([5], 280, 290)}
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 280, 290, 40, 40))}]
+# the line moved together with its boxes stays on them, though other boxes lie over both its ends where they land
+Doc.add_box {{"rect": {c(R(630, 240, 40, 40))}, "color": "#000000"}}
+{dmove([1, 2, 3], 0, 10)}
+Doc.elements
+> [{c(box(1, 100, 270, 200, 100))}, {c(box(2, 650, 210, 200, 100))}, {c(whole(line(3, (300, 320), (400, 320), (550, 260), (650, 260)), 1, 2))}, *, *, *]
+{dmove([1, 2, 3], 0, -10)}
+{dmove([5], 0, -200)}
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 280, 90, 40, 40))}, {c(box(6, 630, 240, 40, 40))}]
+
+# resize_box: the end on the right edge, half way down, is there still when the box is twice the size.
+# And the bigger box now lies under the free line's p0, and takes it
+{dresize(1, (100, 260, 400, 200))}
+Doc.elements
+> [{c(box(1, 100, 260, 400, 200))}, *, {c(whole(line(3, (500, 360), (600, 360), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4, 1, None))}, *, *]
+# resized back: the first line's end is back, and the line the box took follows it too: its p0 keeps its place in the box
+{dresize(1, (100, 260, 200, 100))}
+Doc.elements
+> [{c(box(1, 100, 260, 200, 100))}, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 330), (300, 330), (500, 400), (600, 400)), 1, None))}, *, *]
+
+# what is refused changes no line
+{dmove([1, 99], 5, 5)}
+! *
+{dresize(3, (0, 0, 10, 10))}
+! *
+Doc.elements
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 330), (300, 330), (500, 400), (600, 400)), 1, None))}, *, *]
+""")
+
+# set_state: a document with what only a history or a file can hold
+SX = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "snapshot_1"}, "current": 0, "counter": 2},
+      "elements": {"by_snapshot": {"0": [LA, LB, L12, LTOP, whole(L5)], "1": [LA, whole(L5)]}, "next_id": 6}}
+SX_LINKED = json.loads(json.dumps(SX)); SX_LINKED["elements"]["by_snapshot"]["0"][4] = whole(L5, 1, 1); SX_LINKED["elements"]["by_snapshot"]["1"][1] = whole(L5, 1, 1)
+def sx(els0, els1=None):
+    st = json.loads(json.dumps(SX)); st["elements"]["by_snapshot"]["0"] = els0
+    if els1 is not None: st["elements"]["by_snapshot"]["1"] = els1
+    return f'Doc.set_state {{"state": {c(st)}}}'
+TX9 = text(4, 120, 300, "hello")
+script("doc_links_snapshots", f"""
+# Doc, +2: a line and its boxes are of one snapshot; set_state takes the lines as they are; link_free_ends
+
+{DADD}
+{dline((300, 150), (600, 150))}
+
+# new_snapshot: the copied line is on the copies of its boxes (the ids are kept)
+Doc.new_snapshot
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+# a box moved here takes this snapshot's line along, and not the other snapshot's
+{dmove([1], 0, 60)}
+Doc.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}]
+Doc.elements_of {{"snapshot": 0}}
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+# a box removed here frees this snapshot's line only
+Doc.remove {{"ids": [2]}}
+Doc.elements
+> [*, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, None))}]
+Doc.elements_of {{"snapshot": 0}}
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+# and the other way round
+Doc.select_snapshot {{"id": 0}}
+{dmove([2], 0, 60)}
+Doc.elements
+> [{c(LA)}, {c(box(2, 600, 160, 200, 100))}, {c(whole(line(3, (300, 150), (400, 150), (500, 210), (600, 210)), 1, 2))}]
+Doc.elements_of {{"snapshot": 1}}
+> [{c(box(1, 100, 160, 200, 100))}, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, None))}]
+
+# set_state takes the lines as they are: line 3 stays on box 1 though box 4 lies over its p0,
+# and line 5, free in both snapshots though it lies inside box 1, is not looked up
+Doc.set_state {{"state": {c(SX)}}}
+Doc.get_state
+> {c(SX)}
+# link_free_ends: the free ends are looked up, in every snapshot; an end that is on a box stays on it
+Doc.link_free_ends
+Doc.get_state
+> {c(SX_LINKED)}
+# again: nothing is free any more, nothing changes
+Doc.link_free_ends
+Doc.get_state
+> {c(SX_LINKED)}
+# new_snapshot copies a line as it is, and looks nothing up: in the copy too line 3 is on box 1, under box 4
+Doc.new_snapshot
+Doc.current_snapshot
+> 2
+Doc.elements
+> {c(SX_LINKED["elements"]["by_snapshot"]["0"])}
+# a document with no lines, and a new one
+Doc.reset
+Doc.link_free_ends
+Doc.get_state
+> {c(NEW_STATE)}
+
+# set_state refuses a line on what is not a box of its own snapshot. First the same documents with a good line: taken
+{sx([LA, TX9, whole(LL, 1, 1)])}
+{sx([LA, TX9, whole(LL, 1, None)], [LA, LB, whole(LL, 2, 2)])}
+Doc.get_state
+> {{"elements": {{"by_snapshot": {{"0": [*, *, {{"from_box": 1, "to_box": null}}], "1": [*, *, {{"from_box": 2, "to_box": 2}}]}}}}}}
+# on a text; on an id that is not there; on itself; on a box that only the other snapshot has
+{sx([LA, TX9, whole(LL, 4, 1)])}
+! *
+{sx([LA, TX9, whole(LL, 1, 9)])}
+! *
+{sx([LA, TX9, whole(LL, 3, None)])}
+! *
+{sx([LA, TX9, whole(LL, 2, None)], [LA, LB, whole(LL, 2, 2)])}
+! *
+# what is no id: a string, a negative number, a fraction; and a line without the two is not a whole line
+{sx([LA, TX9, whole(LL, "1", None)])}
+! *
+{sx([LA, TX9, whole(LL, -1, None)])}
+! *
+{sx([LA, TX9, whole(LL, 1.5, None)])}
+! *
+{sx([LA, TX9, LL])}
+! *
+{sx([LA, TX9, dict(LL, from_box=1)])}
+! *
+# nothing changed when it was refused
+Doc.get_state
+> {{"elements": {{"by_snapshot": {{"0": [*, *, {{"from_box": 1, "to_box": null}}], "1": [*, *, {{"from_box": 2, "to_box": 2}}]}}}}}}
+""")
+
+# ---------------------------------------------------------------- Format
+SMALL = {"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1},
+         "elements": {"by_snapshot": {"0": [box(1, 0, 0, 10, 10), whole(line(2, (0, 0), (1, 1), (2, 2), (3, 3)), 1, None)]}, "next_id": 3}}
+def v2file(els0, els1): return {"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 0, "snap_counter": 2, "next_id": 9,
+                                "snapshots": [{"id": 0, "name": "a", "elements": els0}, {"id": 1, "name": "b", "elements": els1}]}
+def links_of(a0, b0, a1, b1): return f'> {{"elements": {{"by_snapshot": {{"0": [*, *, {{"id": 3, "from_box": {c(a0)}, "to_box": {c(b0)}}}], "1": [*, {{"id": 3, "from_box": {c(a1)}, "to_box": {c(b1)}}}]}}}}}}'
+def fdecode(a0, b0, a1, b1): return f'Format.decode {{"file": {c(v2file([LA, TX9, whole(LL, a0, b0)], [LB, whole(LL, a1, b1)]))}}}'
+V1_LINKS = {"format": "diagrammer", "version": 1, "snapshots": [{"name": "a", "elements": [LA, dict(LL, id=3, from_box=1, to_box=None)]}]}
+script("format_links", f"""
+# Format, +2: a line's from_box and to_box in the file. Still version 2: two more keys on a line. Format looks nothing up
+
+# encode: they are written after label_off, null for a free end
+Format.encode {{"state": {c(SMALL)}}}
+> {json.dumps(text_of(file_of(SMALL)))}
+
+# decode: kept as they are when they name a box of the line's own snapshot (here box 1 in the first snapshot, box 2 in the second)
+{fdecode(1, 1, 2, None)}
+{links_of(1, 1, 2, None)}
+# a file the core wrote has neither: null for both
+Format.decode {{"file": {c(file_of(TWO_STATE))}}}
+> {c(TWO_FREE)}
+Format.decode {{"file": {c(v2file([LA, TX9, LL], [LB, dict(LL, to_box=2)]))}}}
+{links_of(None, None, None, 2)}
+# what names no box of the line's own snapshot is read as null, and the other end is kept:
+# a text's id; an id that is not there; the line's own id; a box that only the other snapshot has
+{fdecode(4, 1, 2, 9)}
+{links_of(None, 1, 2, None)}
+{fdecode(3, 2, 1, 2)}
+{links_of(None, None, None, 2)}
+# what is no id at all
+{fdecode("1", -1, 1.5, True)}
+{links_of(None, None, None, None)}
+
+# such a file is still a diagram
+Format.problem {{"file": {c(v2file([LA, TX9, whole(LL, 4, "x")], [LB, LL]))}}}
+> null
+
+# version 1: dropped, also where they were right (Doc.link_free_ends looks every end up after the load)
+Format.decode {{"file": {c(V1_LINKS)}}}
+> {{"elements": {{"by_snapshot": {{"0": [*, {{"id": 3, "from_box": null, "to_box": null}}]}}}}}}
+""")
+
+# ---------------------------------------------------------------- fixtures of +2
+# linked.json: a file written since +2, exactly as Format.encode writes it. Its first snapshot holds what only the stored link can say:
+# line 3 is on box 1 though box 4, added later, lies over its p0. In the second snapshot box 1 was moved down, and its lines went along.
+LK6 = whole(line(6, (300, 400), (400, 400), (500, 400), (600, 400)))   # a free line on empty paper
+LK0 = [LA, LB, L12, LTOP, whole(L5, 1, 1), LK6]
+LK1 = [box(1, 100, 160, 200, 100), LB, whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2), LTOP,
+       whole(line(5, (120, 180), (150, 200), (180, 220), (210, 240)), 1, 1), LK6]
+LINKED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "before", "1": "after"}, "current": 1, "counter": 2},
+                "elements": {"by_snapshot": {"0": LK0, "1": LK1}, "next_id": 7}}
+LINKED_TEXT = text_of(file_of(LINKED_STATE))
+write(FX + "/linked.json", LINKED_TEXT)
+# stale_links.json: a version 2 file changed by hand: its line says it is on a text and on a box that is not there. Both ends lie on box 1
+STALE = file_of({"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+                 "elements": {"by_snapshot": {"0": [LA, text(2, 120, 300, "hello"), whole(line(3, (120, 120), (150, 140), (180, 160), (210, 180)), 2, 9)]}, "next_id": 4}})
+write(FX + "/stale_links.json", text_of(STALE))
+for n in ("linked.json", "stale_links.json"): H[n] = sha(FX + "/" + n)
+
+# ---------------------------------------------------------------- Diagram
+GADD = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
+L3_DOWN = whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2)
+NEW3 = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+        "elements": {"by_snapshot": {"0": [LA, LB, L12]}, "next_id": 4}}
+script("diagram_links", f"""
+# Diagram, +2: a line that follows its box changes in the same step as the box, so one undo takes both back
+
+Diagram.new_diagram
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+# the file says which boxes the line is on
+Diagram.file_text
+> {json.dumps(text_of(file_of(NEW3)))}
+
+# the box moved: the line's end went along. One step, labelled by what was named; the selection is as it was (the line just drawn)
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(L3_DOWN)}]
+Diagram.undo_label
+> "move 1 element"
+Diagram.selected
+> [3]
+# one undo: the box and the line are back; one redo: both are moved again
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.undo_label
+> "add line"
+Diagram.redo
+Diagram.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(L3_DOWN)}]
+Diagram.undo
+
+# resize: the same
+Diagram.resize_box {{"id": 1, "rect": {c(R(100, 100, 400, 200))}}}
+Diagram.elements
+> [{c(box(1, 100, 100, 400, 200))}, *, {c(whole(line(3, (500, 200), (600, 200), (500, 150), (600, 150)), 1, 2))}]
+Diagram.undo_label
+> "resize box"
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+
+# the box deleted: the line stays and its end is free. Undone, the box is back and the line is on it again
+Diagram.remove {{"ids": [1]}}
+Diagram.elements
+> [{c(LB)}, {c(whole(LL, None, 2))}]
+Diagram.undo_label
+> "delete 1 element"
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+
+# an end dragged off its box and undone: on it again
+Diagram.set_line_point {{"id": 3, "point": "p3", "to": {c(P(600, 400))}}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, None))}]
+# a box drawn under the free end takes it, in the step that adds the box
+Diagram.add_box {{"rect": {c(R(550, 380, 100, 100))}, "color": "#000000"}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, 4))}, {c(box(4, 550, 380, 100, 100))}]
+Diagram.undo_label
+> "add box"
+Diagram.undo
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 150), (400, 150), (500, 400), (600, 400)), 1, None))}]
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.undo_label
+> "add line"
+
+# dirty goes by the document: a line that followed is part of the step that made it dirty, and of the undo that makes it clean
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/links.json"}}
+Diagram.is_dirty
+> false
+Diagram.move {{"ids": [2], "dx": 0, "dy": 60}}
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.is_dirty
+> false
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+
+# a new snapshot has its own boxes and lines: moving a box in it leaves the first snapshot's line alone
+Diagram.new_snapshot
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(L3_DOWN)}]
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+""")
+
+eg_lines = [e for e in eg_s0 if e["type"] == "line"]
+EG_LINKS = ", ".join(c({"id": e["id"], "from_box": e["from_box"], "to_box": e["to_box"]}) if e["type"] == "line" else "*" for e in eg_s0)
+script("diagram_links_load", f"""
+# Diagram.load_diagram, +2: every kind of file opens with its lines on their boxes.
+# Run from backend/.
+
+# --- a file the core wrote (fixtures/two_snapshots.json: its line has no from_box, no to_box): looked up on the way in
+Diagram.load_diagram {fx("two_snapshots.json")}
+Diagram.is_dirty
+> false
+Diagram.can_undo
+> false
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> [{c(B1)}, {c(B2)}, {c(whole(L3, 1, 2))}, {c(T4)}, {c(S5)}]
+# and the line follows from the first move on
+Diagram.move {{"ids": [2], "dx": 0, "dy": 60}}
+Diagram.elements
+> [*, {{"id": 2, "y": 160}}, {{"id": 3, "p0": {c(P(300, 150))}, "c1": {c(P(360, 150))}, "c2": {c(P(440, 210))}, "p3": {c(P(500, 210))}, "from_box": 1, "to_box": 2}}, *, *]
+
+# --- a file written since (fixtures/linked.json): it opens as it was saved, and written back it is the same text, byte for byte
+Diagram.load_diagram {fx("linked.json")}
+Diagram.file_text
+> {json.dumps(LINKED_TEXT)}
+Diagram.is_dirty
+> false
+Diagram.elements
+> {c(LK1)}
+# the stored link is kept where a look-up would say otherwise: line 3 is on box 1, though box 4 lies over its p0. A free line stays free
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> {c(LK0)}
+# so box 4 moved leaves the line alone, and box 1 moved takes it (and the line inside it) along
+Diagram.move {{"ids": [4], "dx": 0, "dy": 300}}
+Diagram.elements
+> [*, *, {c(L12)}, {c(box(4, 280, 420, 60, 60))}, *, *]
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, *, {c(whole(line(5, (120, 180), (150, 200), (180, 220), (210, 240)), 1, 1))}, {c(LK6)}]
+
+# --- a version 2 file changed by hand (fixtures/stale_links.json): its line says it is on a text and on a box that is not there.
+# It opens, and both ends are looked up: they lie on box 1
+Diagram.fixture_problem {fx("stale_links.json")}
+> null
+Diagram.load_diagram {fx("stale_links.json")}
+Diagram.elements
+> [*, *, {{"id": 3, "from_box": 1, "to_box": 1}}]
+
+# --- version 1 (fixtures/v1_minimal.json): the file's own from_box 1, to_box null are stale and dropped: p0 is on no box, p3 is in box 1
+Diagram.load_diagram {fx("v1_minimal.json")}
+Diagram.select_snapshot {{"id": 0}}
+Diagram.elements
+> [*, {{"id": 2, "from_box": null, "to_box": 1}}]
+
+# --- weston's real version 1 diagram: v1 wrote from_box and to_box when it saved, by the same rule. Looked up here, every line gets what v1 wrote
+Diagram.load_diagram {fx("v1_egstagram.json")}
+Diagram.elements
+> [{EG_LINKS}]
+Diagram.is_dirty
+> false
+""")
+
+# ---------------------------------------------------------------- Gui
+GLB = 'Gui.add_box {"x": 600, "y": 100, "w": 200, "h": 100}'
+script("gui_links", f"""
+# Gui, +2: no new event. The events there are put a line on its boxes and take it along, one undo step each.
+# Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+# a line drawn from box to box: the vsj's line says which
+Gui.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "move"}}, "canvas": {{"order": [1, 2, 3], "elements": {{"3": {c(L12)}}}, "selected": [3]}}}}
+
+# the box dragged and let go: one event, and its patch holds the box and the end of the line that went along
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.move_selection {{"dx": 0, "dy": 60}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/history/undo_label", "value": "move 1 element"}}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
+> {{"op": "replace", "path": "/canvas/elements/1/y", "value": 160}},
+> {{"op": "replace", "path": "/canvas/elements/3/p0/y", "value": 210}}, {{"op": "replace", "path": "/canvas/elements/3/c1/y", "value": 210}}]
+# one undo: both back, and the box is still the one selected
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "3": {c(L12)}}}, "selected": [1]}}, "history": {{"undo_label": "select", "redo_label": "move 1 element"}}}}
+Gui.redo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"y": 160}}, "3": {c(L3_DOWN)}}}}}}}
+
+# a corner handle let go: the end keeps its place on the box's edge
+Gui.resize_box {{"id": 1, "x": 100, "y": 160, "w": 400, "h": 200}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), 1, 2))}}}}}, "history": {{"undo_label": "resize box"}}}}
+
+# an end handle let go off its box, and on it again
+Gui.set_line_point {{"id": 3, "point": "p3", "x": 900, "y": 500}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"p3": {c(P(900, 500))}, "from_box": 1, "to_box": null}}}}}}}}
+Gui.get_pending_diff
+> [*, *, {{"op": "replace", "path": "/canvas/elements/3/c2/x", "value": 800}}, {{"op": "replace", "path": "/canvas/elements/3/c2/y", "value": 500}},
+> {{"op": "replace", "path": "/canvas/elements/3/p3/x", "value": 900}}, {{"op": "replace", "path": "/canvas/elements/3/p3/y", "value": 500}}, {{"op": "replace", "path": "/canvas/elements/3/to_box", "value": null}}]
+Gui.set_line_point {{"id": 3, "point": "p3", "x": 600, "y": 150}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), 1, 2))}}}}}}}
+
+# the box deleted: the line stays, its end free; undone, it is on the box again
+Gui.delete_selection
+Gui.get_full_vsj
+> {{"canvas": {{"order": [2, 3], "elements": {{"3": {c(whole(line(3, (500, 260), (600, 260), (500, 150), (600, 150)), None, 2))}}}, "selected": []}}, "history": {{"undo_label": "delete 1 element"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3], "elements": {{"3": {{"from_box": 1, "to_box": 2}}}}, "selected": [1]}}}}
+
+# a box drawn under a free end takes it, in the one step of the box
+Gui.set_line_point {{"id": 3, "point": "p3", "x": 900, "y": 500}}
+Gui.take_tool {{"tool": "box"}}
+Gui.add_box {{"x": 850, "y": 450, "w": 100, "h": 100}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4], "elements": {{"3": {{"from_box": 1, "to_box": 4}}}}, "selected": [4]}}, "history": {{"undo_label": "add box"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3], "elements": {{"3": {{"from_box": 1, "to_box": null}}}}}}}}
+
+# a file the core wrote opens with its line on its boxes, and is not dirty for it
+Gui.load_diagram {fx("two_snapshots.json")}
+Gui.select_snapshot {{"id": 0}}
+Gui.get_full_vsj
+> {{"file": {{"name": "two_snapshots", "dirty": false}}, "canvas": {{"elements": {{"3": {c(whole(L3, 1, 2))}}}}}}}
+""")
+
 
 for stale in os.listdir(TS):
     if stale.endswith(".ces") and stale[:-4] not in scripts: sys.exit("a script here was not generated: " + stale)

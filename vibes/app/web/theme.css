@@ -12,6 +12,8 @@
   --hotkey: #f5c84b; --hotkeyBg: #2b2412; --toastBg: #232934; --toastBorder: #323a47;
   /* the tools the application lays over a diagram: selection, marquee, handles */
   --select: #2f7cf6; --selectFill: rgba(47, 124, 246, 0.08); --handle: #ffffff;
+  /* a line's end on a box: its handle's fill, and the outline of the box an end being placed would land on */
+  --link: #1fa34a; --linkFill: rgba(31, 163, 74, 0.10);
   /* behind a swatch, so a color's alpha shows */
   --checkA: #ffffff; --checkB: #c9cfd8;
   /* the paper of a diagram: white in both themes. It is the diagram's, not the theme's; it is here only because

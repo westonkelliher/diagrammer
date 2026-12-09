@@ -1,31 +1,32 @@
 // +inc2
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
-// note: not reviewed by weston. The rule of which box an end is on is v1's annotateLines (main.js), which ran only when a file was saved; here Doc runs it on every change
-// note: whether an end follows its box (after_boxes_changed) is an open question for weston: vibes/DESIGN_CALLS.md
+// note: not reviewed by weston. Which box an end is on is v1's rule (annotateLines, vibes/prototype/web/js/main.js), which ran only when a file was saved; here Doc keeps it on every change
+// > 09-Dec-2026 [the 5 questions: 1, arrows follow their boxes] 1 yes.
+// > [initial_brainstorm.txt] lines carry from_box, to_box under the hood / so it's easier for an LLM to read
+// claude: his words settle that an end follows its box and that the line carries the ids. The rest is claude's (vibes/DESIGN_CALLS.md, lines): an end stays on its box when another box is put over it; a box that comes to lie under a free end takes it; where an end goes when its box is resized
 
 /**** Links ****/
-/* .description: which box each end of a line is on, and what happens to a line when its boxes change. No state, ylds only: the answers are kept on the lines themselves (from_box, to_box), so the saved file says "this arrow goes from box 16 to box 12" to an LLM that reads it. An end is on the topmost box (the latest added) whose rect, grown by 12px on every side, holds the end's point; on none, it is null. An end that is on a box stays on it for as long as the user does not move that end away and the box exists: it follows the box. */
+/* .description: which box each end of a line is on, and where an end goes when its box moves or is resized. No state, ylds only: the answers are kept on the lines themselves (from_box for p0, to_box for p3; null: the end is free), so the saved file says "this arrow goes from box 16 to box 12" to an LLM that reads it. Doc, which holds the lines, asks here on every change; the page bundles this module too, so a box being dragged takes its arrows along by the same rule before the backend has heard of it. Looking an end up (box_at): it is on the topmost box (the latest added) whose rect, grown by 12px on every side, holds the end's point; on none, it is free. An end is looked up when the user puts it somewhere (the line is drawn, the end is dragged, the line is moved without that box) and for as long as it is free: so a free end never lies on a box, and a box that is drawn, moved or resized over a free end takes it. An end that is on a box stays on that box, also when another box is put over it, until the user puts the end elsewhere or the box is gone, and it follows the box (followed). A line and its boxes are of one snapshot: from_box and to_box name boxes of the snapshot the line is in. */
 import { type Point, type Rect } from "./bezier.js";
 import { type Line, type Box, type ElementId } from "./shapes.js";
 
 /*** datashapes ***/
-type BoxChange = { before: Box, after: Box };   // one box moved or resized
+type LineEnd = "p0" | "p3";   // p0 is the end from_box is about, p3 the end to_box is about
+type BoxChange = { id: ElementId, before: Rect, after: Rect };   // one box moved or resized
 
 /*** protos ***/
 interface _interface {
 
     box_at(point: Point, boxes: Box[]): ElementId | null;
-    /* .returns: the id of the last of <boxes> (they come in the order added) whose rect, grown by 12px on every side, holds <point>; null when none does */
+    /* .returns: the id of the last of <boxes> (they come in the order added, the topmost last) whose rect, grown by 12px on every side, holds <point>; a point on the edge of the grown rect is held. null when none does */
 
-    linked(line: Line, boxes: Box[]): Line;
-    /* .returns: <line> with from_box = box_at(p0) and to_box = box_at(p3) */
-    /* .details: for a line the user just drew, moved, or dragged an end of, and for every line of a file that is loaded */
+    linked(line: Line, afresh: LineEnd[], boxes: Box[]): Line;
+    /* .returns: <line> with from_box and to_box as they are among <boxes>, which are all the boxes of its snapshot. An end is looked up (from_box = box_at(p0), to_box = box_at(p3)) when it is one of <afresh>, when it is free, or when its box is not one of <boxes>; any other end stays on its box. Nothing else of the line changes */
+    /* .details: <afresh>: the ends the user has just put somewhere. [] for a line the user did not touch: only its free ends, and those whose box is gone, are looked up */
 
-    after_boxes_changed(lines: Line[], changes: BoxChange[], boxes: Box[]): Line[];
-    /* .returns: those of <lines> that are different after <changes>, as they are now. An end on a changed box follows it: after a move it shifts as the box did; after a resize it keeps its place in proportion to the box's rect; its control point shifts with it. An end on no box is looked up again among <boxes> (box_at), so a box drawn or moved under a free end takes it. <boxes>: every box as it is after the changes */
-
-    after_boxes_removed(lines: Line[], removed: ElementId[]): Line[];
-    /* .returns: those of <lines> with an end on one of <removed>, with that end on no box; the line stays where it is */
+    followed(lines: Line[], changes: BoxChange[]): Line[];
+    /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width */
+    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it */
 
     /** +inc4: for an LLM, which names boxes and no coordinates **/
 

@@ -2,25 +2,25 @@
 # so this pins the parts that are stated: which parts there are, the head's length, when there is a kickback arrow.
 
 # a plain line: a head of three points, 9 + width x 2.5 long; no kickback arrow; a label box 31 high
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 2, "kickback": false, "dashed": false, "label": "", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 2, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 14, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
 
 # kickback on a long line: a small arrow of two points, tail then tip
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 0}, "c2": {"x": 200, "y": 0}, "p3": {"x": 300, "y": 0}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [*, *], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
 
 # kickback on a line shorter than head_len + 30 (here 40 against 54): none
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 30, "y": 0}, "p3": {"x": 40, "y": 0}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 10, "y": 0}, "c2": {"x": 30, "y": 0}, "p3": {"x": 40, "y": 0}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
 
 # a labelled line, with and without an offset of its own, answers too
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 0, "y": 0}, "c1": {"x": 100, "y": 50}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 5, "y": -7}, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}
 
 # a line of no length still answers
-Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 9, "y": 9}, "c1": {"x": 9, "y": 9}, "c2": {"x": 9, "y": 9}, "p3": {"x": 9, "y": 9}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null}}
+Shapes.line_geom {"line": {"id": 1, "type": "line", "p0": {"x": 9, "y": 9}, "c1": {"x": 9, "y": 9}, "c2": {"x": 9, "y": 9}, "p3": {"x": 9, "y": 9}, "color": "#000000", "width": 6, "kickback": true, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null}}
 > {"d": *, "length": *, "head": [*, *, *], "head_len": 24, "kickback": [], "label_anchor": {"x": *, "y": *}, "label_box": {"x": *, "y": *, "w": *, "h": 31}}

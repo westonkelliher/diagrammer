@@ -1,21 +1,37 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: the input of draw.mjs for the design page of diagrammer v2. not reviewed by weston (the five answers on it are his, 09-Dec). `node draw.mjs apps.mjs index.html`
 // note: 09-Dec redrawn for vibes/TODO_reduce_modules.md: core 17 -> 10 modules, full 22 -> 12
+// note: 09-Dec +1 dropped by weston; +2 (box-to-box lines) designed: vibes/TODO_plus2_links.md
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
-<li><span class="q">Arrows follow their boxes: yes.</span> An end that is on a box moves with it; a free end stays free.</li>
+<li><span class="q">Arrows follow their boxes: yes.</span> An end that is on a box moves with it; a free end stays free. <span>This is +2, in the note beside.</span></li>
 <li><span class="q">The page is plain TS, no frontend CE, no fsj: yes.</span> One guiState object, one draw(vsj, guiState), real molten-key. <span>Its draw code is a copy of the backend's stateless draw code (Render, Shapes, Bezier, the color helper), put into the page's script when it is built; drawing never calls the backend.</span></li>
 <li><span class="q">Frontend state = any gesture in progress: yes.</span> Drags, text being typed, an open dialog, the color editor's sliders. The backend hears one event when it ends.</li>
 <li><span class="q">Selection kept out of undo: no.</span> Every undo step records the selection, and undo puts it back. Selecting is a step of its own, as in Blender; a click that changes nothing is not. <span>What follows (claude's calls): Selection moved under Diagram; showing another snapshot is a step too, because the selection belongs to the snapshot shown; neither makes the file dirty. Tool, color in hand, clipboard and file path are never undone.</span></li>
-<li><span class="q">Explicit Save plus a recovery file: yes.</span> v1's localStorage autosave becomes the recovery file (+1).</li>
+<li><span class="q">Explicit Save plus a recovery file: yes.</span> <span>The recovery file was part of +1, which is dropped: unsaved work lives in the server's memory until it is saved.</span></li>
 </ol></div>
 <div class="note"><h5>build order</h5><table>
-<tr><td><em class="inc i0">core</em></td><td>10 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save. To be approved before anything else is built.</td></tr>
-<tr><td><em class="inc i1">+1</em></td><td>the rest of v1: edit pane (Doc's table of properties), labels, kickback, nudge, copy / paste / duplicate (Gui's clipboard), palette editing, snapshot rename and delete, the recovery file, molten-key's command pane.</td></tr>
-<tr><td><em class="inc i1">+2</em></td><td><b>box-to-box</b>: Links keeps from_box / to_box right on every change.</td></tr>
-<tr><td><em class="inc i1">+3</em></td><td><b>image export</b> (SVG, PNG) and <b>lines that point at a file</b> (shift-click the label: emacs). No new module.</td></tr>
-<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm.</td></tr>
+<tr><td><em class="inc i0">core</em></td><td><b>Built, approved 09-Dec.</b> 10 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save.</td></tr>
+<tr><td><em class="inc ix">+1</em></td><td><b>Dropped 09-Dec</b> ("we don't need v1 parity"): edit pane, labels, kickback, nudge, copy / paste, palette editing, snapshot rename and delete, the recovery file. It stays in <code>full/specs</code>, marked, and is never built.</td></tr>
+<tr><td><em class="inc i1">+2</em></td><td><b>box-to-box</b>, in progress: specs, tests and this page are done; the modules and the page are next. One new module, <code>Links</code>.</td></tr>
+<tr><td><em class="inc i1">+3</em></td><td><b>image export</b> (SVG, PNG) and <b>lines that point at a file</b> (shift-click the label: emacs). No new module. <span>Setting a line's label and file was +1's: +3 needs its own way.</span></td></tr>
+<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm. <span>Its <code>set</code> and <code>load_element</code> used +1's protos too.</span> Then the root <code>start.sh</code> is re-pointed.</td></tr>
+</table></div>
+<div class="note"><h5>+2 box-to-box <span class="tag">designed 09-Dec</span></h5>
+<svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="a line on two boxes; the first box moved and the line's end went along; the first box deleted and the end is free">
+<g><rect class="sb" x="10" y="20" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 37 L134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="son" cx="70" cy="37" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">on two boxes</text></g>
+<g transform="translate(225 0)"><rect class="sg" x="10" y="20" width="60" height="34"/><rect class="sb" x="10" y="56" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 73 C100 73 110 37 134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="son" cx="70" cy="73" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">the box moved: its end went along</text></g>
+<g transform="translate(450 0)"><rect class="sg" x="10" y="20" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 37 L134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="soff" cx="70" cy="37" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">the box deleted: the end is free</text></g>
+</svg>
+<table>
+<tr><td>on a box</td><td>An end is on the topmost box whose rect, grown by 12px, holds it (v1's rule). It is looked up when the user puts it somewhere: the line drawn, the end let go, the line moved without that box.</td></tr>
+<tr><td>follows</td><td>The box moved: the end and its control point shift with it. The box resized: the end keeps its place along the edge. The lines that followed are part of the box's step: <b>one undo</b> takes both back.</td></tr>
+<tr><td>stays</td><td>An end on a box stays on it when another box is put over it, until the user moves that end or the box is deleted.</td></tr>
+<tr><td>free ends</td><td>A free end never lies on a box: a box drawn, moved or resized over it takes it. The box deleted: the line stays where it is, on what is still under that end, or free.</td></tr>
+<tr><td>snapshots</td><td>A snapshot's lines are on that snapshot's boxes; a copied snapshot keeps them.</td></tr>
+<tr><td>the file</td><td><code>from_box</code>, <code>to_box</code> on the line, after <code>label_off</code>. <b>Still version 2.</b> A v1 file and a file the core saved open as before and get them on the way in; saved again, they have them.</td></tr>
+<tr><td>the shape</td><td><code>Links</code> (stateless: <code>box_at</code>, <code>linked</code>, <code>followed</code>) under <code>Doc</code>, which keeps the lines right inside its verbs; <code>Doc.link_free_ends</code> for a load. <b>No new Gui event, no change of the vsj's shape.</b> The page bundles <code>Links</code> to draw a drag.</td></tr>
 </table></div>
 <div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
 <tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
@@ -29,10 +45,10 @@ const above = `
 const below = `
 <div class="notes">
 <div class="note"><h5>features by category (what decided the modules)</h5><table>
-<tr><td>the document</td><td><code>Doc</code>: page, palette, snapshots, their elements, which properties (+1); <code>Links</code> (line ends and boxes, +2)</td></tr>
+<tr><td>the document</td><td><code>Doc</code>: page, palette, snapshots, their elements; <code>Links</code> (which box a line's end is on, +2)</td></tr>
 <tr><td>geometry, drawing</td><td><code>Shapes</code> (element shapes, text widths) <code>Bezier</code> <code>Render</code>, the color helper: stateless; the page is built with a copy</td></tr>
 <tr><td>steps and the file</td><td><code>Diagram</code> over <code>Selection</code> <code>History</code> <code>Format</code>, the fixture helper</td></tr>
-<tr><td>a person's session</td><td><code>Gui</code> (tool and color in hand, clipboard +1) over <code>Vsj</code></td></tr>
+<tr><td>a person's session</td><td><code>Gui</code> (tool and color in hand) over <code>Vsj</code></td></tr>
 <tr><td>an LLM's session</td><td><code>Llm</code> (reads a snapshot as boxes and arrows)</td></tr>
 <tr><td>the outside world</td><td><code>external.ts</code>: write, list, png, emacs (sender and receiver). Reading is the fixture helper: path + hash</td></tr>
 <tr><td>the page</td><td>keys (molten-key), <code>guiState</code>, <code>draw</code>, glue</td></tr>
@@ -42,13 +58,13 @@ const below = `
 <li><b>Open</b> is your fixture pattern: <code>load_diagram(diagram_fixture, hash)</code>. The server (or the LLM, with <code>sha256sum</code>) gives the path and hash; the fixture helper (<code>modules/fixture.ts</code>) reads the file and refuses another content. Tests start the same way from <code>backend/fixtures/</code>.</li>
 <li><b>The log</b>: the server writes every call to <code>app/logs/&lt;time&gt;.ces</code>; it replays with <code>ceb --test backend --script</code>.</li>
 <li><b>An LLM</b> uses a ce instance of the same CE with only <code>Llm</code> callable, never while the window is in use. Both load the file and save it.</li>
-<li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype when the core is approved.</li>
+<li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype at the cutover, after +4.</li>
 </ul></div>
 </div>
-<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (core) and <code>vibes/backend/full/specs/</code> (everything).</p>`
+<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built: core + 2) and <code>vibes/backend/full/specs/</code> (everything).</p>`
 export default [{
     name: "diagrammer v2", dir: "diagrammer/vibes",
-    note: "A design: nothing here is built. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
+    note: "The core is built and approved; +2 is designed and tested, not built; +3 and +4 are a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
     left_out: "tests; the page's files beyond its four parts; the copy the LLM's ce instance has of the same modules (drawn once: the two never run together).",
     above, below,
     processes: [[
@@ -70,7 +86,7 @@ export default [{
             Format: "the file format; reads v1",
             Doc: "the document: page, palette, snapshots, their elements",
             Render: "elements to SVG: thumbnails, export",
-            Links: "line ends on boxes",
+            Links: "which box a line's end is on; where it follows to",
             Shapes: "what an element is and where; moving, resizing; text widths",
             Bezier: "curve math",
         } }, glue: [
@@ -98,5 +114,6 @@ export default [{
         ["external.ts", "emacs", "io", "opens file"],
         ["backend.Vsj", "main.ts", "peer", "vsj copy"],
         ["backend.Render", "draw", "bundle", "copied in at build time"],
+        ["backend.Links", "guiState", "bundle", "copied in: a drag takes its arrows along"],
     ],
 }]

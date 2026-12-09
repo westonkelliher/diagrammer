@@ -1,5 +1,6 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The standard protos and the base/working pair are stocker's (~/dev/grim/vibes/stocker/specs/vsj.ts)
+// note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
 
 /**** Vsj ****/
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
@@ -93,6 +94,7 @@ type Canvas = {
 };
 // @component Canvas
 // a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
+// +inc2: a line of .elements carries from_box and to_box: the handle of an end that is on a box is drawn filled, and while an end is being placed the box it would land on is outlined (the page's copy of Links)
 
 type EditPane = {   // +inc1
     title: string,     // "box", "3 elements", "" when nothing is selected  // +inc1
@@ -201,7 +203,7 @@ interface _interface {
     notify(text: string, kind: "info" | "done" | "danger");
     /* .effect: in state.working, sets notif.text and notif.kind and adds 1 to notif.n */
 
-    /** +inc1: the edit pane **/
+    /** +inc1 (dropped): the edit pane **/
 
     show_edit_pane(title: string, fields: Field[]);
     /* .effect: sets edit_pane.title and edit_pane.fields in state.working */

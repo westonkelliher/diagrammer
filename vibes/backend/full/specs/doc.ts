@@ -1,9 +1,12 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The verbs are what v1's main.js did to its doc object; the file's shape is specs/format.ts; the properties table is v1's model.js (PROPS, mutualProps) and main.js (applyProp)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): Elements, Snapshots and Palette (and Props, +inc1) were modules under Doc, which mostly forwarded to them; their state and rules are Doc's own now. The element shapes are in specs/shapes.ts
+// note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
 
 /**** Doc ****/
-/* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", a palette of black and white, a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Since +inc1 it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line, since +inc3). Its state is in memory. */
+/* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", a palette of black and white, a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
+// +inc1: it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line)
+// +inc2: lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end lies on no box (it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
 import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke, type Size } from "./shapes.js";
 
@@ -35,7 +38,7 @@ var counter: number = 1;   // the id of the next snapshot, and the number in its
 // the elements
 var by_snapshot: Record<SnapshotId, Element[]> = { 0: [] };
 var next_id: ElementId = 1;
-var last_added: ElementId[] = [];   // the ids the last add made: add_* (since +inc1 put_copies, since +inc4 connect)
+var last_added: ElementId[] = [];   // the ids the last add made: add_*
 // what a new element starts with (weston's brainstorm: draw width 6px, text bold at size 38)
 var draw_width: number = 6;
 var text_size: number = 38;
@@ -54,6 +57,7 @@ interface _interface {
     add_box(rect: Rect, color: Hex);
     /* .effect: adds a box of <rect> in <color>, with the next id: width draw_width, radius box_radius, no fill, not dashed. last_added becomes its id */
     /* .details: a box of no size (w or h 0) is taken, and so is a line whose ends are one point: the page does not send a press without a drag */
+    /* .details: then the lines are linked again: a free end the new box lies under is on it. An end that is on another box stays there, though the new box is on top */   // +inc2
     /* .errors: <rect> has a negative w or h */
 
     add_text(at: Point, text: string, color: Hex);
@@ -62,6 +66,7 @@ interface _interface {
 
     add_line(p0: Point, p3: Point, color: Hex);
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
+    /* .details: both its ends are looked up (Links.linked): each is on the topmost box it lies on, or free. Both may be on one box */   // +inc2
 
     add_brush(points: Stroke, color: Hex);
     /* .effect: adds a brush stroke of Shapes.simplified(<points>), with the next id: width draw_width. last_added becomes its id */
@@ -69,14 +74,17 @@ interface _interface {
 
     move(ids: ElementId[], dx: number, dy: number);
     /* .effect: shifts the elements <ids> by <dx>, <dy> (Shapes.moved) */
+    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again: a free end that a moved box now lies under is on it */   // +inc2
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     resize_box(id: ElementId, rect: Rect);
     /* .effect: the box <id> gets <rect> */
+    /* .details: the ends on it follow (Links.followed: an end on its edge stays on that edge, at the same place along it); then the lines are linked again */   // +inc2
     /* .errors: <id> is not a box of the current snapshot; <rect> has a negative w or h */
 
     set_line_point(id: ElementId, point: LinePoint, to: Point);
     /* .effect: the line <id> becomes Shapes.with_point(line, <point>, <to>) */
+    /* .details: p0 or p3: that end is looked up afresh where it is put (Links.linked with it): it leaves its box, stays on it, or lands on another; the other end is not touched. c1 or c2: no end moves and nothing is looked up */   // +inc2
     /* .errors: <id> is not a line of the current snapshot */
 
     set_text(id: ElementId, text: string);
@@ -85,6 +93,7 @@ interface _interface {
 
     remove(ids: ElementId[]);
     /* .effect: takes the elements <ids> out of the current snapshot, and of no other; their ids are never used again */
+    /* .details: then the lines are linked again: a line that was on a removed box stays where it is, and that end is on the topmost box still under it, or free */   // +inc2
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     /** snapshots **/
@@ -92,6 +101,7 @@ interface _interface {
     new_snapshot();
     /* .effect: a new snapshot with id counter and name "snapshot_<counter>" goes last in the row, holding a copy of every element of the current one (ids and order kept), and becomes current; counter goes up by 1 */
     /* .details: a copy: a change in one snapshot is not a change in the other */
+    /* .details: a copied line is on the copies of its boxes: the ids are kept, and from_box and to_box name boxes of the line's own snapshot. A box moved in one snapshot takes only that snapshot's lines along */   // +inc2
 
     select_snapshot(id: SnapshotId);
     /* .effect: <id> becomes current */
@@ -105,11 +115,12 @@ interface _interface {
     set_state(state: DocState);
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
+    /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end that lies on a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */   // +inc2
 
     get_state(): DocState;
     /* .returns: a copy of the whole document */
 
-    /** +inc1: properties, labels, copies, palette, snapshot rename and delete **/
+    /** +inc1 (dropped): properties, labels, copies, palette, snapshot rename and delete **/
 
     set_prop(ids: ElementId[], prop: PropName, value: PropValue);
     /* .effect: sets <prop> on those of <ids> whose type has it, to <value> as it is stored: a number clamped to the property's min and max, anything else as given */
@@ -120,7 +131,7 @@ interface _interface {
     /* .errors: <id> is not a line of the current snapshot */
 
     put_copies(elements: Element[], dx: number, dy: number);
-    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. Since +inc2 a copied line's ends are looked up among the boxes there, the copied ones included */
+    /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
     /* .errors: <elements> is empty; one of them is not a whole element of its type */
 
     rename_snapshot(id: SnapshotId, name: string);
@@ -158,9 +169,9 @@ interface _interface {
 
     /** +inc2: lines know their boxes **/
 
-    relink_all();
-    /* .effect: in every snapshot, every line's from_box and to_box are looked up again (Links.linked) */
-    /* .details: for a file that was loaded: a v1 file has them stale or not at all. From +inc2 on the verbs above keep them right themselves: add_line, set_line_point, move (of a line) and put_copies look the line's ends up (Links.linked); add_box, resize_box and move (of a box without the line) run Links.after_boxes_changed; remove runs Links.after_boxes_removed */
+    link_free_ends();
+    /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end that lies on a box is on it. An end that is on a box stays on it */
+    /* .details: for a document that has just come from a file (Diagram.load_diagram, after set_state): a version 1 file and a file the core wrote have every end free (specs/format.ts), so every end is looked up; a file written since has nothing to look up, and loads as it was saved. The verbs above keep the lines right themselves, in the current snapshot */
 
     /** +inc4: for an LLM **/
 

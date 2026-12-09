@@ -4,12 +4,17 @@
 // and the rules that span them. Every verb works on the current snapshot unless it names another.
 // A verb checks all it can refuse before it changes anything, so a refused verb leaves the document
 // as it was and uses up no id. It checks shapes (checks.ts), not meaning. Its state is in memory.
+// Lines know their boxes: a line carries the box each of its ends is on (from_box, to_box), and Doc
+// keeps the two right with Links inside the verb that changes a box or a line. "The lines are linked
+// again" (relinked): every line of the snapshot becomes Links.linked(line, [], its boxes).
 import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
 import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, state_problem, canon_state, canon_row } from "./checks.ts"
 import { is_hex } from "./color.ts"
 import { _module as Shapes } from "./_shapes.ts"
+import { _module as Links } from "./_links.ts"
 import type { Point, Rect } from "./_bezier.ts"
-import type { Hex, Element, ElementId, LinePoint, Stroke, Size } from "./_shapes.ts"
+import type { Hex, Element, ElementId, LinePoint, Stroke, Size, Box, Line } from "./_shapes.ts"
+import type { LineEnd, BoxChange } from "./_links.ts"
 
 // -- datashapes -- //
 export type SnapshotId = number;
@@ -70,6 +75,55 @@ function add(element: Element) {
     last_added = [element.id]
 }
 
+// the boxes of <list>, in its order (the topmost last)
+function boxes_of(list: Element[]): Box[] {
+    const boxes: Box[] = []
+    for (const el of list) {
+        if (el.type === "box") boxes.push(el)
+    }
+    return boxes
+}
+
+// pure: <list> with its lines linked again: each line becomes Links.linked(line, its ends in
+// <afresh> or [], the boxes of <list>). <afresh>: the ends the user has just put somewhere, by line id
+function relinked(list: Element[], afresh: Record<ElementId, LineEnd[]>): YldResult<Element[]> {
+    const boxes = boxes_of(list)
+    const out: Element[] = []
+    for (const el of list) {
+        if (el.type !== "line") {
+            out.push(el)
+            continue
+        }
+        let ends: LineEnd[] = []
+        if (afresh[el.id] !== undefined) ends = afresh[el.id]
+        const line = Links.linked({ line: el, afresh: ends, boxes })
+        if (isErr(line)) return line
+        out.push(val(line))
+    }
+    return ok(out)
+}
+
+// pure: <list> with its lines as Links.followed puts them after <changes> to its boxes
+function with_followed(list: Element[], changes: BoxChange[]): YldResult<Element[]> {
+    const lines: Line[] = []
+    for (const el of list) {
+        if (el.type === "line") lines.push(el)
+    }
+    const followed = Links.followed({ lines, changes })
+    if (isErr(followed)) return followed
+    const out: Element[] = []
+    let n = 0
+    for (const el of list) {
+        if (el.type === "line") {
+            out.push(val(followed)[n])
+            n += 1
+        } else {
+            out.push(el)
+        }
+    }
+    return ok(out)
+}
+
 // changes state: the whole document becomes <state>, which must have no state_problem; last_added becomes []
 function put_state(state: DocState) {
     const fresh = canon_state(state)
@@ -100,6 +154,7 @@ interface _interface {
     reset(args: null): MutResult;
     set_state(args: { state: DocState }): MutResult;
     get_state(args: null): YldResult<DocState>;
+    link_free_ends(args: null): MutResult;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -115,7 +170,7 @@ interface _interface {
 
 export const _muts = [
     "add_box", "add_text", "add_line", "add_brush", "move", "resize_box", "set_line_point", "set_text", "remove",
-    "new_snapshot", "select_snapshot", "reset", "set_state",
+    "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
 ];
 
 export const _module: _interface = {
@@ -129,14 +184,20 @@ export const _module: _interface = {
         if (args.rect.w < 0 || args.rect.h < 0) return err("add_box: rect has a negative w or h")
         if (!is_hex(args.color)) return err(`add_box: color is not a Hex: ${JSON.stringify(args.color)}`)
         const rect = args.rect
-        add({
-            id: 0, type: "box", x: rect.x, y: rect.y, w: rect.w, h: rect.h, color: args.color,
+        const box: Box = {
+            id: next_id, type: "box", x: rect.x, y: rect.y, w: rect.w, h: rect.h, color: args.color,
             width: draw_width, fill: "none", radius: box_radius, dashed: false,
-        })
+        }
+        // the lines as they are with the new box there, before anything changes
+        const linked = relinked([...by_snapshot[current], box], {})
+        if (isErr(linked)) return linked
+        add(box)
+        by_snapshot[current] = val(linked)
         return OK
     },
     /* .effect: adds a box of <rect> in <color>, with the next id: width draw_width, radius box_radius, no fill, not dashed. last_added becomes its id */
     /* .details: a box of no size (w or h 0) is taken, and so is a line whose ends are one point: the page does not send a press without a drag */
+    /* .details: then the lines are linked again: a free end the new box lies under is on it. An end that is on another box stays there, though the new box is on top */
     /* .errors: <rect> has a negative w or h */
 
     add_text(args: { at: Point, text: string, color: Hex }): MutResult {
@@ -160,13 +221,21 @@ export const _module: _interface = {
         if (isErr(straight)) return straight
         if (!is_hex(args.color)) return err(`add_line: color is not a Hex: ${JSON.stringify(args.color)}`)
         const curve = val(straight)
-        add({
-            id: 0, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3,
-            color: args.color, width: draw_width, kickback: false, dashed: false, label: "", label_off: null,
+        const line = Links.linked({
+            line: {
+                id: next_id, type: "line", p0: curve.p0, c1: curve.c1, c2: curve.c2, p3: curve.p3,
+                color: args.color, width: draw_width, kickback: false, dashed: false, label: "", label_off: null,
+                from_box: null, to_box: null,
+            },
+            afresh: ["p0", "p3"],
+            boxes: boxes_of(by_snapshot[current]),
         })
+        if (isErr(line)) return line
+        add(val(line))
         return OK
     },
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
+    /* .details: both its ends are looked up (Links.linked): each is on the topmost box it lies on, or free. Both may be on one box */
 
     add_brush(args: { points: Stroke, color: Hex }): MutResult {
         if (!isObj(args) || !isStroke(args.points)) return err("add_brush: points must be a list of [x, y]")
@@ -187,20 +256,44 @@ export const _module: _interface = {
         const ids = unique(args.ids)
         const missing = first_missing(ids)
         if (missing !== null) return err(`move: no element ${missing} in the current snapshot`)
-        // every element is shifted before any is put back, so a refused move changes nothing
+        // the whole list is worked out before it is put back, so a refused move changes nothing
         const list = by_snapshot[current]
-        const moved: Element[] = []
+        let next: Element[] = [...list]
+        const changes: BoxChange[] = []
+        const afresh: Record<ElementId, LineEnd[]> = {}
         for (const id of ids) {
-            const shifted = Shapes.moved({ element: list[place_of(id)], dx: args.dx, dy: args.dy })
+            const place = place_of(id)
+            const el = list[place]
+            const shifted = Shapes.moved({ element: el, dx: args.dx, dy: args.dy })
             if (isErr(shifted)) return shifted
-            moved.push(val(shifted))
+            const now = val(shifted)
+            next[place] = now
+            if (el.type === "box" && now.type === "box") {
+                changes.push({
+                    id, before: { x: el.x, y: el.y, w: el.w, h: el.h }, after: { x: now.x, y: now.y, w: now.w, h: now.h },
+                })
+            } else if (el.type === "line") {
+                // a moved line stays on a box that moved with it; its other ends are looked up where they land
+                const ends: LineEnd[] = []
+                if (el.from_box === null || !ids.includes(el.from_box)) ends.push("p0")
+                if (el.to_box === null || !ids.includes(el.to_box)) ends.push("p3")
+                afresh[id] = ends
+            }
         }
-        for (const el of moved) {
-            list[place_of(el.id)] = el
+        // the lines that did not move follow the boxes that did
+        const rest: Element[] = next.filter(el => !ids.includes(el.id))
+        const followed = with_followed(rest, changes)
+        if (isErr(followed)) return followed
+        for (const el of val(followed)) {
+            next[place_of(el.id)] = el
         }
+        const linked = relinked(next, afresh)
+        if (isErr(linked)) return linked
+        by_snapshot[current] = val(linked)
         return OK
     },
     /* .effect: shifts the elements <ids> by <dx>, <dy> (Shapes.moved) */
+    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again: a free end that a moved box now lies under is on it */
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     resize_box(args: { id: ElementId, rect: Rect }): MutResult {
@@ -211,13 +304,18 @@ export const _module: _interface = {
         if (args.rect.w < 0 || args.rect.h < 0) return err("resize_box: rect has a negative w or h")
         const box = by_snapshot[current][val(place)]
         if (box.type !== "box") return err(`resize_box: ${args.id} is not a box of the current snapshot`)
-        box.x = args.rect.x
-        box.y = args.rect.y
-        box.w = args.rect.w
-        box.h = args.rect.h
+        const rect = { x: args.rect.x, y: args.rect.y, w: args.rect.w, h: args.rect.h }
+        const next: Element[] = [...by_snapshot[current]]
+        next[val(place)] = { ...box, ...rect }
+        const followed = with_followed(next, [{ id: box.id, before: { x: box.x, y: box.y, w: box.w, h: box.h }, after: rect }])
+        if (isErr(followed)) return followed
+        const linked = relinked(val(followed), {})
+        if (isErr(linked)) return linked
+        by_snapshot[current] = val(linked)
         return OK
     },
     /* .effect: the box <id> gets <rect> */
+    /* .details: the ends on it follow (Links.followed: an end on its edge stays on that edge, at the same place along it); then the lines are linked again */
     /* .errors: <id> is not a box of the current snapshot; <rect> has a negative w or h */
 
     set_line_point(args: { id: ElementId, point: LinePoint, to: Point }): MutResult {
@@ -228,10 +326,18 @@ export const _module: _interface = {
         if (line.type !== "line") return err(`set_line_point: ${args.id} is not a line of the current snapshot`)
         const bent = Shapes.with_point({ line, point: args.point, to: args.to })
         if (isErr(bent)) return bent
-        by_snapshot[current][val(place)] = val(bent)
+        if (args.point === "p0" || args.point === "p3") {
+            // an end the user has just put somewhere is looked up there
+            const linked = Links.linked({ line: val(bent), afresh: [args.point], boxes: boxes_of(by_snapshot[current]) })
+            if (isErr(linked)) return linked
+            by_snapshot[current][val(place)] = val(linked)
+        } else {
+            by_snapshot[current][val(place)] = val(bent)
+        }
         return OK
     },
     /* .effect: the line <id> becomes Shapes.with_point(line, <point>, <to>) */
+    /* .details: p0 or p3: that end is looked up afresh where it is put (Links.linked with it): it leaves its box, stays on it, or lands on another; the other end is not touched. c1 or c2: no end moves and nothing is looked up */
     /* .errors: <id> is not a line of the current snapshot */
 
     set_text(args: { id: ElementId, text: string }): MutResult {
@@ -257,10 +363,13 @@ export const _module: _interface = {
         const ids = args.ids
         const missing = first_missing(ids)
         if (missing !== null) return err(`remove: no element ${missing} in the current snapshot`)
-        by_snapshot[current] = by_snapshot[current].filter(el => !ids.includes(el.id))
+        const linked = relinked(by_snapshot[current].filter(el => !ids.includes(el.id)), {})
+        if (isErr(linked)) return linked
+        by_snapshot[current] = val(linked)
         return OK
     },
     /* .effect: takes the elements <ids> out of the current snapshot, and of no other; their ids are never used again */
+    /* .details: then the lines are linked again: a line that was on a removed box stays where it is, and that end is on the topmost box still under it, or free */
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     /** snapshots **/
@@ -276,6 +385,7 @@ export const _module: _interface = {
     },
     /* .effect: a new snapshot with id counter and name "snapshot_<counter>" goes last in the row, holding a copy of every element of the current one (ids and order kept), and becomes current; counter goes up by 1 */
     /* .details: a copy: a change in one snapshot is not a change in the other */
+    /* .details: a copied line is on the copies of its boxes: the ids are kept, and from_box and to_box name boxes of the line's own snapshot. A box moved in one snapshot takes only that snapshot's lines along */
 
     select_snapshot(args: { id: SnapshotId }): MutResult {
         if (!isObj(args) || !isCount(args.id) || !order.includes(args.id)) return err(`select_snapshot: no snapshot ${JSON.stringify(args?.id)}`)
@@ -308,6 +418,7 @@ export const _module: _interface = {
     },
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
+    /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end that lies on a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
 
     get_state(args: null): YldResult<DocState> {
         return ok({
@@ -318,6 +429,22 @@ export const _module: _interface = {
         })
     },
     /* .returns: a copy of the whole document */
+
+    /** lines know their boxes **/
+
+    link_free_ends(args: null): MutResult {
+        // every snapshot is worked out before any is put back
+        const fresh: Record<SnapshotId, Element[]> = {}
+        for (const id of order) {
+            const linked = relinked(by_snapshot[id], {})
+            if (isErr(linked)) return linked
+            fresh[id] = val(linked)
+        }
+        by_snapshot = fresh
+        return OK
+    },
+    /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end that lies on a box is on it. An end that is on a box stays on it */
+    /* .details: for a document that has just come from a file (Diagram.load_diagram, after set_state): a version 1 file and a file the core wrote have every end free (specs/format.ts), so every end is looked up; a file written since has nothing to look up, and loads as it was saved. The verbs above keep the lines right themselves, in the current snapshot */
 
     /** reading **/
 

@@ -25,6 +25,8 @@ export type Line = {
     kickback: boolean, dashed: boolean,
     label: string,              // "" is no label
     label_off: Point | null,    // the label's position from its anchor on the line; null: beside the line
+    from_box: ElementId | null, // the id of the box p0 is on, a box of the line's own snapshot; null: that end is free (specs/links.ts)
+    to_box: ElementId | null,   // the same for p3
 };
 export type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
 export type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (checks.ts: element_problem)
@@ -260,6 +262,7 @@ export const _module: _interface = {
         return ok(el)
     },
     /* .returns: <element> shifted by <dx>, <dy>: every point of it. A line's label keeps its offset from the line */
+    /* .details: Shapes knows no boxes under a line's ends: moved and with_point give the line back with the from_box and to_box it came with. Doc keeps them right, with Links */
 
     with_point(args: { line: Line, point: LinePoint, to: Point }): YldResult<Line> {
         if (!isObj(args) || !is_line(args.line)) return err("with_point: line must be a whole line")

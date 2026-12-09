@@ -24,6 +24,7 @@ export const NEW_PALETTE = ["#000000", "#ffffff"]
 const isSize = (x: unknown): boolean => isNum(x) && x >= 0
 const isFill = (x: unknown): boolean => x === "none" || x === "tint" || x === "solid"
 const isPointOrNull = (x: unknown): boolean => x === null || isPoint(x)
+const isIdOrNull = (x: unknown): boolean => x === null || isCount(x)
 export function isStroke(x: unknown): x is [number, number][] {
     if (!Array.isArray(x)) return false
     for (const p of x) {
@@ -51,6 +52,7 @@ const LINE_FIELDS: Field[] = [
     { key: "color", good: is_hex }, { key: "width", good: isSize },
     { key: "kickback", good: isBool }, { key: "dashed", good: isBool },
     { key: "label", good: isStr }, { key: "label_off", good: isPointOrNull },
+    { key: "from_box", good: isIdOrNull }, { key: "to_box", good: isIdOrNull },
 ]
 const BRUSH_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "brush" },
@@ -116,6 +118,16 @@ export function all_problem(all: unknown): string | null {
             if (seen.includes(el.id)) return `snapshot ${key}: the id ${el.id} is used twice`
             if (el.id >= all.next_id) return `snapshot ${key}: the id ${el.id} is not below next_id (${all.next_id})`
             seen.push(el.id)
+        }
+        // a line's ends are on boxes of its own snapshot (specs/links.ts)
+        const boxes: number[] = []
+        for (const el of list) {
+            if (el.type === "box") boxes.push(el.id)
+        }
+        for (const el of list) {
+            if (el.type !== "line") continue
+            if (el.from_box !== null && !boxes.includes(el.from_box)) return `snapshot ${key}, element ${el.id}: its from_box ${el.from_box} is not a box of its snapshot`
+            if (el.to_box !== null && !boxes.includes(el.to_box)) return `snapshot ${key}, element ${el.id}: its to_box ${el.to_box} is not a box of its snapshot`
         }
     }
     return null
