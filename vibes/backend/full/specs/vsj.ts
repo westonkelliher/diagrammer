@@ -3,10 +3,9 @@
 
 /**** Vsj ****/
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
-import { type Hex } from "./color.js";
-import { type Element, type ElementId, type SnapshotId } from "./elements.js";
-import { type Tool } from "./tools.js";
-import { type Field } from "./props.js";   // +inc1
+import { type Hex, type Element, type ElementId } from "./shapes.js";
+import { type SnapshotId } from "./doc.js";
+import { type Field } from "./doc.js";   // +inc1
 
 /*** datashapes ***/
 // # diagrammer
@@ -73,6 +72,7 @@ type PaletteBar = {
 // @component PaletteBar
 // swatches, the one equal to .current marked
 
+type Tool = "move" | "box" | "text" | "line" | "brush";
 type ToolBar = {
     tool: Tool,
     _events: ["take_tool"],

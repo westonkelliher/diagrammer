@@ -2,7 +2,8 @@
 # created: 2026-12-09, last_edited: 2026-12-09, author: claude
 # note: not reviewed by weston. Bundles the page (web/src/main.ts) into web/dist/app.js with esbuild, as proc2's
 # web/build.sh does. The bundle holds a build-time copy of the backend's stateless draw modules (Render, Shapes,
-# Bezier, TextMetrics, Color: src/backend.ts imports them from vibes/backend/modules) and the real molten-key:
+# Bezier, with Shapes' text width table and the color helper: src/backend.ts imports them from
+# vibes/backend/modules) and the real molten-key:
 # an export of the commit in web/molten-key.commit into web/molten-key/ (git ignores it), never its working tree.
 # env: MOLTEN_KEY_REPO (~/dev/molten-key)
 set -euo pipefail

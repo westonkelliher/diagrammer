@@ -1,16 +1,34 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 //// Shapes Implementation //// (spec: specs/shapes.ts)
-// Where an element is and what moving it gives. No state, ylds only: every proto takes elements
-// and gives back numbers or new elements. A port of v1's model.js and render.js (bbox, translate,
-// labelAnchor, labelPos, lineGeom, simplify) and main.js (marqueeHits, the handle rules).
-import { type YldResult, ok, err, isErr, val, isObj, isNum, isPoint, isRect, copy } from "./_util.ts"
+// What an element is, where it is and what moving it gives: the shapes of the four element types,
+// bounding boxes, how wide text is, a line's geometry, and the rules of a move, a resize and a
+// marquee. No state, ylds only: every proto takes elements and gives back numbers or new elements.
+// A port of v1's model.js and render.js (bbox, translate, labelAnchor, labelPos, lineGeom, simplify)
+// and main.js (marqueeHits, the handle rules). Text is measured in DM Sans, regular (400) and bold
+// (700), from a table of advance widths (dm_sans_widths.ts, generated from the vendored font files
+// by vibes/fonts/gen_widths.mjs), not by a browser. No kerning.
+import { type YldResult, ok, err, isErr, val, isObj, isStr, isBool, isNum, isPoint, isRect, copy } from "./_util.ts"
 import { element_problem, isStroke } from "./checks.ts"
+import { UNITS_PER_EM, REGULAR, BOLD } from "./dm_sans_widths.ts"
 import { _module as Bezier } from "./_bezier.ts"
-import { _module as TextMetrics } from "./_text_metrics.ts"
 import type { Point, Rect, Curve } from "./_bezier.ts"
-import type { Element, Line, LinePoint, Stroke } from "./_elements.ts"
 
 // -- datashapes -- //
+export type Hex = string;   // a color: "#rrggbb", or "#rrggbbaa" with alpha, lowercase. Its rules are the pure helper color.ts
+export type ElementId = number;
+export type Stroke = [number, number][];   // a brush stroke's points, x then y
+export type LinePoint = "p0" | "c1" | "c2" | "p3";   // a line runs from p0 (where the drag began) to p3 (the arrow head); c1 and c2 bend it
+export type Box = { id: ElementId, type: "box", x: number, y: number, w: number, h: number, color: Hex, width: number, fill: "none" | "tint" | "solid", radius: number, dashed: boolean };
+export type Text = { id: ElementId, type: "text", x: number, y: number, text: string, color: Hex, size: number, bold: boolean };
+export type Line = {
+    id: ElementId, type: "line", p0: Point, c1: Point, c2: Point, p3: Point, color: Hex, width: number,
+    kickback: boolean, dashed: boolean,
+    label: string,              // "" is no label
+    label_off: Point | null,    // the label's position from its anchor on the line; null: beside the line
+};
+export type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
+export type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (checks.ts: element_problem)
+export type Size = { w: number, h: number };
 export type LineGeom = {
     d: string,            // svg path data of the curve
     length: number,
@@ -73,14 +91,44 @@ function kickback_of(line: Line, curve: Curve, length: number, head_len: number)
     return ok([tail, tip])
 }
 
-// the width of a line's label at LABEL_SIZE; a label with line breaks is as wide as its widest line
-function label_width(label: string): YldResult<number> {
-    if (label.includes("\n")) {
-        const block = TextMetrics.block({ text: label, size: LABEL_SIZE, bold: false })
-        if (isErr(block)) return block
-        return ok(val(block).w)
+// -- text widths -- //
+const FALLBACK = 0x6e   // "n": what a character the table lacks counts as
+const LINE_HEIGHT = 1.25
+
+// the width in pixels of one line of text: the sum of its characters' advances
+function line_width(text: string, size: number, bold: boolean): number {
+    let table = REGULAR
+    if (bold) table = BOLD
+    let units = 0
+    for (const ch of text) {
+        const code = ch.codePointAt(0) as number
+        let advance = table[code]
+        if (advance === undefined) advance = table[FALLBACK]
+        units += advance
     }
-    return TextMetrics.width({ text: label, size: LABEL_SIZE, bold: false })
+    return units * size / UNITS_PER_EM
+}
+
+// the box of a text broken at its line breaks: as wide as its widest line (an empty line counts as one space)
+function block_of(text: string, size: number, bold: boolean): Size {
+    const lines = text.split("\n")
+    let widest = 0
+    for (const line of lines) {
+        let w = 0
+        if (line === "") {
+            w = line_width(" ", size, bold)
+        } else {
+            w = line_width(line, size, bold)
+        }
+        if (w > widest) widest = w
+    }
+    return { w: widest, h: lines.length * size * LINE_HEIGHT }
+}
+
+// the width of a line's label at LABEL_SIZE; a label with line breaks is as wide as its widest line
+function label_width(label: string): number {
+    if (label.includes("\n")) return block_of(label, LABEL_SIZE, false).w
+    return line_width(label, LABEL_SIZE, false)
 }
 
 // -- interface -- //
@@ -93,6 +141,8 @@ interface _interface {
     rect_of(args: { a: Point, b: Point }): YldResult<Rect>;
     simplified(args: { points: Stroke }): YldResult<Stroke>;
     touches(args: { element: Element, rect: Rect }): YldResult<boolean>;
+    text_width(args: { text: string, size: number, bold: boolean }): YldResult<number>;
+    text_block(args: { text: string, size: number, bold: boolean }): YldResult<Size>;
 }
 
 export const _muts: string[] = [];
@@ -107,9 +157,8 @@ export const _module: _interface = {
         if (el.type === "box") {
             return ok({ x: el.x, y: el.y, w: el.w, h: el.h })
         } else if (el.type === "text") {
-            const block = TextMetrics.block({ text: el.text, size: el.size, bold: el.bold })
-            if (isErr(block)) return block
-            return ok({ x: el.x, y: el.y, w: val(block).w, h: val(block).h })
+            const block = block_of(el.text, el.size, el.bold)
+            return ok({ x: el.x, y: el.y, w: block.w, h: block.h })
         } else if (el.type === "brush") {
             let min_x = Infinity
             let min_y = Infinity
@@ -126,7 +175,7 @@ export const _module: _interface = {
             return Bezier.bounds({ curve: curve_of(el) })
         }
     },
-    /* .returns: the rect around <element>: a box's own rect; a text's block from its top left; a brush's points; a line's curve (its label is not counted) */
+    /* .returns: the rect around <element>: a box's own rect; a text's block (text_block) from its top left; a brush's points; a line's curve (its label is not counted) */
 
     line_geom(args: { line: Line }): YldResult<LineGeom> {
         if (!isObj(args) || !is_line(args.line)) return err("line_geom: line must be a whole line")
@@ -165,9 +214,7 @@ export const _module: _interface = {
             if (isErr(near_end)) return near_end
             center = { x: label_anchor.x - val(near_end).y * LABEL_ASIDE, y: label_anchor.y + val(near_end).x * LABEL_ASIDE }
         }
-        const text_w = label_width(line.label)
-        if (isErr(text_w)) return text_w
-        const w = val(text_w) + LABEL_PAD_W
+        const w = label_width(line.label) + LABEL_PAD_W
         const label_box = { x: center.x - w / 2, y: center.y - LABEL_H / 2, w, h: LABEL_H }
 
         return ok({ d, length, head, head_len, kickback: val(kickback), label_anchor, label_box })
@@ -285,5 +332,25 @@ export const _module: _interface = {
         return ok(!inside)
     },
     /* .returns: whether a marquee <rect> selects <element>: their bboxes overlap. A box counts only when <rect> touches its edge, not when <rect> lies wholly inside it, so what is in a box can be selected without the box */
+
+    /** text widths (were TextMetrics) **/
+
+    text_width(args: { text: string, size: number, bold: boolean }): YldResult<number> {
+        if (!isObj(args) || !isStr(args.text)) return err("text_width: text must be a string")
+        if (!isNum(args.size)) return err("text_width: size must be a number")
+        if (!isBool(args.bold)) return err("text_width: bold must be a boolean")
+        if (args.text.includes("\n")) return err("text_width: text has a line break (text_block measures several lines)")
+        return ok(line_width(args.text, args.size, args.bold))
+    },
+    /* .returns: the width in pixels of <text> on one line at font size <size>: the sum of its characters' advances, bold or regular. A character the table lacks counts as "n" */
+    /* .errors: <text> has a line break */
+
+    text_block(args: { text: string, size: number, bold: boolean }): YldResult<Size> {
+        if (!isObj(args) || !isStr(args.text)) return err("text_block: text must be a string")
+        if (!isNum(args.size)) return err("text_block: size must be a number")
+        if (!isBool(args.bold)) return err("text_block: bold must be a boolean")
+        return ok(block_of(args.text, args.size, args.bold))
+    },
+    /* .returns: the box of <text> broken at its line breaks: w is the widest line (an empty line counts as one space), h is lines x <size> x 1.25 */
 
 }

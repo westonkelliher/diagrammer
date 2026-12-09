@@ -7,7 +7,7 @@
 
 /**** Selection ****/
 /* .description: which elements of the current snapshot are selected: a set of ids, kept in the order they were selected. It knows no elements, no snapshot and no history: Diagram, over it, says which ids exist, empties it when another snapshot is shown, and records it with every undo step. Its state is in memory. */
-import { type ElementId } from "./elements.js";
+import { type ElementId } from "./shapes.js";
 
 /*** datashapes ***/
 type SelectMode = "set" | "add" | "subtract" | "toggle";   // set: only these; toggle: each of them flips (a shift click)

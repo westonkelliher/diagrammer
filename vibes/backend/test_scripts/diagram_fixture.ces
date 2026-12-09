@@ -1,0 +1,28 @@
+# Diagram: the fixture helper: a JSON file read as though it were an argument, pinned by the hash of its content
+# (was the module Fixture; fixture_problem is the yld that reads a fixture and changes nothing). Run from backend/.
+
+# the right hash: the value in the file reaches Format, and the same again
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+> "not a diagrammer file"
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+> "not a diagrammer file"
+Diagram.fixture_problem {"diagram_fixture": "fixtures/empty_v2.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+> null
+
+# the hash of another content: the wrong fixture, and the message shows the first 12 characters of both
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *fixture fixtures/not_a_diagram.json: hash is 588bc3e7a9f4, expected 000000000000*
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_a_diagram.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+! *fixture fixtures/not_a_diagram.json: hash is 588bc3e7a9f4, expected f3f34c5e21e6*
+
+# no such file
+Diagram.fixture_problem {"diagram_fixture": "fixtures/no_such_file.json", "hash": "0000000000000000000000000000000000000000000000000000000000000000"}
+! *fixture fixtures/no_such_file.json: no such file*
+
+# the right hash of a file that is not JSON
+Diagram.fixture_problem {"diagram_fixture": "fixtures/not_json.txt", "hash": "ce597ce1165d71bc6730406a4eee3e2d61d34e88a99242ada21abfe92a29c580"}
+! *fixture fixtures/not_json.txt: not JSON*
+
+# "~" is not expanded: this is a path that does not exist
+Diagram.fixture_problem {"diagram_fixture": "~/fixtures/not_a_diagram.json", "hash": "588bc3e7a9f4ad04381ba969ed63d96fba94f00155f95a59b73b879c40b764dc"}
+! *no such file*

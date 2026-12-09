@@ -5,26 +5,34 @@
 // modules, its diff is taken, stashed and settled. What a person can run into is told with
 // Vsj.notify; an err is always a bug in the page or here. Writing a file and listing the directory
 // are the outside world: sent to external.ts, answered to the receivers saved and diagrams_listed.
-// Its own state: the stashed diff and the diagrams' directory.
+// Its own state: the stashed diff, the diagrams' directory, and the tool and the color in hand
+// (never undone).
 import { type YldResult, type MutResult, type JsonPatch, OK, ok, err, isErr, val, isObj, isStr, isNum, isCount, file_name } from "./_util.ts"
 import { _module as Vsj } from "./_vsj.ts"
 import { _module as Diagram } from "./_diagram.ts"
-import { _module as Tools } from "./_tools.ts"
 import { fs_write, fs_list } from "../external.ts"
-import type { Vsj as VsjType, DiagramFileInfo } from "./_vsj.ts"
+import type { Vsj as VsjType, DiagramFileInfo, Tool } from "./_vsj.ts"
 import type { Point } from "./_bezier.ts"
-import type { ElementId, SnapshotId, LinePoint, Stroke } from "./_elements.ts"
+import type { Hex, ElementId, LinePoint, Stroke } from "./_shapes.ts"
+import type { SnapshotId } from "./_doc.ts"
 import type { SelectMode } from "./_selection.ts"
-import type { Tool } from "./_tools.ts"
-import type { Path, Sha256 } from "./_fixture.ts"
+import type { Path, Sha256 } from "./_diagram.ts"
 
 // -- state -- //
 // the diff produced by the most recent event (state.working vs state.base before it settled)
 var pending_diff: JsonPatch = [];
 // where diagrams are listed and saved: given by startup
 var dir: Path = "";
+// in hand: never undone
+var tool: Tool = "move";
+var color: Hex = "#000000";   // the color new elements are drawn in: one of the palette's
 
 // -- helpers -- //
+// pure: whether <x> is a Tool
+function is_tool(x: unknown): x is Tool {
+    return x === "move" || x === "box" || x === "text" || x === "line" || x === "brush"
+}
+
 // reads state: an err when the vsj does not allow the event <name>
 function check_event(name: string): MutResult {
     const allowed = Vsj.is_event_allowed({ event_name: name })
@@ -76,15 +84,11 @@ function show_all(): MutResult {
     // the palette and the color in hand
     const colors = Diagram.palette(null)
     if (isErr(colors)) return colors
-    const color = Tools.color(null)
-    if (isErr(color)) return color
-    const palette = Vsj.show_palette({ colors: val(colors), current: val(color) })
+    const palette = Vsj.show_palette({ colors: val(colors), current: color })
     if (isErr(palette)) return palette
 
     // the tool in hand
-    const tool = Tools.tool(null)
-    if (isErr(tool)) return tool
-    const tools = Vsj.show_tool({ tool: val(tool) })
+    const tools = Vsj.show_tool({ tool })
     if (isErr(tools)) return tools
 
     // the canvas: the current snapshot's elements and the selection
@@ -200,15 +204,14 @@ export const _module: _interface = {
     take_tool(args: { tool: Tool }): MutResult {
         const allowed = check_event("take_tool")
         if (isErr(allowed)) return allowed
-        if (!isObj(args)) return err("take_tool: args must be { tool }")
-        const taken = Tools.take({ tool: args.tool })
-        if (isErr(taken)) return taken
+        if (!isObj(args) || !is_tool(args.tool)) return err(`take_tool: not a Tool: ${JSON.stringify(args?.tool)}`)
+        tool = args.tool
         const none = Diagram.select({ ids: [], mode: "set" })
         if (isErr(none)) return none
         return answer()
     },
     /* .endpoint */
-    /* .effect: <tool> is in hand and nothing is selected (deselecting is one undo step when something was; the tool does not come back with it); it answers */
+    /* .effect: state.tool becomes <tool> and nothing is selected (deselecting is one undo step when something was; the tool does not come back with it); it answers */
     /* .errors: if the vsj does not allow the event; <tool> is not a Tool */
 
     pick_color(args: { index: number }): MutResult {
@@ -218,12 +221,11 @@ export const _module: _interface = {
         const colors = Diagram.palette(null)
         if (isErr(colors)) return colors
         if (!isCount(args.index) || args.index >= val(colors).length) return err(`pick_color: no color at ${JSON.stringify(args.index)}`)
-        const used = Tools.use_color({ hex: val(colors)[args.index] })
-        if (isErr(used)) return used
+        color = val(colors)[args.index]
         return answer()
     },
     /* .endpoint */
-    /* .effect: the palette's color at <index> is in hand; it answers. Since +inc1, when elements are selected they get that color too (one step, as set_prop) */
+    /* .effect: state.color becomes the palette's color at <index>; it answers. Since +inc1, when elements are selected they get that color too (one step, as set_prop) */
     /* .errors: if the vsj does not allow the event; no color at <index> */
 
     /** selecting: one undo step when the selection changes, none when it does not **/
@@ -278,16 +280,13 @@ export const _module: _interface = {
         const allowed = check_event("add_box")
         if (isErr(allowed)) return allowed
         if (!isObj(args)) return err("add_box: args must be { x, y, w, h }")
-        const color = Tools.color(null)
-        if (isErr(color)) return color
-        const added = Diagram.add_box({ rect: { x: args.x, y: args.y, w: args.w, h: args.h }, color: val(color) })
+        const added = Diagram.add_box({ rect: { x: args.x, y: args.y, w: args.w, h: args.h }, color })
         if (isErr(added)) return added
-        const taken = Tools.take({ tool: "move" })
-        if (isErr(taken)) return taken
+        tool = "move"
         return answer()
     },
     /* .endpoint */
-    /* .effect: adds a box in the color in hand; it alone is selected and the move tool is in hand; it answers */
+    /* .effect: adds a box in state.color; it alone is selected and state.tool becomes "move"; it answers */
     /* .details: the end of a drag with the box tool; a press without a drag sends nothing (the backend would take a box of no size). weston's brainstorm: "after drawing a box or line it stays selected (tool switches to move)" */
     /* .errors: if the vsj does not allow the event; what Diagram.add_box refuses */
 
@@ -295,16 +294,13 @@ export const _module: _interface = {
         const allowed = check_event("add_line")
         if (isErr(allowed)) return allowed
         if (!isObj(args)) return err("add_line: args must be { p0, p3 }")
-        const color = Tools.color(null)
-        if (isErr(color)) return color
-        const added = Diagram.add_line({ p0: args.p0, p3: args.p3, color: val(color) })
+        const added = Diagram.add_line({ p0: args.p0, p3: args.p3, color })
         if (isErr(added)) return added
-        const taken = Tools.take({ tool: "move" })
-        if (isErr(taken)) return taken
+        tool = "move"
         return answer()
     },
     /* .endpoint */
-    /* .effect: adds a straight line from <p0> to <p3> in the color in hand; it alone is selected and the move tool is in hand; it answers */
+    /* .effect: adds a straight line from <p0> to <p3> in state.color; it alone is selected and state.tool becomes "move"; it answers */
     /* .details: the end of a drag with the line tool; a press without a drag sends nothing (the backend would take a line of no length) */
     /* .errors: if the vsj does not allow the event */
 
@@ -312,14 +308,12 @@ export const _module: _interface = {
         const allowed = check_event("add_brush")
         if (isErr(allowed)) return allowed
         if (!isObj(args)) return err("add_brush: args must be { points }")
-        const color = Tools.color(null)
-        if (isErr(color)) return color
-        const added = Diagram.add_brush({ points: args.points, color: val(color) })
+        const added = Diagram.add_brush({ points: args.points, color })
         if (isErr(added)) return added
         return answer()
     },
     /* .endpoint */
-    /* .effect: adds a brush stroke in the color in hand; the brush stays in hand and nothing is selected; it answers */
+    /* .effect: adds a brush stroke in state.color; state.tool stays as it is (the brush) and nothing is selected; it answers */
     /* .details: the end of a stroke: the page collects the points */
     /* .errors: if the vsj does not allow the event; <points> is empty */
 
@@ -330,14 +324,12 @@ export const _module: _interface = {
         if (!isNum(args.x) || !isNum(args.y)) return err("add_text: x and y must be numbers")
         // nothing typed: nothing is added
         if (args.text.trim() === "") return answer()
-        const color = Tools.color(null)
-        if (isErr(color)) return color
-        const added = Diagram.add_text({ at: { x: args.x, y: args.y }, text: args.text, color: val(color) })
+        const added = Diagram.add_text({ at: { x: args.x, y: args.y }, text: args.text, color })
         if (isErr(added)) return added
         return answer()
     },
     /* .endpoint */
-    /* .effect: adds a text with its top left at <x>, <y> in the color in hand, and it alone is selected; an empty or all-whitespace <text> adds nothing. It answers */
+    /* .effect: adds a text with its top left at <x>, <y> in state.color, and it alone is selected; an empty or all-whitespace <text> adds nothing. It answers */
     /* .details: what was typed at a click with the text tool, sent when the typing ends: a text element exists only once it has text */
     /* .errors: if the vsj does not allow the event */
 
@@ -472,12 +464,10 @@ export const _module: _interface = {
         if (isErr(allowed)) return allowed
         const started = Diagram.new_diagram(null)
         if (isErr(started)) return started
-        const taken = Tools.take({ tool: "move" })
-        if (isErr(taken)) return taken
         const colors = Diagram.palette(null)
         if (isErr(colors)) return colors
-        const used = Tools.use_color({ hex: val(colors)[0] })
-        if (isErr(used)) return used
+        tool = "move"
+        color = val(colors)[0]
         return answer()
     },
     /* .endpoint */
@@ -497,23 +487,17 @@ export const _module: _interface = {
         }
         const loaded = Diagram.load_diagram({ diagram_fixture: args.diagram_fixture, hash: args.hash })
         if (isErr(loaded)) return loaded
-        const taken = Tools.take({ tool: "move" })
-        if (isErr(taken)) return taken
         // the color in hand is kept when the palette has it, else the palette's first
         const colors = Diagram.palette(null)
         if (isErr(colors)) return colors
-        const color = Tools.color(null)
-        if (isErr(color)) return color
-        if (!val(colors).includes(val(color))) {
-            const used = Tools.use_color({ hex: val(colors)[0] })
-            if (isErr(used)) return used
-        }
+        tool = "move"
+        if (!val(colors).includes(color)) color = val(colors)[0]
         return answer()
     },
     /* .endpoint */
     /* .effect: opens the diagram in the file <diagram_fixture> (Diagram.load_diagram); nothing is selected, the move tool is in hand, and the color in hand is kept when the palette has it, else the palette's first. A file that is not a diagram (Diagram.fixture_problem) changes nothing but the notif ("cannot open <name>: <why>", <name> the last part of <diagram_fixture> without ".json", <why> what fixture_problem gave). It answers */
     /* .details: the page sends only the name it picked from diagrams.files; the web server makes <diagram_fixture> (state.dir and the name) and <hash> (the sha256 of what the file holds at that moment), so the session log has a short line that replays against that same file */
-    /* .errors: if the vsj does not allow the event; what Fixture.read refuses (no such file, the hash of another content, not JSON) */
+    /* .errors: if the vsj does not allow the event; what Diagram.fixture_problem refuses (the wrong fixture: no such file, the hash of another content, not JSON) */
 
     list_diagrams(args: null): MutResult {
         const allowed = check_event("list_diagrams")

@@ -1,19 +1,28 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. Both surfaces (Gui, Llm) are over this one module, so a step, a load and a save mean the same to a person and to an LLM
-// note: load_diagram is weston's fixture pattern (his words: specs/fixture.ts)
+// note: load_diagram is weston's fixture pattern:
+// > 09-Dec-2026 you load data from a json file as if it were an argument object and the proto has the name of the file and a hash of the contents
+// > 09-Dec-2026 it will look like load_diagram(diagram_fixture: filepath, hash: the_hash). and tests which want to start with complex state use that. you can also do the same pattern at smaller granularity eg load_element(path,hash)
+// > 04-Dec-2026 [proc2 RULINGS.md] […] this means a replay fails if you are trying to replay the wrong file, and therefore we are still guaranteed to replay deterministically if we have the fixture […]
+// claude: his words do not say who reads the file and checks the hash, or what a mismatch gives. claude's calls: the hash is sha256, and a mismatch is a BugNotif (vibes/DESIGN_CALLS.md)
+// note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a fixture was the module Fixture (one yld); it is now a pure helper file, modules/fixture.ts, described under "the fixture helper" below
 // note: the core cut of full/specs/diagram.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
 
 /**** Diagram ****/
-/* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through Fixture; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
+/* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through the fixture helper (below), the one place of the backend that does, the wrapper of node's fs and crypto; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
 import { type Point, type Rect } from "./bezier.js";
-import { type Hex } from "./color.js";
-import { type Element, type ElementId, type SnapshotId, type LinePoint, type Stroke } from "./elements.js";
-import { type SnapshotInfo } from "./snapshots.js";
+import { type Hex, type Element, type ElementId, type LinePoint, type Stroke } from "./shapes.js";
+import { type SnapshotId, type SnapshotInfo, type DocState } from "./doc.js";
 import { type SelectMode } from "./selection.js";
-import { type DocState } from "./doc.js";
-import { type Path, type Sha256 } from "./fixture.js";
 
 /*** datashapes ***/
+// the fixture helper: a pure helper file, modules/fixture.ts, not a module. read(path, hash) gives the JSON value in the file at <path>, as though its
+// content had been passed as an argument: the line in a log or a test stays short, and <hash> pins what the file must hold, so the same call always gives
+// the same value or no value at all. It errs, with <path> as it was given: no file ("fixture <path>: no such file"); the sha256 of its bytes is not <hash>
+// ("fixture <path>: hash is <the first 12 characters of the file's>, expected <the first 12 of <hash>>"); its content is not JSON ("fixture <path>: not JSON").
+// Who calls with the hash of another content has the wrong fixture: a bug in the caller, or a replay next to a file that has changed since
+type Path = string;     // absolute, or relative to the working directory of the process (ceb does not change it: tests are run from the CE's root and name "fixtures/two_snapshots.json"). "~" is not expanded. The web server always passes absolute paths
+type Sha256 = string;   // the sha256 of the file's bytes, 64 hex characters: what `sha256sum <file>` prints
 type Step = { doc: DocState, selection: ElementId[], rev: number };   // what History holds for each step: the state after it
 
 /*** state ***/
@@ -27,7 +36,6 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @child Selection selection.ts */
 /* @child History history.ts */
 /* @child Format format.ts */
-/* @child Fixture fixture.ts */
 /* @child Render render.ts */
 /* @expose Doc.elements Doc.has_element Doc.type_of Doc.ids_touching Doc.last_added */
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
@@ -43,13 +51,13 @@ interface _interface {
     /* .effect: the document becomes a new diagram (Doc.reset) with nothing selected; a new history starts from it; path becomes null; it is not dirty */
 
     load_diagram(diagram_fixture: Path, hash: Sha256);
-    /* .effect: the document becomes the diagram in the file <diagram_fixture>, read as though its JSON had been passed in (Fixture.read, Format.decode), with nothing selected; a new history starts from it; path becomes <diagram_fixture>; it is not dirty */
+    /* .effect: the document becomes the diagram in the file <diagram_fixture>, read as though its JSON had been passed in (the fixture helper, Format.decode), with nothing selected; a new history starts from it; path becomes <diagram_fixture>; it is not dirty */
     /* .details: a test that wants to start from a complex diagram starts with this line and a file of fixtures/. Since +inc2 the lines' boxes are looked up after the load (Doc.relink_all) */
-    /* .errors: what Fixture.read refuses (no such file, the hash of another content, not JSON); fixture_problem(<diagram_fixture>, <hash>) is not null */
+    /* .errors: what the fixture helper refuses (no such file, the hash of another content, not JSON), in its words; fixture_problem(<diagram_fixture>, <hash>) is not null */
 
     fixture_problem(diagram_fixture: Path, hash: Sha256): string | null;
     /* .returns: Format.problem of the file's value: null when load_diagram would load it, else why it is not a diagram, for the user */
-    /* .errors: what Fixture.read refuses */
+    /* .errors: what the fixture helper refuses, in its words */
 
     mark_saved(path: Path);
     /* .effect: path becomes <path> and saved_rev becomes rev: it is not dirty */

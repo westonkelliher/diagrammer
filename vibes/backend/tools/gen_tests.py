@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for the core of diagrammer v2.
+# 09-Dec fewer modules (vibes/TODO_reduce_modules.md): the cases of Elements, Snapshots and Palette are under Doc, Tools' under Gui,
+# TextMetrics' under Shapes, Fixture's under Diagram, Color's under Doc (what a Hex is) and Render (alpha). A script that took their place says which.
 # The hashes and the exact file texts in the scripts come from the fixtures written here, so they cannot drift apart.
 import json, hashlib, os, shutil, sys
 
@@ -13,7 +15,7 @@ def sha(path): return hashlib.sha256(open(path, "rb").read()).hexdigest()
 def write(path, text):
     with open(path, "w") as f: f.write(text)
 
-# ---------------------------------------------------------------- element makers (the order of keys is specs/elements.ts)
+# ---------------------------------------------------------------- element makers (the order of keys is specs/shapes.ts)
 def box(id, x, y, w, h, color="#000000", width=6, fill="none", radius=6, dashed=False):
     return {"id": id, "type": "box", "x": x, "y": y, "w": w, "h": h, "color": color, "width": width, "fill": fill, "radius": radius, "dashed": dashed}
 def text(id, x, y, t, color="#000000", size=38, bold=True):
@@ -143,71 +145,6 @@ Bezier.bounds {{"curve": {BENT}}}
 > {{"x": 0, "y": 0, "w": 160, "h": 60}}
 ''')
 
-# ================================================================ Color
-script("color", '''
-# Color: what is a Hex, and its alpha
-
-# "#" and 6 or 8 lowercase hex digits
-Color.is_hex {"text": "#aabbcc"}
-> true
-Color.is_hex {"text": "#aabbcc80"}
-> true
-Color.is_hex {"text": "#abc"}
-> false
-Color.is_hex {"text": "#aabbccd"}
-> false
-Color.is_hex {"text": "aabbcc"}
-> false
-Color.is_hex {"text": "#aabbcg"}
-> false
-Color.is_hex {"text": "#AABBCC"}
-> false
-Color.is_hex {"text": ""}
-> false
-
-# no alpha byte is alpha 1; ff is 1 and 00 is 0; the hex comes back without the byte
-Color.split_alpha {"hex": "#112233"}
-> {"hex": "#112233", "alpha": 1}
-Color.split_alpha {"hex": "#112233ff"}
-> {"hex": "#112233", "alpha": 1}
-Color.split_alpha {"hex": "#11223300"}
-> {"hex": "#112233", "alpha": 0}
-Color.split_alpha {"hex": "#11223380"}
-> {"hex": "#112233", "alpha": *}
-
-# what is not a Hex is refused
-Color.split_alpha {"hex": "red"}
-! *
-''')
-
-# ================================================================ TextMetrics
-script("text_metrics", '''
-# TextMetrics: widths come from a table the implementor generates from the font, so a script cannot know them.
-# What it can pin: no text is no width, the height of a block, and what is refused.
-
-# no characters, no width
-TextMetrics.width {"text": "", "size": 38, "bold": true}
-> 0
-# a width is for one line
-TextMetrics.width {"text": "a\\nb", "size": 38, "bold": true}
-! *
-# every character answers, in both weights, one the table cannot have included
-TextMetrics.width {"text": "hello world", "size": 38, "bold": true}
-TextMetrics.width {"text": "hello world", "size": 21, "bold": false}
-TextMetrics.width {"text": "\\u4e2d", "size": 38, "bold": false}
-
-# a block is lines x size x 1.25 high
-TextMetrics.block {"text": "hello", "size": 38, "bold": true}
-> {"w": *, "h": 47.5}
-TextMetrics.block {"text": "a\\nb", "size": 20, "bold": false}
-> {"w": *, "h": 50}
-# an empty line is still a line
-TextMetrics.block {"text": "a\\n\\nb", "size": 20, "bold": false}
-> {"w": *, "h": 75}
-TextMetrics.block {"text": "", "size": 20, "bold": false}
-> {"w": *, "h": 25}
-''')
-
 # ================================================================ Selection
 script("selection", '''
 # Selection: a set of ids kept in the order they were selected
@@ -246,313 +183,6 @@ Selection.selected
 Selection.set {"ids": []}
 Selection.selected
 > []
-''')
-
-# ================================================================ Tools
-script("tools", '''
-# Tools: the tool and the color in hand
-
-# it starts with the move tool and black
-Tools.tool
-> "move"
-Tools.color
-> "#000000"
-
-# every tool can be taken
-Tools.take {"tool": "box"}
-Tools.tool
-> "box"
-Tools.take {"tool": "text"}
-Tools.take {"tool": "line"}
-Tools.take {"tool": "brush"}
-Tools.tool
-> "brush"
-Tools.take {"tool": "move"}
-Tools.tool
-> "move"
-
-# what is not a Tool is refused, and the tool in hand stays
-Tools.take {"tool": "lasso"}
-! *
-Tools.tool
-> "move"
-
-# the color in hand does not change the tool
-Tools.use_color {"hex": "#437162"}
-Tools.color
-> "#437162"
-Tools.tool
-> "move"
-''')
-
-# ================================================================ Palette
-script("palette", '''
-# Palette: the colors of a diagram, in order, never empty
-
-# black and white at the start
-Palette.colors
-> ["#000000", "#ffffff"]
-
-# set_all replaces them, order kept, alpha allowed
-Palette.set_all {"colors": ["#437162", "#00193999", "#000000"]}
-Palette.colors
-> ["#437162", "#00193999", "#000000"]
-
-# an empty palette is refused, and so is anything that is not a Hex
-Palette.set_all {"colors": []}
-! *
-Palette.set_all {"colors": ["#437162", "green"]}
-! *
-Palette.set_all {"colors": ["#FFFFFF"]}
-! *
-Palette.colors
-> ["#437162", "#00193999", "#000000"]
-''')
-
-# ================================================================ Snapshots
-script("snapshots", '''
-# Snapshots: the row, the names, and which one is current
-
-# a new diagram has one snapshot, and it is current
-Snapshots.list
-> [{"id": 0, "name": "snapshot_0"}]
-Snapshots.current
-> 0
-Snapshots.has {"id": 0}
-> true
-Snapshots.has {"id": 1}
-> false
-Snapshots.get_all
-> {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}
-
-# add: last in the row, named by the counter, and current
-Snapshots.add
-Snapshots.add
-Snapshots.list
-> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}, {"id": 2, "name": "snapshot_2"}]
-Snapshots.current
-> 2
-Snapshots.get_all
-> {"order": [0, 1, 2], "current": 2, "counter": 3}
-
-# select: another becomes current; one that is not there is refused
-Snapshots.select {"id": 0}
-Snapshots.current
-> 0
-Snapshots.select {"id": 7}
-! *
-Snapshots.current
-> 0
-''')
-script("snapshots_set_all", '''
-# Snapshots.set_all: a whole row, checked
-
-# a good row is taken as it is: any order, any names, ids need not be 0..n
-Snapshots.set_all {"row": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}}
-Snapshots.get_all
-> {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}
-Snapshots.list
-> [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}]
-Snapshots.current
-> 1
-
-# the next one added takes the counter's id
-Snapshots.add
-Snapshots.list
-> [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}, {"id": 5, "name": "snapshot_5"}]
-
-# refused: no snapshot at all
-Snapshots.set_all {"row": {"order": [], "names": {}, "current": 0, "counter": 1}}
-! *
-# refused: an id twice
-Snapshots.set_all {"row": {"order": [0, 0], "names": {"0": "a"}, "current": 0, "counter": 1}}
-! *
-# refused: a name too few, a name too many
-Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a"}, "current": 0, "counter": 2}}
-! *
-Snapshots.set_all {"row": {"order": [0], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 2}}
-! *
-# refused: a current that is not in the row
-Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 2, "counter": 3}}
-! *
-# refused: an id that is not below the counter
-Snapshots.set_all {"row": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 1}}
-! *
-''')
-
-# ================================================================ Elements
-EB = box(1, 10, 20, 100, 50, color="#112233")
-ET = text(2, 5, 6, "hi", color="#437162")
-EL = line(3, (0, 0), (10, 0), (20, 0), (30, 0))
-ES = brush(4, [[1, 2], [3, 4]], color="#ffffff")
-script("elements_add", f'''
-# Elements: adding, and what a new element starts with
-
-# a new diagram has one snapshot, 0, with nothing in it
-Elements.of {{"snapshot": 0}}
-> []
-Elements.last_added
-> []
-Elements.get_all
-> {{"by_snapshot": {{"0": []}}, "next_id": 1}}
-
-# a box: width 6, radius 6, no fill, not dashed; ids start at 1
-Elements.add_box {{"snapshot": 0, "rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
-Elements.last_added
-> [1]
-Elements.get {{"snapshot": 0, "id": 1}}
-> {c(EB)}
-
-# a text: size 38, bold, its top left where it was put
-Elements.add_text {{"snapshot": 0, "at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
-Elements.get {{"snapshot": 0, "id": 2}}
-> {c(ET)}
-
-# a line: width 6, no kickback, not dashed, no label
-Elements.add_line {{"snapshot": 0, "p0": {c(P(0, 0))}, "c1": {c(P(10, 0))}, "c2": {c(P(20, 0))}, "p3": {c(P(30, 0))}, "color": "#000000"}}
-Elements.get {{"snapshot": 0, "id": 3}}
-> {c(EL)}
-
-# a brush stroke: width 6, its points as given
-Elements.add_brush {{"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}}
-Elements.get {{"snapshot": 0, "id": 4}}
-> {c(ES)}
-Elements.last_added
-> [4]
-
-# they are kept in the order added, and the counter is one past the last id
-Elements.of {{"snapshot": 0}}
-> [{c(EB)}, {c(ET)}, {c(EL)}, {c(ES)}]
-Elements.get_all
-> {{"next_id": 5}}
-Elements.has {{"snapshot": 0, "id": 4}}
-> true
-Elements.has {{"snapshot": 0, "id": 5}}
-> false
-Elements.has {{"snapshot": 9, "id": 1}}
-> false
-
-# a box of no size and a line of no length are taken (the page does not send them)
-Elements.add_box {{"snapshot": 0, "rect": {c(R(7, 7, 0, 0))}, "color": "#000000"}}
-Elements.add_line {{"snapshot": 0, "p0": {c(P(9, 9))}, "c1": {c(P(9, 9))}, "c2": {c(P(9, 9))}, "p3": {c(P(9, 9))}, "color": "#000000"}}
-Elements.last_added
-> [6]
-''')
-script("elements_refusals", f'''
-# Elements: what add_*, get and of refuse. Nothing refused uses up an id.
-
-Elements.add_box {{"snapshot": 9, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
-! *
-Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, -1, 5))}, "color": "#000000"}}
-! *
-Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 5, -1))}, "color": "#000000"}}
-! *
-Elements.add_text {{"snapshot": 0, "at": {c(P(0, 0))}, "text": "", "color": "#000000"}}
-! *
-Elements.add_text {{"snapshot": 0, "at": {c(P(0, 0))}, "text": "  \\n ", "color": "#000000"}}
-! *
-Elements.add_text {{"snapshot": 9, "at": {c(P(0, 0))}, "text": "x", "color": "#000000"}}
-! *
-Elements.add_line {{"snapshot": 9, "p0": {c(P(0, 0))}, "c1": {c(P(1, 0))}, "c2": {c(P(2, 0))}, "p3": {c(P(3, 0))}, "color": "#000000"}}
-! *
-Elements.add_brush {{"snapshot": 0, "points": [], "color": "#000000"}}
-! *
-Elements.add_brush {{"snapshot": 9, "points": [[0, 0]], "color": "#000000"}}
-! *
-Elements.of {{"snapshot": 9}}
-! *
-Elements.get {{"snapshot": 0, "id": 1}}
-! *
-
-# after all that the first element still gets id 1
-Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
-Elements.last_added
-> [1]
-''')
-EB_moved = dict(EB, x=11, color="#ffffff")
-script("elements_change", f'''
-# Elements: replace, remove, copy_snapshot
-
-Elements.add_box {{"snapshot": 0, "rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
-Elements.add_text {{"snapshot": 0, "at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
-Elements.add_brush {{"snapshot": 0, "points": [[1, 2], [3, 4]], "color": "#ffffff"}}
-
-# replace: the element with that id is the new one, and it keeps its place in the order
-Elements.replace {{"snapshot": 0, "elements": [{c(EB_moved)}]}}
-Elements.of {{"snapshot": 0}}
-> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
-
-# replace refuses an id that is not there, another type than it had, and half an element
-Elements.replace {{"snapshot": 0, "elements": [{c(dict(EB, id=9))}]}}
-! *
-Elements.replace {{"snapshot": 0, "elements": [{c(dict(ET, id=1))}]}}
-! *
-Elements.replace {{"snapshot": 0, "elements": [{c({"id": 1, "type": "box", "x": 1, "y": 2})}]}}
-! *
-Elements.replace {{"snapshot": 9, "elements": []}}
-! *
-
-# copy_snapshot: every element, ids and order kept
-Elements.copy_snapshot {{"from": 0, "to": 1}}
-Elements.of {{"snapshot": 1}}
-> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
-# it is a copy: a change of one is not a change of the other
-Elements.replace {{"snapshot": 1, "elements": [{c(EB)}]}}
-Elements.get {{"snapshot": 0, "id": 1}}
-> {c(EB_moved)}
-Elements.get {{"snapshot": 1, "id": 1}}
-> {c(EB)}
-# copy_snapshot refuses a source that is not there and a target that is
-Elements.copy_snapshot {{"from": 7, "to": 2}}
-! *
-Elements.copy_snapshot {{"from": 0, "to": 1}}
-! *
-
-# remove: only from the snapshot named; an id is never used again
-Elements.remove {{"snapshot": 0, "ids": [1, 3]}}
-Elements.of {{"snapshot": 0}}
-> [{{"id": 2, "type": "text"}}]
-Elements.of {{"snapshot": 1}}
-> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
-Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
-Elements.last_added
-> [4]
-# remove refuses an id that is not in that snapshot, and a snapshot that is not there
-Elements.remove {{"snapshot": 0, "ids": [1]}}
-! *
-Elements.remove {{"snapshot": 9, "ids": [2]}}
-! *
-''')
-ALL_OK = {"by_snapshot": {"0": [EB, ET], "3": [EB, ES]}, "next_id": 9}
-script("elements_set_all", f'''
-# Elements.set_all: the elements of every snapshot at once, checked
-
-Elements.add_box {{"snapshot": 0, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
-
-# a good value is taken as it is; last_added is forgotten
-Elements.set_all {{"all": {c(ALL_OK)}}}
-Elements.get_all
-> {c(ALL_OK)}
-Elements.last_added
-> []
-Elements.of {{"snapshot": 3}}
-> [{c(EB)}, {c(ES)}]
-# the next id is the one given
-Elements.add_box {{"snapshot": 3, "rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
-Elements.last_added
-> [9]
-
-# refused: an id twice in one snapshot (the same id in two snapshots is how a copied snapshot is)
-Elements.set_all {{"all": {c({"by_snapshot": {"0": [EB, dict(ET, id=1)]}, "next_id": 9})}}}
-! *
-# refused: an id that is not below next_id
-Elements.set_all {{"all": {c({"by_snapshot": {"0": [EB, ET]}, "next_id": 2})}}}
-! *
-# refused: half an element, and an unknown type
-Elements.set_all {{"all": {c({"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 0, "y": 0}]}, "next_id": 2})}}}
-! *
-Elements.set_all {{"all": {c({"by_snapshot": {"0": [{"id": 1, "type": "circle", "x": 0, "y": 0}]}, "next_id": 2})}}}
-! *
 ''')
 
 # ================================================================ History
@@ -782,6 +412,33 @@ Shapes.line_geom {{"line": {c(line(1, (9, 9), (9, 9), (9, 9), (9, 9), kickback=T
 > {GEOM % ("24", "[]")}
 ''')
 
+script("shapes_text", '''
+# Shapes: text widths (was the module TextMetrics). They come from a table the implementor generates from the font,
+# so a script cannot know them. What it can pin: no text is no width, the height of a block, and what is refused.
+
+# no characters, no width
+Shapes.text_width {"text": "", "size": 38, "bold": true}
+> 0
+# a width is for one line
+Shapes.text_width {"text": "a\\nb", "size": 38, "bold": true}
+! *
+# every character answers, in both weights, one the table cannot have included
+Shapes.text_width {"text": "hello world", "size": 38, "bold": true}
+Shapes.text_width {"text": "hello world", "size": 21, "bold": false}
+Shapes.text_width {"text": "\\u4e2d", "size": 38, "bold": false}
+
+# a block is lines x size x 1.25 high
+Shapes.text_block {"text": "hello", "size": 38, "bold": true}
+> {"w": *, "h": 47.5}
+Shapes.text_block {"text": "a\\nb", "size": 20, "bold": false}
+> {"w": *, "h": 50}
+# an empty line is still a line
+Shapes.text_block {"text": "a\\n\\nb", "size": 20, "bold": false}
+> {"w": *, "h": 75}
+Shapes.text_block {"text": "", "size": 20, "bold": false}
+> {"w": *, "h": 25}
+''')
+
 # ================================================================ Render
 ALL_EL = [B1, B2, L3, T4, S5]
 script("render", f'''
@@ -801,6 +458,12 @@ Render.page_svg {{"elements": {c(ALL_EL)}, "targets": false, "paper": "#101010",
 # an element left out, a label left out
 Render.page_svg {{"elements": {c(ALL_EL)}, "targets": true, "paper": null, "hide": 4, "hide_label": null}}
 Render.page_svg {{"elements": {c(ALL_EL)}, "targets": true, "paper": null, "hide": null, "hide_label": 3}}
+
+# a color's alpha (was Color.split_alpha): no alpha byte, ff, 00 and one in between all draw. The opacity is in the markup, which a script cannot read
+Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, color="#112233"), box(2, 60, 0, 50, 50, color="#112233ff"), box(3, 120, 0, 50, 50, color="#11223300"), box(4, 180, 0, 50, 50, color="#11223380")])}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+# what is not a Hex is refused, not painted
+Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, color="red")])}, "targets": false, "paper": null, "hide": null, "hide_label": null}}
+! *
 
 # boxes of every fill; a box of no size; a line of no length
 Render.page_svg {{"elements": {c([box(1, 0, 0, 50, 50, fill="solid"), box(2, 60, 0, 50, 50, fill="tint", radius=60), box(3, 7, 7, 0, 0), line(4, (9, 9), (9, 9), (9, 9), (9, 9), kickback=True, label="x")])}, "targets": true, "paper": null, "hide": null, "hide_label": null}}
@@ -925,44 +588,12 @@ Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": 
 > {json.dumps(text_of({"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 1, "snap_counter": 5, "next_id": 1, "snapshots": [{"id": 4, "name": "after", "elements": []}, {"id": 1, "name": "before", "elements": []}]}))}
 ''')
 
-# ================================================================ Fixture
-script("fixture", f'''
-# Fixture: a JSON file read as though it were an argument, pinned by the hash of its content.
-# Run from backend/: the paths are relative to the working directory.
-
-# the right hash: the value in the file, and the same again
-Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
-> {{"hello": 1}}
-Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
-> {{"hello": 1}}
-Fixture.read {{"path": "fixtures/empty_v2.json", "hash": "{H["empty_v2.json"]}"}}
-> {c(EMPTY_FILE)}
-
-# the hash of another content: the wrong fixture, and the message shows the first 12 characters of both
-Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{ZERO}"}}
-! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected 000000000000*
-Fixture.read {{"path": "fixtures/not_a_diagram.json", "hash": "{H["empty_v2.json"]}"}}
-! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected {H["empty_v2.json"][:12]}*
-
-# no such file
-Fixture.read {{"path": "fixtures/no_such_file.json", "hash": "{ZERO}"}}
-! *fixture fixtures/no_such_file.json: no such file*
-
-# the right hash of a file that is not JSON
-Fixture.read {{"path": "fixtures/not_json.txt", "hash": "{H["not_json.txt"]}"}}
-! *fixture fixtures/not_json.txt: not JSON*
-
-# "~" is not expanded: this is a path that does not exist
-Fixture.read {{"path": "~/fixtures/not_a_diagram.json", "hash": "{H["not_a_diagram.json"]}"}}
-! *no such file*
-''')
-
 # ================================================================ Doc
 DL = line(2, (0, 0), (100, 50), (200, 100), (300, 150))
 script("doc_elements", f'''
 # Doc: the verbs on the elements of the current snapshot
 
-# add_box, with what Elements gives a new box
+# add_box, with what a new box starts with
 Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
 Doc.elements
 > [{c(box(1, 100, 100, 200, 100))}]
@@ -1034,7 +665,7 @@ Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
 Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(300, 150))}, "color": "#000000"}}
 Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
 
-# adding: what Elements refuses
+# adding: a negative size, no text, no points
 Doc.add_box {{"rect": {c(R(0, 0, -5, 5))}, "color": "#000000"}}
 ! *
 Doc.add_text {{"at": {c(P(0, 0))}, "text": " ", "color": "#000000"}}
@@ -1211,6 +842,286 @@ Doc.ids_touching {{"rect": {c(R(90, 420, 30, 30))}}}
 # the text of two lines above it is 95 high: a marquee over the gap between them takes both
 Doc.ids_touching {{"rect": {c(R(90, 390, 50, 50))}}}
 > [1, 4]
+''')
+
+
+# ---- what the modules under Doc tested before they were Doc's own (Elements, Snapshots, Palette; Color.is_hex)
+EB = box(1, 10, 20, 100, 50, color="#112233")
+ET = text(2, 5, 6, "hi", color="#437162")
+EL = line(3, (0, 0), (10, 0), (20, 0), (30, 0))
+ES = brush(4, [[1, 2], [3, 4]], color="#ffffff")
+script("doc_add", f'''
+# Doc: adding, and what a new element starts with (was Elements: add_*, of, get, has, last_added)
+
+# a new diagram has one snapshot, 0, with nothing in it
+Doc.elements
+> []
+Doc.last_added
+> []
+Doc.get_state
+> {{"elements": {{"by_snapshot": {{"0": []}}, "next_id": 1}}}}
+
+# a box: width 6, radius 6, no fill, not dashed; ids start at 1
+Doc.add_box {{"rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
+Doc.last_added
+> [1]
+Doc.elements
+> [{c(EB)}]
+
+# a text: size 38, bold, its top left where it was put
+Doc.add_text {{"at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
+Doc.elements
+> [*, {c(ET)}]
+
+# a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds)
+Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(30, 0))}, "color": "#000000"}}
+Doc.elements
+> [*, *, {c(EL)}]
+
+# a brush stroke: width 6, its points as given (these are more than 1.5 apart)
+Doc.add_brush {{"points": [[1, 2], [3, 4]], "color": "#ffffff"}}
+Doc.last_added
+> [4]
+
+# they are kept in the order added, and the counter is one past the last id
+Doc.elements
+> [{c(EB)}, {c(ET)}, {c(EL)}, {c(ES)}]
+Doc.get_state
+> {{"elements": {{"next_id": 5}}}}
+Doc.has_element {{"id": 4}}
+> true
+Doc.has_element {{"id": 5}}
+> false
+Doc.has_snapshot {{"id": 9}}
+> false
+
+# a box of no size and a line of no length are taken (the page does not send them)
+Doc.add_box {{"rect": {c(R(7, 7, 0, 0))}, "color": "#000000"}}
+Doc.add_line {{"p0": {c(P(9, 9))}, "p3": {c(P(9, 9))}, "color": "#000000"}}
+Doc.last_added
+> [6]
+Doc.elements
+> [*, *, *, *, {c(box(5, 7, 7, 0, 0))}, {c(line(6, (9, 9), (9, 9), (9, 9), (9, 9)))}]
+''')
+script("doc_add_refusals", f'''
+# Doc: what adding and reading refuse (was Elements). Nothing refused uses up an id.
+# (Elements also refused a snapshot that is not there: Doc's verbs name none, they work on the current one)
+
+Doc.add_box {{"rect": {c(R(0, 0, -1, 5))}, "color": "#000000"}}
+! *
+Doc.add_box {{"rect": {c(R(0, 0, 5, -1))}, "color": "#000000"}}
+! *
+Doc.add_text {{"at": {c(P(0, 0))}, "text": "", "color": "#000000"}}
+! *
+Doc.add_text {{"at": {c(P(0, 0))}, "text": "  \\n ", "color": "#000000"}}
+! *
+Doc.add_brush {{"points": [], "color": "#000000"}}
+! *
+Doc.elements_of {{"snapshot": 9}}
+! *
+Doc.type_of {{"id": 1}}
+! *
+
+# after all that the first element still gets id 1
+Doc.add_box {{"rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Doc.last_added
+> [1]
+''')
+EB_moved = dict(EB, x=11)
+script("doc_change", f'''
+# Doc: a changed element keeps its place, a new snapshot is a copy, remove is of one snapshot (was Elements: replace, copy_snapshot, remove)
+
+Doc.add_box {{"rect": {c(R(10, 20, 100, 50))}, "color": "#112233"}}
+Doc.add_text {{"at": {c(P(5, 6))}, "text": "hi", "color": "#437162"}}
+Doc.add_brush {{"points": [[1, 2], [3, 4]], "color": "#ffffff"}}
+
+# a change: the element with that id is the new one, and it keeps its place in the order
+Doc.move {{"ids": [1], "dx": 1, "dy": 0}}
+Doc.elements
+> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
+
+# new_snapshot: every element, ids and order kept
+Doc.new_snapshot
+Doc.elements
+> [{c(EB_moved)}, {{"id": 2, "type": "text"}}, {{"id": 3, "type": "brush"}}]
+# it is a copy: a change of one is not a change of the other
+Doc.move {{"ids": [1], "dx": -1, "dy": 0}}
+Doc.elements_of {{"snapshot": 0}}
+> [{c(EB_moved)}, *, *]
+Doc.elements
+> [{c(EB)}, *, *]
+
+# remove: only from the current snapshot; an id is never used again
+Doc.remove {{"ids": [1, 3]}}
+Doc.elements
+> [{{"id": 2, "type": "text"}}]
+Doc.elements_of {{"snapshot": 0}}
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
+Doc.add_box {{"rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Doc.last_added
+> [4]
+# remove refuses an id that is not in the current snapshot, though the other one still has it
+Doc.remove {{"ids": [1]}}
+! *
+Doc.elements_of {{"snapshot": 0}}
+> [{{"id": 1}}, {{"id": 2}}, {{"id": 3}}]
+''')
+def state_of(row, els, palette=("#000000", "#ffffff")):
+    return {"page": PAGE, "palette": list(palette), "snapshots": row, "elements": els}
+ROW1 = {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}
+ALL_OK = {"by_snapshot": {"0": [EB, ET], "3": [EB, ES]}, "next_id": 9}
+ROW_03 = {"order": [0, 3], "names": {"0": "a", "3": "b"}, "current": 3, "counter": 4}
+def bad_els(els, next_id): return c(state_of(ROW1, {"by_snapshot": {"0": els}, "next_id": next_id}))
+script("doc_set_state_elements", f'''
+# Doc.set_state: the elements of every snapshot at once, checked (was Elements.set_all)
+
+Doc.add_box {{"rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+
+# a good value is taken as it is; last_added is forgotten
+Doc.set_state {{"state": {c(state_of(ROW_03, ALL_OK))}}}
+Doc.get_state
+> {{"elements": {c(ALL_OK)}}}
+Doc.last_added
+> []
+Doc.elements
+> [{c(EB)}, {c(ES)}]
+# the next id is the one given
+Doc.add_box {{"rect": {c(R(0, 0, 1, 1))}, "color": "#000000"}}
+Doc.last_added
+> [9]
+
+# refused: an id twice in one snapshot (the same id in two snapshots is how a copied snapshot is)
+Doc.set_state {{"state": {bad_els([EB, dict(ET, id=1)], 9)}}}
+! *
+# refused: an id that is not below next_id
+Doc.set_state {{"state": {bad_els([EB, ET], 2)}}}
+! *
+# refused: half an element, and an unknown type
+Doc.set_state {{"state": {bad_els([{"id": 1, "type": "box", "x": 0, "y": 0}], 2)}}}
+! *
+Doc.set_state {{"state": {bad_els([{"id": 1, "type": "circle", "x": 0, "y": 0}], 2)}}}
+! *
+# the same row with good elements is taken: only the elements were wrong
+Doc.set_state {{"state": {bad_els([EB, ET], 9)}}}
+Doc.elements
+> [{c(EB)}, {c(ET)}]
+''')
+script("doc_snapshot_row", '''
+# Doc: the row of snapshots, the names, and which one is current (was Snapshots: add, select, list, current, has, get_all)
+
+# a new diagram has one snapshot, and it is current
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Doc.current_snapshot
+> 0
+Doc.has_snapshot {"id": 0}
+> true
+Doc.has_snapshot {"id": 1}
+> false
+Doc.get_state
+> {"snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}}
+
+# new_snapshot: last in the row, named by the counter, and current
+Doc.new_snapshot
+Doc.new_snapshot
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}, {"id": 2, "name": "snapshot_2"}]
+Doc.current_snapshot
+> 2
+Doc.get_state
+> {"snapshots": {"order": [0, 1, 2], "current": 2, "counter": 3}}
+
+# select_snapshot: another becomes current; one that is not there is refused
+Doc.select_snapshot {"id": 0}
+Doc.current_snapshot
+> 0
+Doc.select_snapshot {"id": 7}
+! *
+Doc.current_snapshot
+> 0
+''')
+ROW_41 = {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}
+def bad_row(order, names, current, counter):   # elements for exactly the ids of the order: only the row is wrong
+    return c(state_of({"order": order, "names": names, "current": current, "counter": counter}, {"by_snapshot": {str(i): [] for i in order}, "next_id": 1}))
+script("doc_set_state_row", f'''
+# Doc.set_state: a whole row of snapshots, checked (was Snapshots.set_all)
+
+# a good row is taken as it is: any order, any names, ids need not be 0..n
+Doc.set_state {{"state": {c(state_of(ROW_41, {"by_snapshot": {"1": [], "4": []}, "next_id": 1}))}}}
+Doc.get_state
+> {{"snapshots": {c(ROW_41)}}}
+Doc.snapshots
+> [{{"id": 4, "name": "after"}}, {{"id": 1, "name": "before"}}]
+Doc.current_snapshot
+> 1
+
+# the next one added takes the counter's id
+Doc.new_snapshot
+Doc.snapshots
+> [{{"id": 4, "name": "after"}}, {{"id": 1, "name": "before"}}, {{"id": 5, "name": "snapshot_5"}}]
+
+# refused: no snapshot at all
+Doc.set_state {{"state": {bad_row([], {}, 0, 1)}}}
+! *
+# refused: an id twice
+Doc.set_state {{"state": {bad_row([0, 0], {"0": "a"}, 0, 1)}}}
+! *
+# refused: a name too few, a name too many
+Doc.set_state {{"state": {bad_row([0, 1], {"0": "a"}, 0, 2)}}}
+! *
+Doc.set_state {{"state": {bad_row([0], {"0": "a", "1": "b"}, 0, 2)}}}
+! *
+# refused: a current that is not in the row
+Doc.set_state {{"state": {bad_row([0, 1], {"0": "a", "1": "b"}, 2, 3)}}}
+! *
+# refused: an id that is not below the counter
+Doc.set_state {{"state": {bad_row([0, 1], {"0": "a", "1": "b"}, 0, 1)}}}
+! *
+# nothing changed when it was refused
+Doc.snapshots
+> [{{"id": 4, "name": "after"}}, {{"id": 1, "name": "before"}}, {{"id": 5, "name": "snapshot_5"}}]
+''')
+def pal(colors): return c(dict(NEW_STATE, palette=colors))
+script("doc_palette", f'''
+# Doc: the palette: its colors in order, never empty (was Palette), and what a Hex is (was Color.is_hex)
+
+# black and white at the start
+Doc.palette
+> ["#000000", "#ffffff"]
+
+# set_state replaces them, order kept, alpha allowed
+Doc.set_state {{"state": {pal(["#437162", "#00193999", "#000000"])}}}
+Doc.palette
+> ["#437162", "#00193999", "#000000"]
+
+# an empty palette is refused
+Doc.set_state {{"state": {pal([])}}}
+! *
+# and so is anything that is not a Hex: "#" and 6 or 8 lowercase hex digits
+Doc.set_state {{"state": {pal(["#437162", "green"])}}}
+! *
+Doc.set_state {{"state": {pal(["#FFFFFF"])}}}
+! *
+Doc.set_state {{"state": {pal(["#AABBCC"])}}}
+! *
+Doc.set_state {{"state": {pal(["#abc"])}}}
+! *
+Doc.set_state {{"state": {pal(["#aabbccd"])}}}
+! *
+Doc.set_state {{"state": {pal(["aabbcc"])}}}
+! *
+Doc.set_state {{"state": {pal(["#aabbcg"])}}}
+! *
+Doc.set_state {{"state": {pal([""])}}}
+! *
+Doc.palette
+> ["#437162", "#00193999", "#000000"]
+
+# 6 digits and 8 digits are each a Hex
+Doc.set_state {{"state": {pal(["#aabbcc"])}}}
+Doc.set_state {{"state": {pal(["#aabbcc80"])}}}
+Doc.palette
+> ["#aabbcc80"]
 ''')
 
 # ================================================================ Vsj
@@ -2064,6 +1975,37 @@ Diagram.snapshots
 > [*, *, {{"id": {EG["snapCounter"]}, "name": "snapshot_{EG["snapCounter"]}"}}]
 ''')
 
+script("diagram_fixture", f'''
+# Diagram: the fixture helper: a JSON file read as though it were an argument, pinned by the hash of its content
+# (was the module Fixture; fixture_problem is the yld that reads a fixture and changes nothing). Run from backend/.
+
+# the right hash: the value in the file reaches Format, and the same again
+Diagram.fixture_problem {fx("not_a_diagram.json")}
+> "not a diagrammer file"
+Diagram.fixture_problem {fx("not_a_diagram.json")}
+> "not a diagrammer file"
+Diagram.fixture_problem {fx("empty_v2.json")}
+> null
+
+# the hash of another content: the wrong fixture, and the message shows the first 12 characters of both
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/not_a_diagram.json", "hash": ZERO})}
+! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected 000000000000*
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/not_a_diagram.json", "hash": H["empty_v2.json"]})}
+! *fixture fixtures/not_a_diagram.json: hash is {H["not_a_diagram.json"][:12]}, expected {H["empty_v2.json"][:12]}*
+
+# no such file
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/no_such_file.json", "hash": ZERO})}
+! *fixture fixtures/no_such_file.json: no such file*
+
+# the right hash of a file that is not JSON
+Diagram.fixture_problem {c({"diagram_fixture": "fixtures/not_json.txt", "hash": H["not_json.txt"]})}
+! *fixture fixtures/not_json.txt: not JSON*
+
+# "~" is not expanded: this is a path that does not exist
+Diagram.fixture_problem {c({"diagram_fixture": "~/fixtures/not_a_diagram.json", "hash": H["not_a_diagram.json"]})}
+! *no such file*
+''')
+
 # ================================================================ Gui
 START = 'Gui.startup {"dir": "/tmp/diagrammer-test-dir"}\nGui.page_load'
 GB1 = 'Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}'
@@ -2581,6 +2523,45 @@ Gui.get_full_vsj
 Gui.diagrams_listed {{"files": [], "error": "no such directory"}}
 Gui.get_full_vsj
 > {{"notif": {{"n": 9, "text": "no such directory", "kind": "danger"}}, "diagrams": {{"files": [{{"name": "b"}}, {{"name": "a"}}]}}}}
+''')
+
+script("gui_tools", f'''
+# Gui: the tool and the color in hand (was the module Tools). The page reads them in the vsj.
+
+{START}
+
+# it starts with the move tool and black
+Gui.get_full_vsj
+> {{"tools": {{"tool": "move"}}, "palette": {{"current": "#000000"}}}}
+
+# every tool can be taken
+Gui.take_tool {{"tool": "box"}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "box"}}}}
+Gui.take_tool {{"tool": "text"}}
+Gui.take_tool {{"tool": "line"}}
+Gui.take_tool {{"tool": "brush"}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "brush"}}}}
+Gui.take_tool {{"tool": "move"}}
+Gui.get_full_vsj
+> {{"tools": {{"tool": "move"}}}}
+
+# what is not a Tool is refused, and the tool in hand stays
+Gui.take_tool {{"tool": "line"}}
+Gui.take_tool {{"tool": "lasso"}}
+! *
+Gui.page_load
+Gui.get_full_vsj
+> {{"tools": {{"tool": "line"}}}}
+
+# the color in hand does not change the tool, and the tool does not change the color
+Gui.pick_color {{"index": 1}}
+Gui.get_full_vsj
+> {{"palette": {{"current": "#ffffff"}}, "tools": {{"tool": "line"}}}}
+Gui.take_tool {{"tool": "box"}}
+Gui.get_full_vsj
+> {{"palette": {{"current": "#ffffff"}}, "tools": {{"tool": "box"}}}}
 ''')
 
 for stale in os.listdir(TS):

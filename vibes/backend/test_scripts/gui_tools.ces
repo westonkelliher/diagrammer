@@ -1,0 +1,37 @@
+# Gui: the tool and the color in hand (was the module Tools). The page reads them in the vsj.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+
+# it starts with the move tool and black
+Gui.get_full_vsj
+> {"tools": {"tool": "move"}, "palette": {"current": "#000000"}}
+
+# every tool can be taken
+Gui.take_tool {"tool": "box"}
+Gui.get_full_vsj
+> {"tools": {"tool": "box"}}
+Gui.take_tool {"tool": "text"}
+Gui.take_tool {"tool": "line"}
+Gui.take_tool {"tool": "brush"}
+Gui.get_full_vsj
+> {"tools": {"tool": "brush"}}
+Gui.take_tool {"tool": "move"}
+Gui.get_full_vsj
+> {"tools": {"tool": "move"}}
+
+# what is not a Tool is refused, and the tool in hand stays
+Gui.take_tool {"tool": "line"}
+Gui.take_tool {"tool": "lasso"}
+! *
+Gui.page_load
+Gui.get_full_vsj
+> {"tools": {"tool": "line"}}
+
+# the color in hand does not change the tool, and the tool does not change the color
+Gui.pick_color {"index": 1}
+Gui.get_full_vsj
+> {"palette": {"current": "#ffffff"}, "tools": {"tool": "line"}}
+Gui.take_tool {"tool": "box"}
+Gui.get_full_vsj
+> {"palette": {"current": "#ffffff"}, "tools": {"tool": "box"}}

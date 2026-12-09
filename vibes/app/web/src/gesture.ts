@@ -6,7 +6,7 @@ import { Shapes, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
 import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, Point, Rect } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
 
-// the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/elements.ts next_id)
+// the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/doc.ts next_id)
 export const NEW_ID = 0
 
 // page coordinates are kept to a tenth of a pixel, as a brush stroke's points are (Shapes.simplified)

@@ -6,7 +6,7 @@
 /**** Links ****/
 /* .description: which box each end of a line is on, and what happens to a line when its boxes change. No state, ylds only: the answers are kept on the lines themselves (from_box, to_box), so the saved file says "this arrow goes from box 16 to box 12" to an LLM that reads it. An end is on the topmost box (the latest added) whose rect, grown by 12px on every side, holds the end's point; on none, it is null. An end that is on a box stays on it for as long as the user does not move that end away and the box exists: it follows the box. */
 import { type Point, type Rect } from "./bezier.js";
-import { type Line, type Box, type ElementId } from "./elements.js";
+import { type Line, type Box, type ElementId } from "./shapes.js";
 
 /*** datashapes ***/
 type BoxChange = { before: Box, after: Box };   // one box moved or resized

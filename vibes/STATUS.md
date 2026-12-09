@@ -6,10 +6,11 @@ note: not reviewed by weston. handoff for a fresh coordinator session
 ---
 # diagrammer v2 status
 - **v1**: `vibes/prototype/`, port 3121. Root `./start.sh` still points at it until cutover. Never stop 3121.
-- **v2 core: approved by weston 09-Dec.** Backend CE `vibes/backend/` (17 modules; `ceb --lint .` and `ceb --test .` from `backend/`, 45/45). App `vibes/app/` (port 3122; `app/start.sh`, `app/test.sh`).
+- **v2 core: approved by weston 09-Dec.** Backend CE `vibes/backend/` (`ceb --lint .` and `ceb --test .` from `backend/`). App `vibes/app/` (port 3122; `app/start.sh`, `app/test.sh`).
+- **Reduce modules (core 17 → 10): done, awaiting weston's approval.** Specs, tests, `design/`, `modules/` and `app/` agree: lint silent, `ceb --test .` 44/44, `app/test.sh` all passed (e2e 152/152); 3122 runs the new build. A refactor: `Gui` events and the vsj are unchanged. Notes: `TODO_reduce_modules.md`.
 - **Design**: `design/index.html`, `DESIGN_CALLS.md` (weston's decisions at the top). `backend/full/specs/` is the source of truth; the core specs are cut from it by `backend/tools/cut_core.py`; tests come from `backend/tools/gen_tests.py`.
 - **Next, in order**, stopping for weston's approval after each:
-  1. `TODO_reduce_modules.md` (approved: core 17 → 10)
+  1. `TODO_reduce_modules.md` (core 17 → 10): done, awaiting approval
   2. +1 v1 parity (edit pane, labels, kickback, nudge, copy/paste, palette editing, snapshot rename/delete, recovery file)
   3. +2 box-to-box lines (arrows follow their boxes)
   4. +3 image export, lines pointing at files

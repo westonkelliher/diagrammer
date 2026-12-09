@@ -1,0 +1,24 @@
+# Shapes: text widths (was the module TextMetrics). They come from a table the implementor generates from the font,
+# so a script cannot know them. What it can pin: no text is no width, the height of a block, and what is refused.
+
+# no characters, no width
+Shapes.text_width {"text": "", "size": 38, "bold": true}
+> 0
+# a width is for one line
+Shapes.text_width {"text": "a\nb", "size": 38, "bold": true}
+! *
+# every character answers, in both weights, one the table cannot have included
+Shapes.text_width {"text": "hello world", "size": 38, "bold": true}
+Shapes.text_width {"text": "hello world", "size": 21, "bold": false}
+Shapes.text_width {"text": "\u4e2d", "size": 38, "bold": false}
+
+# a block is lines x size x 1.25 high
+Shapes.text_block {"text": "hello", "size": 38, "bold": true}
+> {"w": *, "h": 47.5}
+Shapes.text_block {"text": "a\nb", "size": 20, "bold": false}
+> {"w": *, "h": 50}
+# an empty line is still a line
+Shapes.text_block {"text": "a\n\nb", "size": 20, "bold": false}
+> {"w": *, "h": 75}
+Shapes.text_block {"text": "", "size": 20, "bold": false}
+> {"w": *, "h": 25}

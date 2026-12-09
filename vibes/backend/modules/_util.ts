@@ -23,8 +23,6 @@ export const isCount = (x: unknown): x is number => typeof x === "number" && Num
 export const isPoint = (x: unknown): x is { x: number, y: number } => isObj(x) && isNum(x.x) && isNum(x.y)
 export const isRect = (x: unknown): x is { x: number, y: number, w: number, h: number } =>
     isObj(x) && isNum(x.x) && isNum(x.y) && isNum(x.w) && isNum(x.h)
-// a Hex (specs/color.ts): "#rrggbb" or "#rrggbbaa", lowercase
-export const isHex = (x: unknown): x is string => typeof x === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(x)
 // an array of ids
 export function isIdList(x: unknown): x is number[] {
     if (!Array.isArray(x)) return false

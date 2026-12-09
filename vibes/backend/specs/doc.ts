@@ -1,45 +1,60 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
-// note: not reviewed by weston. The verbs are what v1's main.js did to its doc object; the file's shape is specs/format.ts
+// note: not reviewed by weston. The verbs are what v1's main.js did to its doc object; the file's shape is specs/format.ts; the properties table is v1's model.js (PROPS, mutualProps) and main.js (applyProp)
+// note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): Elements, Snapshots and Palette (and Props, +inc1) were modules under Doc, which mostly forwarded to them; their state and rules are Doc's own now. The element shapes are in specs/shapes.ts
 // note: the core cut of full/specs/doc.ts: the protos of later increments (+inc1..4 there) are left out, and a sentence here that says "since +incN" is not for now
 
 /**** Doc ****/
-/* .description: the document: one diagram with its snapshots, their elements and its palette, and the rules that span them. Every verb works on the current snapshot unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot, a palette of black and white, a 1600 x 900 page. Its own state is the page size; the rest is its children's. */
+/* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", a palette of black and white, a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Since +inc1 it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line, since +inc3). Its state is in memory. */
 import { type Point, type Rect } from "./bezier.js";
-import { type Hex } from "./color.js";
-import { type Element, type ElementId, type SnapshotId, type LinePoint, type Stroke, type All } from "./elements.js";
-import { type SnapshotInfo, type Row } from "./snapshots.js";
+import { type Hex, type Element, type ElementId, type LinePoint, type Stroke, type Size } from "./shapes.js";
 
 /*** datashapes ***/
-type Size = { w: number, h: number };
+type SnapshotId = number;
+type SnapshotInfo = { id: SnapshotId, name: string };
+type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number };   // the row of snapshots: state.order, names, current, counter
+type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };   // the elements of every snapshot: state.by_snapshot, next_id
 type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
 
 /*** state ***/
 var page: Size = { w: 1600, h: 900 };
+var palette: Hex[] = ["#000000", "#ffffff"];   // diagram content, not a color of the application: it is not in the theme file
+// the row of snapshots
+var order: SnapshotId[] = [0];
+var names: Record<SnapshotId, string> = { 0: "snapshot_0" };
+var current: SnapshotId = 0;
+var counter: number = 1;   // the id of the next snapshot, and the number in its name
+// the elements
+var by_snapshot: Record<SnapshotId, Element[]> = { 0: [] };
+var next_id: ElementId = 1;
+var last_added: ElementId[] = [];   // the ids the last add made: add_* (since +inc1 put_copies, since +inc4 connect)
+// what a new element starts with (weston's brainstorm: draw width 6px, text bold at size 38)
+var draw_width: number = 6;
+var text_size: number = 38;
+var box_radius: number = 6;
 
 /*** child_modules ***/
-/* @child Elements elements.ts */
-/* @child Snapshots snapshots.ts */
-/* @child Palette palette.ts */
 /* @child Shapes shapes.ts */
 
 /*** protos ***/
 interface _interface {
 
     /** elements of the current snapshot **/
+    // an element that is changed keeps its id and its place in the order; a refused verb uses up no id
 
     add_box(rect: Rect, color: Hex);
-    /* .effect: adds a box (Elements.add_box) */
-    /* .errors: what Elements.add_box refuses */
+    /* .effect: adds a box of <rect> in <color>, with the next id: width draw_width, radius box_radius, no fill, not dashed. last_added becomes its id */
+    /* .details: a box of no size (w or h 0) is taken, and so is a line whose ends are one point: the page does not send a press without a drag */
+    /* .errors: <rect> has a negative w or h */
 
     add_text(at: Point, text: string, color: Hex);
-    /* .effect: adds a text (Elements.add_text) */
-    /* .errors: what Elements.add_text refuses */
+    /* .effect: adds a text with its top left at <at>, with the next id: size text_size, bold. last_added becomes its id */
+    /* .errors: <text> is empty or only whitespace */
 
     add_line(p0: Point, p3: Point, color: Hex);
-    /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight, Elements.add_line) */
+    /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
 
     add_brush(points: Stroke, color: Hex);
-    /* .effect: adds a brush stroke of Shapes.simplified(<points>) */
+    /* .effect: adds a brush stroke of Shapes.simplified(<points>), with the next id: width draw_width. last_added becomes its id */
     /* .errors: <points> is empty */
 
     move(ids: ElementId[], dx: number, dy: number);
@@ -59,13 +74,14 @@ interface _interface {
     /* .errors: <id> is not a text of the current snapshot */
 
     remove(ids: ElementId[]);
-    /* .effect: takes the elements <ids> out of the current snapshot */
+    /* .effect: takes the elements <ids> out of the current snapshot, and of no other; their ids are never used again */
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     /** snapshots **/
 
     new_snapshot();
-    /* .effect: a new snapshot, last in the row, holding a copy of the current one's elements, becomes current (Snapshots.add, Elements.copy_snapshot) */
+    /* .effect: a new snapshot with id counter and name "snapshot_<counter>" goes last in the row, holding a copy of every element of the current one (ids and order kept), and becomes current; counter goes up by 1 */
+    /* .details: a copy: a change in one snapshot is not a change in the other */
 
     select_snapshot(id: SnapshotId);
     /* .effect: <id> becomes current */
@@ -74,11 +90,11 @@ interface _interface {
     /** the whole document **/
 
     reset();
-    /* .effect: the document becomes a new diagram: one empty snapshot "snapshot_0", black and white, ids from 1 */
+    /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", black and white, ids from 1, last_added [] */
 
     set_state(state: DocState);
-    /* .effect: the document becomes <state> */
-    /* .errors: what Snapshots.set_all, Elements.set_all and Palette.set_all refuse; the snapshots of <state.elements> are not exactly those of <state.snapshots> */
+    /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
+    /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
 
     get_state(): DocState;
     /* .returns: a copy of the whole document */
@@ -86,10 +102,10 @@ interface _interface {
     /** reading **/
 
     elements(): Element[];
-    /* .returns: the elements of the current snapshot, in the order added */
+    /* .returns: copies of the elements of the current snapshot, in the order added */
 
     elements_of(snapshot: SnapshotId): Element[];
-    /* .returns: the elements of <snapshot>, in the order added */
+    /* .returns: copies of the elements of <snapshot>, in the order added */
     /* .errors: no snapshot <snapshot> */
 
     has_element(id: ElementId): boolean;
@@ -103,19 +119,19 @@ interface _interface {
     /* .returns: the ids of the elements of the current snapshot that a marquee <rect> selects (Shapes.touches), in the order added */
 
     last_added(): ElementId[];
-    /* .returns: the ids the last add_*, put_copies or connect made (Elements.last_added) */
+    /* .returns: state.last_added */
 
     snapshots(): SnapshotInfo[];
-    /* .returns: Snapshots.list() */
+    /* .returns: id and name of every snapshot, in row order */
 
     current_snapshot(): SnapshotId;
-    /* .returns: Snapshots.current() */
+    /* .returns: state.current */
 
     has_snapshot(id: SnapshotId): boolean;
-    /* .returns: Snapshots.has(<id>) */
+    /* .returns: whether there is a snapshot <id> */
 
     palette(): Hex[];
-    /* .returns: Palette.colors() */
+    /* .returns: the palette, in order */
 
     page(): Size;
     /* .returns: state.page */

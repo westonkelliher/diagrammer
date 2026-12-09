@@ -9,7 +9,7 @@ import {
     DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, DEFAULT_COLOR, PAGE_W, PAGE_H, NEW_PALETTE,
     element_problem, canon_element, state_problem, canon_state,
 } from "./checks.ts"
-import type { Element } from "./_elements.ts"
+import type { Element } from "./_shapes.ts"
 import type { DocState } from "./_doc.ts"
 
 // -- datashapes -- //

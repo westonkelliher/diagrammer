@@ -1,0 +1,22 @@
+# Doc: what adding and reading refuse (was Elements). Nothing refused uses up an id.
+# (Elements also refused a snapshot that is not there: Doc's verbs name none, they work on the current one)
+
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": -1, "h": 5}, "color": "#000000"}
+! *
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 5, "h": -1}, "color": "#000000"}
+! *
+Doc.add_text {"at": {"x": 0, "y": 0}, "text": "", "color": "#000000"}
+! *
+Doc.add_text {"at": {"x": 0, "y": 0}, "text": "  \n ", "color": "#000000"}
+! *
+Doc.add_brush {"points": [], "color": "#000000"}
+! *
+Doc.elements_of {"snapshot": 9}
+! *
+Doc.type_of {"id": 1}
+! *
+
+# after all that the first element still gets id 1
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 1, "h": 1}, "color": "#000000"}
+Doc.last_added
+> [1]

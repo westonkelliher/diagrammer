@@ -1,0 +1,32 @@
+# Doc.set_state: the elements of every snapshot at once, checked (was Elements.set_all)
+
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 1, "h": 1}, "color": "#000000"}
+
+# a good value is taken as it is; last_added is forgotten
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 3], "names": {"0": "a", "3": "b"}, "current": 3, "counter": 4}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}], "3": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]}, "next_id": 9}}}
+Doc.get_state
+> {"elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}], "3": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]}, "next_id": 9}}
+Doc.last_added
+> []
+Doc.elements
+> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "brush", "points": [[1, 2], [3, 4]], "color": "#ffffff", "width": 6}]
+# the next id is the one given
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 1, "h": 1}, "color": "#000000"}
+Doc.last_added
+> [9]
+
+# refused: an id twice in one snapshot (the same id in two snapshots is how a copied snapshot is)
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 1, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]}, "next_id": 9}}}
+! *
+# refused: an id that is not below next_id
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]}, "next_id": 2}}}
+! *
+# refused: half an element, and an unknown type
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 0, "y": 0}]}, "next_id": 2}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "circle", "x": 0, "y": 0}]}, "next_id": 2}}}
+! *
+# the same row with good elements is taken: only the elements were wrong
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]}, "next_id": 9}}}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text", "x": 5, "y": 6, "text": "hi", "color": "#437162", "size": 38, "bold": true}]

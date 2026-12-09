@@ -1,26 +1,26 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
-// The shape checks of the document's data, shared by the modules that take it whole: Elements,
-// Snapshots, Palette (their set_all), Doc (set_state checks everything before it changes anything)
-// and Format (a file it calls a diagram must be one Doc takes). Not a module. Everything is pure:
-// a *_problem function gives null for a good value, else what is wrong with it, in words.
-import { isObj, isStr, isBool, isNum, isCount, isPoint, isHex, copy } from "./_util.ts"
-import type { Element, All } from "./_elements.ts"
-import type { Row } from "./_snapshots.ts"
-import type { DocState } from "./_doc.ts"
+// The shape checks of the document's data, shared by the modules that take it: Doc (set_state
+// checks everything before it changes anything), Format (a file it calls a diagram must be one Doc
+// takes), Shapes, Render and Vsj (a whole element). Not a module. Everything is pure: a *_problem
+// function gives null for a good value, else what is wrong with it, in words.
+import { isObj, isStr, isBool, isNum, isCount, isPoint, copy } from "./_util.ts"
+import { is_hex } from "./color.ts"
+import type { Element } from "./_shapes.ts"
+import type { Row, All, DocState } from "./_doc.ts"
 
-// what a new element starts with (specs/elements.ts state): Elements adds with these, Format fills
+// what a new element starts with (specs/doc.ts state): Doc adds with these, Format fills
 // a field a file's element lacks with them
 export const DRAW_WIDTH = 6
 export const TEXT_SIZE = 38
 export const BOX_RADIUS = 6
 export const DEFAULT_COLOR = "#000000"
 
-// a new diagram's page and palette (specs/doc.ts, specs/palette.ts): document data, not colors of the application
+// a new diagram's page and palette (specs/doc.ts): document data, not colors of the application
 export const PAGE_W = 1600
 export const PAGE_H = 900
 export const NEW_PALETTE = ["#000000", "#ffffff"]
 
-// -- the fields of each element type, in the order of specs/elements.ts -- //
+// -- the fields of each element type, in the order of specs/shapes.ts -- //
 const isSize = (x: unknown): boolean => isNum(x) && x >= 0
 const isFill = (x: unknown): boolean => x === "none" || x === "tint" || x === "solid"
 const isPointOrNull = (x: unknown): boolean => x === null || isPoint(x)
@@ -37,24 +37,24 @@ type Field = { key: string, good: (x: unknown) => boolean }
 const BOX_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "box" },
     { key: "x", good: isNum }, { key: "y", good: isNum }, { key: "w", good: isSize }, { key: "h", good: isSize },
-    { key: "color", good: isHex }, { key: "width", good: isSize }, { key: "fill", good: isFill },
+    { key: "color", good: is_hex }, { key: "width", good: isSize }, { key: "fill", good: isFill },
     { key: "radius", good: isSize }, { key: "dashed", good: isBool },
 ]
 const TEXT_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "text" },
     { key: "x", good: isNum }, { key: "y", good: isNum }, { key: "text", good: isStr },
-    { key: "color", good: isHex }, { key: "size", good: isSize }, { key: "bold", good: isBool },
+    { key: "color", good: is_hex }, { key: "size", good: isSize }, { key: "bold", good: isBool },
 ]
 const LINE_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "line" },
     { key: "p0", good: isPoint }, { key: "c1", good: isPoint }, { key: "c2", good: isPoint }, { key: "p3", good: isPoint },
-    { key: "color", good: isHex }, { key: "width", good: isSize },
+    { key: "color", good: is_hex }, { key: "width", good: isSize },
     { key: "kickback", good: isBool }, { key: "dashed", good: isBool },
     { key: "label", good: isStr }, { key: "label_off", good: isPointOrNull },
 ]
 const BRUSH_FIELDS: Field[] = [
     { key: "id", good: isCount }, { key: "type", good: x => x === "brush" },
-    { key: "points", good: isFilledStroke }, { key: "color", good: isHex }, { key: "width", good: isSize },
+    { key: "points", good: isFilledStroke }, { key: "color", good: is_hex }, { key: "width", good: isSize },
 ]
 
 // the fields of an element type and how a problem calls one of it ("a box": "a <type>", specs/format.ts); null for no such type
@@ -79,7 +79,7 @@ export function element_problem(el: unknown): string | null {
     return null
 }
 
-// a copy of a whole element holding exactly the fields of its type, in the order of specs/elements.ts
+// a copy of a whole element holding exactly the fields of its type, in the order of specs/shapes.ts
 export function canon_element(el: Element): Element {
     const of = fields_of(el.type)
     if (of === null) return copy(el)
@@ -99,7 +99,7 @@ export function element_name(el: unknown, place: number): string {
 // a key of by_snapshot or names: a snapshot id as JSON writes it ("0", "12")
 const isIdKey = (key: string): boolean => /^(0|[1-9][0-9]*)$/.test(key)
 
-// why <all> is not what Elements.set_all takes; null when it is
+// why <all> is not the elements of a document (DocState.elements); null when it is
 export function all_problem(all: unknown): string | null {
     if (!isObj(all)) return "elements must be { by_snapshot, next_id }"
     if (!isCount(all.next_id)) return "next_id must be a whole number"
@@ -121,7 +121,7 @@ export function all_problem(all: unknown): string | null {
     return null
 }
 
-// why <row> is not what Snapshots.set_all takes; null when it is
+// why <row> is not a row of snapshots (DocState.snapshots); null when it is
 export function row_problem(row: unknown): string | null {
     if (!isObj(row)) return "snapshots must be { order, names, current, counter }"
     if (!Array.isArray(row.order)) return "order must be a list of snapshot ids"
@@ -145,12 +145,12 @@ export function row_problem(row: unknown): string | null {
     return null
 }
 
-// why <colors> is not what Palette.set_all takes; null when it is
+// why <colors> is not a palette (DocState.palette); null when it is
 export function palette_problem(colors: unknown): string | null {
     if (!Array.isArray(colors)) return "the palette must be a list of colors"
     if (colors.length === 0) return "the palette is empty"
     for (const color of colors) {
-        if (!isHex(color)) return `the palette color ${JSON.stringify(color)} is not a Hex`
+        if (!is_hex(color)) return `the palette color ${JSON.stringify(color)} is not a Hex`
     }
     return null
 }

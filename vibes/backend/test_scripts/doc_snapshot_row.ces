@@ -1,0 +1,32 @@
+# Doc: the row of snapshots, the names, and which one is current (was Snapshots: add, select, list, current, has, get_all)
+
+# a new diagram has one snapshot, and it is current
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Doc.current_snapshot
+> 0
+Doc.has_snapshot {"id": 0}
+> true
+Doc.has_snapshot {"id": 1}
+> false
+Doc.get_state
+> {"snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}}
+
+# new_snapshot: last in the row, named by the counter, and current
+Doc.new_snapshot
+Doc.new_snapshot
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}, {"id": 2, "name": "snapshot_2"}]
+Doc.current_snapshot
+> 2
+Doc.get_state
+> {"snapshots": {"order": [0, 1, 2], "current": 2, "counter": 3}}
+
+# select_snapshot: another becomes current; one that is not there is refused
+Doc.select_snapshot {"id": 0}
+Doc.current_snapshot
+> 0
+Doc.select_snapshot {"id": 7}
+! *
+Doc.current_snapshot
+> 0

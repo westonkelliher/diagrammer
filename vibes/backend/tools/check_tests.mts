@@ -48,7 +48,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".ces")).sort()) {
             if (v.details.some((d: string) => d.startsWith("bad assertion pattern"))) say(f, `${at}: ${v.details[0]}   ${st.expect.some.slice(0, 80)}`)
         }
         if (hasErr) errs++
-        const fxp = (args as any)?.diagram_fixture ?? (module === "Fixture" ? (args as any)?.path : undefined), h = (args as any)?.hash
+        const fxp = (args as any)?.diagram_fixture, h = (args as any)?.hash
         if (typeof fxp === "string" && typeof h === "string" && !/^0+$/.test(h)) {
             const file = path.join(root, fxp)
             if (!fs.existsSync(file)) { if (!hasErr) say(f, `${at}: no fixture ${fxp}`) }

@@ -15,7 +15,8 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 - Two sibling surfaces, Gui (the page) and Llm (ce), over one Diagram; neither is named Driver.
 - Diagram = Doc + Selection + History: each verb changes them and records one step, so no surface can skip undo.
 - So Selection is Diagram's child, not Gui's (a module calls only its children); Gui reads it through `Diagram.selected`.
-- Core is 17 modules: draw, select, move, resize, delete, tools, colors, snapshots, undo/redo, new/open/save. Then +1 v1 parity, +2 Links, +3 export and file pointers, +4 Llm.
+- Core is 10 modules (09-Dec, was 17: `TODO_reduce_modules.md`): draw, select, move, resize, delete, tools, colors, snapshots, undo/redo, new/open/save. Then +1 v1 parity, +2 Links, +3 export and file pointers, +4 Llm.
+- A module only where it is worth testing on its own: Doc holds elements, snapshots, palette (+1 properties); Gui the tool, color in hand (+1 clipboard); Shapes the element shapes and text widths. Color and Fixture are pure helper files, tested through their users.
 
 ## undo / redo (History)
 - A row of whole Steps, 200 deep. A Step = the document (elements, snapshot row, palette, snapshot shown) + the selection.
@@ -32,7 +33,7 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 
 ## drawing (coordinator's rulings, 09-Dec)
 - Render and a line's geometry are a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings.
-- DM Sans (400, 700) is vendored under vibes/; TextMetrics' width table is generated from the font files by the implementor.
+- DM Sans (400, 700) is vendored under vibes/; Shapes' width table is generated from the font files by the implementor.
 - The backend takes boxes of no size and lines of no length; the page does not send a press without a drag.
 
 ## export
@@ -48,7 +49,7 @@ note: not reviewed by weston. diagrammer v2: the design calls that are claude's,
 - Reading v1: a two-curve line is merged by v1's own upgradeLine; a missing field takes the v2 default.
 
 ## fixture pattern (weston: `load_diagram(diagram_fixture, hash)`, `load_element(path, hash)`; the rest is claude's inference)
-- A wrapper module, Fixture, reads the file and checks its sha256; Diagram treats the JSON as its argument.
+- A pure helper, `modules/fixture.ts`, reads the file and checks its sha256; Diagram treats the JSON as its argument.
 - No file, another hash, or not JSON is an err (the wrong fixture, a caller's bug). "Not a diagram" is a notif.
 - Web: the page sends a name; server.ts makes the path and the hash. ce: the LLM runs `sha256sum`.
 - Tests: `backend/fixtures/` beside `test_scripts/`, relative paths, so tests run from backend/ (ceb does not chdir). No "~"; the web server passes absolute paths.

@@ -3,7 +3,7 @@
 // Which elements of the current snapshot are selected: a set of ids, kept in the order they were
 // selected. It knows no elements, no snapshot and no history. Its state is in memory.
 import { type YldResult, type MutResult, OK, ok, err, isObj, isCount, isIdList, unique } from "./_util.ts"
-import type { ElementId } from "./_elements.ts"
+import type { ElementId } from "./_shapes.ts"
 
 // -- datashapes -- //
 export type SelectMode = "set" | "add" | "subtract" | "toggle";   // set: only these; toggle: each of them flips (a shift click)

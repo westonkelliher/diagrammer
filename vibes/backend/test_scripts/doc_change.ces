@@ -1,0 +1,36 @@
+# Doc: a changed element keeps its place, a new snapshot is a copy, remove is of one snapshot (was Elements: replace, copy_snapshot, remove)
+
+Doc.add_box {"rect": {"x": 10, "y": 20, "w": 100, "h": 50}, "color": "#112233"}
+Doc.add_text {"at": {"x": 5, "y": 6}, "text": "hi", "color": "#437162"}
+Doc.add_brush {"points": [[1, 2], [3, 4]], "color": "#ffffff"}
+
+# a change: the element with that id is the new one, and it keeps its place in the order
+Doc.move {"ids": [1], "dx": 1, "dy": 0}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text"}, {"id": 3, "type": "brush"}]
+
+# new_snapshot: every element, ids and order kept
+Doc.new_snapshot
+Doc.elements
+> [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "text"}, {"id": 3, "type": "brush"}]
+# it is a copy: a change of one is not a change of the other
+Doc.move {"ids": [1], "dx": -1, "dy": 0}
+Doc.elements_of {"snapshot": 0}
+> [{"id": 1, "type": "box", "x": 11, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *, *]
+Doc.elements
+> [{"id": 1, "type": "box", "x": 10, "y": 20, "w": 100, "h": 50, "color": "#112233", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *, *]
+
+# remove: only from the current snapshot; an id is never used again
+Doc.remove {"ids": [1, 3]}
+Doc.elements
+> [{"id": 2, "type": "text"}]
+Doc.elements_of {"snapshot": 0}
+> [{"id": 1}, {"id": 2}, {"id": 3}]
+Doc.add_box {"rect": {"x": 0, "y": 0, "w": 1, "h": 1}, "color": "#000000"}
+Doc.last_added
+> [4]
+# remove refuses an id that is not in the current snapshot, though the other one still has it
+Doc.remove {"ids": [1]}
+! *
+Doc.elements_of {"snapshot": 0}
+> [{"id": 1}, {"id": 2}, {"id": 3}]

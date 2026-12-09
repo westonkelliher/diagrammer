@@ -1,6 +1,6 @@
 /* created: 2026-12-09, last_edited: 2026-12-09, author: claude. not reviewed by weston */
 /* app.css: layout and components, trio style. Every color is a variable of theme.css. From v1's app.css, without the parts of later increments. */
-/* the diagram's font: the same two files TextMetrics' width table was made from (vibes/fonts/dm-sans) */
+/* the diagram's font: the same two files Shapes' width table was made from (vibes/fonts/dm-sans) */
 @font-face { font-family: 'DM Sans'; font-weight: 400; font-style: normal; font-display: block; src: url('/fonts/dm-sans/DMSans-Regular.ttf') format('truetype'); }
 @font-face { font-family: 'DM Sans'; font-weight: 700; font-style: normal; font-display: block; src: url('/fonts/dm-sans/DMSans-Bold.ttf') format('truetype'); }
 

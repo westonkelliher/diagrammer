@@ -4,13 +4,12 @@
 // the dash pattern, the tint opacity, the arrow head, the kickback arrow and the label are as it
 // draws them. No color of the application is written here: an element's color and the paper are
 // arguments, and with no paper given the paper and the edges are left to the page's css.
-import { type YldResult, ok, err, isErr, val, isObj, isBool, isCount, isHex } from "./_util.ts"
+import { type YldResult, ok, err, isErr, val, isObj, isBool, isCount } from "./_util.ts"
 import { element_problem, element_name } from "./checks.ts"
+import { is_hex, split_alpha } from "./color.ts"
 import { _module as Shapes } from "./_shapes.ts"
-import { _module as Color } from "./_color.ts"
 import type { Point } from "./_bezier.ts"
-import type { Element, ElementId, Box, Text, Line, Brush } from "./_elements.ts"
-import type { Hex } from "./_color.ts"
+import type { Hex, Element, ElementId, Box, Text, Line, Brush } from "./_shapes.ts"
 
 // -- helpers (pure) -- //
 const HALO = 3            // the edge in the paper's color on each side of a stroke
@@ -185,10 +184,10 @@ function draw_label(el: Line, color: Hex, paper: Paper): YldResult<string> {
 // one element (or, with <label>, a line's label) in its <g>: with <targets> the group names its
 // element; a color's alpha is the opacity of the whole group, so overlapping parts do not darken
 function group(el: Element, label: boolean, targets: boolean, paper: Paper): YldResult<string> {
-    const split = Color.split_alpha({ hex: el.color })
-    if (isErr(split)) return split
-    const color = val(split).hex
-    const alpha = val(split).alpha
+    // el.color is a Hex: page_svg refuses an element that is not whole before anything is drawn
+    const split = split_alpha(el.color)
+    const color = split.hex
+    const alpha = split.alpha
 
     let inner: YldResult<string>
     if (label) {
@@ -233,7 +232,7 @@ export const _module: _interface = {
         // a null argument left out is null
         let paper: Paper = null
         if (args.paper !== null && args.paper !== undefined) {
-            if (!isHex(args.paper)) return err("page_svg: paper must be a Hex or null")
+            if (!is_hex(args.paper)) return err("page_svg: paper must be a Hex or null")
             paper = args.paper
         }
         let hide: ElementId | null = null
@@ -286,5 +285,6 @@ export const _module: _interface = {
         return ok(out)
     },
     /* .returns: the inside of an <svg> whose viewBox is the page: the paper, then <elements> in their layers. <targets> true: each element is a <g class="el" data-id> with a wide invisible stroke to click on, and a label a <g class="el lbl" data-part="label">; false: no ids and nothing to click (a thumbnail, an export). <paper> null: the paper and the edges take their color from the page's css (class "page", "halo"); a Hex: it is written in. <hide> is left out, and so is the label of <hide_label>: the page draws its text editor there */
+    /* .errors: one of <elements> is not a whole element of its type (specs/shapes.ts): a color that is not a Hex is refused, not painted */
 
 }

@@ -1,36 +1,45 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: the input of draw.mjs for the design page of diagrammer v2. not reviewed by weston (the five answers on it are his, 09-Dec). `node draw.mjs apps.mjs index.html`
+// note: 09-Dec redrawn for vibes/TODO_reduce_modules.md: core 17 -> 10 modules, full 22 -> 12
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
 <li><span class="q">Arrows follow their boxes: yes.</span> An end that is on a box moves with it; a free end stays free.</li>
-<li><span class="q">The page is plain TS, no frontend CE, no fsj: yes.</span> One guiState object, one draw(vsj, guiState), real molten-key. <span>Its draw code is a copy of five stateless backend modules, put into the page's script when it is built; drawing never calls the backend.</span></li>
+<li><span class="q">The page is plain TS, no frontend CE, no fsj: yes.</span> One guiState object, one draw(vsj, guiState), real molten-key. <span>Its draw code is a copy of the backend's stateless draw code (Render, Shapes, Bezier, the color helper), put into the page's script when it is built; drawing never calls the backend.</span></li>
 <li><span class="q">Frontend state = any gesture in progress: yes.</span> Drags, text being typed, an open dialog, the color editor's sliders. The backend hears one event when it ends.</li>
 <li><span class="q">Selection kept out of undo: no.</span> Every undo step records the selection, and undo puts it back. Selecting is a step of its own, as in Blender; a click that changes nothing is not. <span>What follows (claude's calls): Selection moved under Diagram; showing another snapshot is a step too, because the selection belongs to the snapshot shown; neither makes the file dirty. Tool, color in hand, clipboard and file path are never undone.</span></li>
 <li><span class="q">Explicit Save plus a recovery file: yes.</span> v1's localStorage autosave becomes the recovery file (+1).</li>
 </ol></div>
 <div class="note"><h5>build order</h5><table>
-<tr><td><em class="inc i0">core</em></td><td>17 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save. To be approved before anything else is built.</td></tr>
-<tr><td><em class="inc i1">+1</em></td><td>the rest of v1: edit pane (Props), labels, kickback, nudge, copy / paste / duplicate (Clipboard), palette editing, snapshot rename and delete, the recovery file, molten-key's command pane.</td></tr>
+<tr><td><em class="inc i0">core</em></td><td>10 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save. To be approved before anything else is built.</td></tr>
+<tr><td><em class="inc i1">+1</em></td><td>the rest of v1: edit pane (Doc's table of properties), labels, kickback, nudge, copy / paste / duplicate (Gui's clipboard), palette editing, snapshot rename and delete, the recovery file, molten-key's command pane.</td></tr>
 <tr><td><em class="inc i1">+2</em></td><td><b>box-to-box</b>: Links keeps from_box / to_box right on every change.</td></tr>
 <tr><td><em class="inc i1">+3</em></td><td><b>image export</b> (SVG, PNG) and <b>lines that point at a file</b> (shift-click the label: emacs). No new module.</td></tr>
-<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm, Outline.</td></tr>
+<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm.</td></tr>
+</table></div>
+<div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
+<tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
+<tr><td><code>Doc</code></td><td>took in <code>Elements</code>, <code>Snapshots</code>, <code>Palette</code> (it mostly forwarded to them) and <code>Props</code> (+1)</td></tr>
+<tr><td><code>Gui</code></td><td>took in <code>Tools</code> (two fields) and <code>Clipboard</code> (+1)</td></tr>
+<tr><td><code>Shapes</code></td><td>took in <code>TextMetrics</code> (a width table only it uses) and holds the element shapes</td></tr>
+<tr><td><code>Llm</code></td><td>took in <code>Outline</code> (+4): it is <code>Llm.describe</code></td></tr>
+<tr><td>helpers</td><td><code>Color</code> and <code>Fixture</code> are pure helper files (<code>modules/color.ts</code>, <code>modules/fixture.ts</code>): no state, no protos, tested through the modules that use them</td></tr>
 </table></div>
 </div>`
 const below = `
 <div class="notes">
 <div class="note"><h5>features by category (what decided the modules)</h5><table>
-<tr><td>the document</td><td><code>Doc</code> over <code>Elements</code> <code>Snapshots</code> <code>Palette</code>; <code>Props</code> (which properties), <code>Links</code> (line ends and boxes)</td></tr>
-<tr><td>geometry, drawing</td><td><code>Shapes</code> <code>Bezier</code> <code>TextMetrics</code> <code>Color</code> <code>Render</code>: stateless; the page is built with a copy</td></tr>
-<tr><td>steps and the file</td><td><code>Diagram</code> over <code>Selection</code> <code>History</code> <code>Format</code> <code>Fixture</code></td></tr>
-<tr><td>a person's session</td><td><code>Gui</code> over <code>Vsj</code> <code>Tools</code> <code>Clipboard</code></td></tr>
-<tr><td>an LLM's session</td><td><code>Llm</code> over <code>Outline</code></td></tr>
-<tr><td>the outside world</td><td><code>external.ts</code>: write, list, png, emacs (sender and receiver). Reading is <code>Fixture</code>: path + hash</td></tr>
+<tr><td>the document</td><td><code>Doc</code>: page, palette, snapshots, their elements, which properties (+1); <code>Links</code> (line ends and boxes, +2)</td></tr>
+<tr><td>geometry, drawing</td><td><code>Shapes</code> (element shapes, text widths) <code>Bezier</code> <code>Render</code>, the color helper: stateless; the page is built with a copy</td></tr>
+<tr><td>steps and the file</td><td><code>Diagram</code> over <code>Selection</code> <code>History</code> <code>Format</code>, the fixture helper</td></tr>
+<tr><td>a person's session</td><td><code>Gui</code> (tool and color in hand, clipboard +1) over <code>Vsj</code></td></tr>
+<tr><td>an LLM's session</td><td><code>Llm</code> (reads a snapshot as boxes and arrows)</td></tr>
+<tr><td>the outside world</td><td><code>external.ts</code>: write, list, png, emacs (sender and receiver). Reading is the fixture helper: path + hash</td></tr>
 <tr><td>the page</td><td>keys (molten-key), <code>guiState</code>, <code>draw</code>, glue</td></tr>
 </table></div>
 <div class="note"><h5>how it runs</h5><ul>
 <li><b>An event</b>: the page sends what a finished gesture did (<code>POST /events/move_selection</code>); the server calls <code>Gui.move_selection</code> then <code>Gui.get_pending_diff</code> in its own process and answers the patch. One event that changes the diagram or the selection is one undo step.</li>
-<li><b>Open</b> is your fixture pattern: <code>load_diagram(diagram_fixture, hash)</code>. The server (or the LLM, with <code>sha256sum</code>) gives the path and hash; <code>Fixture</code> reads the file and refuses another content. Tests start the same way from <code>backend/fixtures/</code>.</li>
+<li><b>Open</b> is your fixture pattern: <code>load_diagram(diagram_fixture, hash)</code>. The server (or the LLM, with <code>sha256sum</code>) gives the path and hash; the fixture helper (<code>modules/fixture.ts</code>) reads the file and refuses another content. Tests start the same way from <code>backend/fixtures/</code>.</li>
 <li><b>The log</b>: the server writes every call to <code>app/logs/&lt;time&gt;.ces</code>; it replays with <code>ceb --test backend --script</code>.</li>
 <li><b>An LLM</b> uses a ce instance of the same CE with only <code>Llm</code> callable, never while the window is in use. Both load the file and save it.</li>
 <li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype when the core is approved.</li>
@@ -49,34 +58,26 @@ export default [{
             { id: "draw", at: "top", says: "draw(vsj, guiState): svg and panels, with its own copy of the draw modules" },
             { id: "molten-key", at: "top", says: "MoltenKey, Organizer, command pane" },
         ] },
-        { name: "web server (node, port 3122)  ·  for an LLM: a ce instance of the same CE", ce: { id: "backend", dir: "backend/full", stack: true,
-            order: ["Gui", "Llm", "Diagram", "Doc", "Render", "Shapes", "Vsj", "Tools", "Elements", "Selection", "Fixture", "Bezier", "Color", "Outline"],
+        { name: "web server (node, port 3122)  ·  for an LLM: a ce instance of the same CE", ce: { id: "backend", dir: "backend/full",
+            order: ["Gui", "Llm", "Vsj", "Diagram", "Doc", "Selection", "History", "Format", "Render", "Links", "Shapes", "Bezier"],
             says: {
-            Gui: "the page's verbs: one event per finished gesture",
+            Gui: "the page's verbs: one event per finished gesture; tool and color in hand",
             Llm: "an LLM's verbs: boxes and arrows",
             Vsj: "what the page can draw",
-            Selection: "what is selected; recorded with every step",
-            Tools: "tool and color in hand",
-            Clipboard: "what was copied",
             Diagram: "document + selection: every change is one undo step; knows its file",
-            Outline: "a snapshot as boxes and arrows",
-            Doc: "the document and its rules",
+            Selection: "what is selected; recorded with every step",
             History: "undo / redo: a row of whole steps",
             Format: "the file format; reads v1",
-            Fixture: "reads a JSON file by path + hash",
+            Doc: "the document: page, palette, snapshots, their elements",
             Render: "elements to SVG: thumbnails, export",
-            Elements: "the elements of every snapshot",
-            Snapshots: "the row of snapshots",
-            Palette: "the colors",
-            Props: "which properties an element has",
             Links: "line ends on boxes",
-            Shapes: "where things are; moving, resizing",
-            Color: "hex, alpha, OKLCH",
+            Shapes: "what an element is and where; moving, resizing; text widths",
             Bezier: "curve math",
-            TextMetrics: "text widths from a table",
         } }, glue: [
             { id: "server.ts", at: "top", says: "http, calls Gui in-process, logs a .ces, hashes a file to open" },
             { id: "LLM through ce", at: "top", says: "its own instance; never while the window is used" },
+            { id: "fixture.ts", at: "bottom", says: "pure helper: reads a JSON file by path + hash" },
+            { id: "color.ts", at: "bottom", says: "pure helper: hex, alpha, OKLCH. Used by Doc, Render and the page (no arrows drawn)" },
             { id: "external.ts", at: "bottom", says: "writes, lists, png, emacs" },
         ] },
     ]],
@@ -90,7 +91,8 @@ export default [{
         ["LLM through ce", "backend.Llm", "ce", "Llm.*"],
         ["backend.Gui", "external.ts", "call", "sends, receives"],
         ["backend.Llm", "external.ts", "call", ""],
-        ["backend.Fixture", "diagrams/*.json", "io", "reads"],
+        ["backend.Diagram", "fixture.ts", "call", "read(path, hash)"],
+        ["fixture.ts", "diagrams/*.json", "io", "reads"],
         ["external.ts", "diagrams/*.json", "io", ""],
         ["external.ts", "headless chrome", "io", ""],
         ["external.ts", "emacs", "io", "opens file"],

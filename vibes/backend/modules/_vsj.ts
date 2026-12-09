@@ -5,12 +5,12 @@
 // protos and the base/working pair are grim's stocker's.
 import {
     type YldResult, type MutResult, type JsonPatch, OK, ok, err,
-    isObj, isStr, isBool, isNum, isCount, isHex, isIdList, json_diff, has_event, file_name,
+    isObj, isStr, isBool, isNum, isCount, isIdList, json_diff, has_event, file_name,
 } from "./_util.ts"
 import { element_problem, element_name, canon_element } from "./checks.ts"
-import type { Hex } from "./_color.ts"
-import type { Element, ElementId, SnapshotId } from "./_elements.ts"
-import type { Tool } from "./_tools.ts"
+import { is_hex } from "./color.ts"
+import type { Hex, Element, ElementId } from "./_shapes.ts"
+import type { SnapshotId } from "./_doc.ts"
 
 // -- datashapes -- //
 export type Vsj = {
@@ -56,6 +56,7 @@ export type PaletteBar = {
     _events: ["pick_color"],
 };
 
+export type Tool = "move" | "box" | "text" | "line" | "brush";
 export type ToolBar = {
     tool: Tool,
     _events: ["take_tool"],
@@ -205,9 +206,9 @@ export const _module: _interface = {
     show_palette(args: { colors: Hex[], current: Hex }): MutResult {
         if (!isObj(args) || !Array.isArray(args.colors)) return err("show_palette: colors must be a list of colors")
         for (const color of args.colors) {
-            if (!isHex(color)) return err(`show_palette: not a Hex: ${JSON.stringify(color)}`)
+            if (!is_hex(color)) return err(`show_palette: not a Hex: ${JSON.stringify(color)}`)
         }
-        if (!isHex(args.current)) return err(`show_palette: current is not a Hex: ${JSON.stringify(args.current)}`)
+        if (!is_hex(args.current)) return err(`show_palette: current is not a Hex: ${JSON.stringify(args.current)}`)
         working.palette.colors = [...args.colors]
         working.palette.current = args.current
         return OK

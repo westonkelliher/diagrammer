@@ -5,7 +5,7 @@
 // The canvas is Render.page_svg (the page's copy of the backend's module) of the vsj's elements with the gesture
 // in progress laid over them (gesture.ts), then the application's overlay: selection boxes, handles, the marquee.
 // Layout and looks are v1's (prototype main.js, app.css); a key cap is shown on a control while its key is live.
-import { Render, Shapes, TextMetrics, TEXT_SIZE, val_of } from "./backend.ts"
+import { Render, Shapes, TEXT_SIZE, val_of } from "./backend.ts"
 import type { Vsj, DgElement, DiagramFileInfo } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
@@ -241,7 +241,7 @@ function draw_text_editor(vsj: Vsj, gui: GuiState) {
     const scale = matrix.a
     let text = typing.text
     if (text === "") text = " "
-    const block = val_of(TextMetrics.block({ text, size, bold }))
+    const block = val_of(Shapes.text_block({ text, size, bold }))
     if (editor.hidden) editor.hidden = false
     if (editor.value !== typing.text) editor.value = typing.text
     editor.style.left = `${matrix.e + typing.x * scale - stage.left}px`

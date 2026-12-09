@@ -3,15 +3,22 @@
 // note: not reviewed by weston
 // > [grim GUIDE.md] Many CEs often have a module specifically design to be the LLM's interface to using the CE "in production"/as an end user. Such a module can be designed in terms of "The LLM user's verbs".
 // > 09-Dec-2026 […] dont run via `ce` for web since llms dont need to access it at the same time as human; the llm cli version can run on `ce`
+// > [initial_brainstorm.txt] lines carry from_box, to_box under the hood / so it's easier for an LLM to read
+// note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a snapshot as boxes and arrows was the module Outline (one yld); it is describe here
 
 /**** Llm ****/
 /* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, look at it as a picture, save it. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable, never at the same time as a person's window: each loads the file and saves it. A session: `ce --init <build> dg`, `ce dg Llm.load_diagram {"diagram_fixture": "<path>", "hash": "<sha256sum of it>"}`, `Llm.describe`, changes, `Llm.export {"path": "/tmp/x.png"}` (then look at the png), `Llm.save`, `Llm.status`, `ce --close dg`. It never selects and never undoes: its verbs name their elements by id. Diagram still keeps a selection in its instance (what was last added), which nothing here reads and which is not in the file; a wrong step is taken back with `ce --rollback`. Elements are drawn in the palette's first color unless set. Its own state: the last answer of the outside world. */
-import { type ElementId } from "./elements.js";
-import { type Path } from "./fixture.js";
-import { type Description } from "./outline.js";
-import { type PropName, type PropValue } from "./props.js";
+import { type Rect } from "./bezier.js";
+import { type ElementId } from "./shapes.js";
+import { type Path } from "./diagram.js";
+import { type PropName, type PropValue } from "./doc.js";
 
 /*** datashapes ***/
+// a snapshot as an LLM reads it: boxes with a title, arrows between boxes, and what is left over
+type BoxLine = { id: ElementId, title: string, rect: Rect, inside: ElementId | null };
+type Arrow = { id: ElementId, from_box: ElementId | null, from_title: string, to_box: ElementId | null, to_title: string, label: string, kickback: boolean, file: string | null };
+type TextLine = { id: ElementId, text: string, in_box: ElementId | null };
+type Description = { boxes: BoxLine[], arrows: Arrow[], texts: TextLine[], brush_strokes: number };
 type Status = { path: Path | null, dirty: boolean, snapshot: number, last_error: string | null };
 
 /*** state ***/
@@ -19,7 +26,6 @@ var last_error: string | null = null;   // why the last save or export failed; n
 
 /*** child_modules ***/
 /* @child Diagram diagram.ts */
-/* @child Outline outline.ts */
 /* @expose Diagram.new_diagram Diagram.load_diagram Diagram.load_element */
 /* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.remove Diagram.last_added */
 /* @expose Diagram.new_snapshot Diagram.select_snapshot Diagram.snapshots */
@@ -30,7 +36,7 @@ interface _interface {
     /** reading **/
 
     describe(): Description;
-    /* .returns: the current snapshot as boxes with titles, arrows from box to box, and loose texts (Outline.describe of Diagram.elements()) */
+    /* .returns: the current snapshot (Diagram.elements()) as boxes with titles, arrows from box to box, and texts, each list in the order added, and the number of brush strokes. A text belongs to (in_box) the smallest box whose rect holds its top left corner; a box's title is the topmost text that belongs to it ("" when none); a box is inside the smallest other box that holds its whole rect; an arrow's from_box and to_box are as the line has them */
 
     status(): Status;
     /* .returns: the file's path, whether there are unsaved changes, the current snapshot's id, and last_error */
