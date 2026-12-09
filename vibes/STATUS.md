@@ -17,4 +17,4 @@ note: not reviewed by weston. handoff for a fresh coordinator session
   5. +4 `Llm` surface on `ce`; then cutover of the root `start.sh`
 - **Process**: coordinator session (`-cr`). A fresh designer changes specs and writes tests; a separate fresh implementor writes modules and app code. Read `~/dev/grim` README.md, GUIDE.md (rule #1 softened 09-Dec: do not over-split), MODULES.md first.
 - **State split** (weston): backend holds all discrete state incl. undo and selection; the page's one guiState holds only gestures in progress.
-- **Cautions**: tests must never write to `<repo>/diagrams` (`egstagram.json` is real v1 data; saving converts it one way). Committed and pushed through 9c92c02; `diagrams/`, root `README.md` and `initial_brainstorm.txt` are weston's to commit.
+- **Cautions**: tests must never write to `<repo>/diagrams` (`egstagram.json` is real v1 data; saving converts it one way). Committed and pushed through 9ffdf99; `diagrams/`, root `README.md` and `initial_brainstorm.txt` are weston's to commit.
