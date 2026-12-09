@@ -6,10 +6,12 @@
 // note: 09-Dec (vibes/TODO_plus3_export.md) coordinates are kept to one decimal. A drawn line's control points were thirds as they came (weston's diagrams/quicktest.json: "c1": {"x": 762.8333333333334, "y": 528.7666666666667}), a moved element had what adding two decimals leaves (100.30000000000001), an end that followed a resize had 163.33333333333331
 // note: 09-Dec (vibes/TODO_plus3_export.md) weston: "instead of the triangle arrow head I prefer something a little more like what the arrow tool icon shows". The icon (app/web/src/draw.ts, TOOL_ICONS "line": M4 20L19 5M11 5h8v8, stroke 2, round caps and joins) is a shaft that runs to the tip and two barbs back from it, each 45 degrees off the shaft and 4 strokes long, not filled. LineGeom's head is that now, for the line's head and the kickback arrow's, wherever a line is drawn (canvas, thumbnails, exported pictures). Only how a line is drawn: no file and no element changed
 // note: 09-Dec (vibes/TODO_plus3_export.md) the edge of a line runs to its head and under all of it, as v1 has it since its commit 7739625. Before, the edge stopped head_len + 6 before p3 and the head had none. Where the stroke and the edge run is LineGeom's (shaft, dash, edge), so Render computes none of it and a test can read it
+// note: 09-Dec +5 (vibes/TODO_plus5_brainstorm.md): weston: "following initial_brainstorm.txt is a requirement". Two things of the brainstorm are worked out here, both stateless, so the page bundles them with the rest of Shapes and a test reaches them as protos: which properties every one of the selected elements has (fields: "edit pane ... has only properties mutual between all selected elements"), and a color from and to the four sliders ("add a color brings up 4 sliders for hue, luminosity, chroma, and alpha": from_oklch, to_oklch, v1's color.js). The edit pane drawn from fields was +inc1's Doc.fields and the vsj's edit_pane: here the page draws it from the vsj's canvas, so no event's answer changes
 
 /**** Shapes ****/
 /* .description: what an element is, where it is and what moving it gives: the shapes of the four element types (the datashapes below; label_off is v1's labelOff), bounding boxes, how wide text is, the geometry of a line (its path, arrow head, kickback arrow, label), and the rules of a move, a resize and a marquee. No state, ylds only: every proto takes elements and gives back numbers or new elements. Doc holds elements and changes them with it, Render draws with it, and the page bundles it to draw a drag in progress. Text is measured from a table of advance widths that is part of the module, not by a browser, so the backend, an LLM's export and the page all get the same box around the same text. The font is DM Sans in two weights, regular (400) and bold (700); its files are vendored under vibes/ (the page and the export load the same files), and the implementor generates the table from them: this spec names the font, the weights and the fallback rule (a character the table lacks counts as "n"), not the numbers. Kerning is left out: a width can be a few pixels off what the browser paints, which only shows in the box around a label. Coordinates are kept to one decimal: where a proto works out a coordinate of an element or a curve it gives back (straight, moved, with_point; Links.followed too), it rounds it, Math.round(v x 10) / 10, so no long fraction gets into the document or its file; what it was given it gives back as given. The page rounds what it sends the same way. */
 import { type Point, type Rect, type Curve } from "./bezier.js";
+import { type PropName, type PropValue } from "./doc.js";   // +inc5
 
 /*** datashapes ***/
 // a color: "#rrggbb", or "#rrggbbaa" with alpha: "#" and 6 or 8 of 0-9 a-f, lowercase ("#AABBCC" is not one).
@@ -18,6 +20,7 @@ import { type Point, type Rect, type Curve } from "./bezier.js";
 //   split_alpha(hex): { hex, alpha }: <hex> without its alpha byte, and the alpha, 0 to 1 (byte / 255; 1 when it has none)
 //   from_oklch({ l, c, h, a }): { hex, clipped }: the Hex of an OKLCH color (l 0-1, c 0-0.37, h 0-360, a 0-1), its chroma lowered until it fits sRGB (clipped: it was), an alpha byte only when a is below 1   // +inc1
 //   to_oklch(hex): { l, c, h, a }: h is 0 for a gray. Both are the color editor's sliders: only the page calls them (a slider being scrubbed is frontend state)   // +inc1
+//   the OKLCH math of the color dialog's four sliders is not the helper's: it is Shapes' own protos, from_oklch and to_oklch (below), so it is tested on its own   // +inc5
 type Hex = string;
 type ElementId = number;
 type Stroke = [number, number][];   // a brush stroke's points, x then y
@@ -36,6 +39,15 @@ type Line = {
 type Brush = { id: ElementId, type: "brush", points: Stroke, color: Hex, width: number };
 type Element = Box | Text | Line | Brush;   // a whole element of its type has every field of it, each of its kind (a color is a Hex; w, h, width, radius and size are not negative; a brush has at least one point)
 type Size = { w: number, h: number };
+type Oklch = { l: number, c: number, h: number, a: number };   // a color as the color dialog's four sliders give it: luminosity l 0 to 1, chroma c from 0 (0.37 is the slider's end), hue h in degrees 0 to 360, alpha a 0 to 1  // +inc5
+type Field = {   // one control of the edit pane: a property that every selected element has (fields)  // +inc5
+    prop: PropName,   // +inc5
+    kind: "color" | "number" | "enum" | "bool" | "string" | "path",   // which control the page draws: color, width / radius / size, fill, dashed / bold / kickback, label, file  // +inc5
+    min: number | null, max: number | null,   // of a number: width 1 and 24, radius 0 and 60, size 8 and 120; null for the others  // +inc5
+    options: string[],                        // of an enum (fill): ["none", "tint", "solid"]; [] for the others  // +inc5
+    value: PropValue,                         // what every one of the elements has; null when mixed (and for a file that none of them points at)  // +inc5
+    mixed: boolean,                           // the elements do not all have the same value  // +inc5
+};   // +inc5
 type LineGeom = {
     d: string,            // svg path data of the curve
     length: number,
@@ -99,5 +111,23 @@ interface _interface {
     /* .returns: <line> with <end> at <to>, as given, the other end where it was, and the curve between them the shape it was: c1 and c2 are turned and scaled about the other end, by the one turn and scale that take <end> from where it was to <to>, each coordinate rounded to one decimal. With F the other end, v = <end> - F, u = <to> - F, a = (u.x v.x + u.y v.y) / |v|^2 and b = (u.y v.x - u.x v.y) / |v|^2, a point P goes to F + (a p.x - b p.y, b p.x + a p.y), p = P - F. Nothing else of the line changes: its label keeps its offset from the line (label_off as it was, as in moved), and from_box, to_box are the ones it came with */
     /* .details: two cases have no such turn and scale. <to> nearer than 1px to the other end: the line as it was, nothing changed (let go there it would be a point, and its shape gone for good). Otherwise a line whose two ends are at one place: with_point(<line>, <end>, <to>). The page bundles this: what it shows while the end is dragged and what Doc.swing_line stores are the same numbers */
     /* .errors: <line> is not a whole line; <end> is neither "p0" nor "p3"; <to> is not { x, y } */
+
+    /** +inc5: the edit pane's fields; a color as the color dialog's four sliders give it (weston's brainstorm, 09-Dec: "following initial_brainstorm.txt is a requirement") **/
+
+    fields(elements: Element[]): Field[];
+    /* .returns: one Field for each property that every one of <elements> has, in the order of this table, and [] for no elements. The table (the properties of specs/doc.ts, set_prop; the ranges are the ones set_prop keeps a number within): color (box, text, line, brush) kind "color"; width (box, line, brush) "number", 1 to 24; fill (box) "enum", none / tint / solid; radius (box) "number", 0 to 60; dashed (box, line) "bool"; size (text) "number", 8 to 120; bold (text) "bool"; label (line) "string"; kickback (line) "bool"; file (line) "path". value is the value the elements have when every one has the same (a color compared as its text, "#000000" and "#000000ff" are two values), with mixed false; otherwise value null and mixed true */
+    /* .details: so one box gives color, width, fill, radius, dashed; one text color, size, bold; one line color, width, dashed, label, kickback, file; one brush stroke color, width. A box and a line: color, width, dashed. A box and a brush stroke, or a line and a brush stroke: color, width. A text with anything else: color alone, and all four types: color alone (the brainstorm: "color is always there since all elements have color property"). The text of a text is not a property here: it is edited on the canvas (Gui.set_text) */
+    /* .details: the page bundles this: the edit pane on the right of the canvas is drawn from fields of the selected elements of the vsj's canvas (specs/gui.ts, set_prop) */
+    /* .errors: one of <elements> is not a whole element of its type */
+
+    from_oklch(color: Oklch): { hex: Hex, clipped: boolean };
+    /* .returns: the Hex of the OKLCH color <color> (v1's color.js, oklchToHex). OKLab from it: a = c x cos(h), b = c x sin(h) (h in radians: h x pi / 180). Then l_ = (l + 0.3963377774 a + 0.2158037573 b)^3, m_ = (l - 0.1055613458 a - 0.0638541728 b)^3, s_ = (l - 0.0894841775 a - 1.291485548 b)^3, and the linear sRGB r = 4.0767416621 l_ - 3.3077115913 m_ + 0.2309699292 s_, g = -1.2684380046 l_ + 2.6097574011 m_ - 0.3413193965 s_, b = -0.0041960863 l_ - 0.7034186147 m_ + 1.707614701 s_. In gamut: every one of r, g, b from -0.0001 to 1.0001. Not in gamut: clipped is true, and the chroma is lowered by 24 halvings between 0 and c (the middle is kept as the new low when it is in gamut, else as the new high) and the color is that of the low end. Each of r, g, b is then clamped to 0..1, made gamma sRGB (12.92 v up to 0.0031308, else 1.055 v^(1/2.4) - 0.055), clamped to 0..1 again, times 255, rounded (Math.round) and written as two lowercase hex digits. An alpha byte, Math.round(a x 255), is written only when a is below 1 */
+    /* .details: the color dialog's sliders (specs/vsj.ts, PaletteBar): a slider moved gives the dialog's text this. clipped: the dialog says the chroma was lowered to fit */
+    /* .errors: one of l, c, h, a is not a finite number; l is not 0 to 1; c is below 0; a is not 0 to 1 */
+
+    to_oklch(hex: Hex): Oklch;
+    /* .returns: <hex> as the four sliders show it (v1's color.js, hexToOklch): r, g, b its three bytes / 255, each made linear (v / 12.92 up to 0.04045, else ((v + 0.055) / 1.055)^2.4); l_ = cbrt(0.4122214708 r + 0.5363325363 g + 0.0514459929 b), m_ = cbrt(0.2119034982 r + 0.6806995451 g + 0.1073969566 b), s_ = cbrt(0.0883024619 r + 0.2817188376 g + 0.6299787005 b); l = 0.2104542553 l_ + 0.793617785 m_ - 0.0040720468 s_, A = 1.9779984951 l_ - 2.428592205 m_ + 0.4505937099 s_, B = 0.0259040371 l_ + 0.7827717662 m_ - 0.808675766 s_; c = sqrt(A^2 + B^2); h = atan2(B, A) in degrees, plus 360 when below 0, and 0 for a gray (c below 0.0001); a = the alpha byte / 255, 1 without one. l, c and a are rounded to 5 decimals, h to 3 (Math.round(v x 10^n) / 10^n) */
+    /* .details: rounded so that a test and the page see the same numbers; it is enough that from_oklch(to_oklch(<hex>)).hex is <hex> again (no color drifts as the dialog opens and closes) */
+    /* .errors: <hex> is not a Hex */
 
 }

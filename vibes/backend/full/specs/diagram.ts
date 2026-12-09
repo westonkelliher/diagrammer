@@ -16,7 +16,6 @@ import { type Hex, type Element, type ElementId, type LinePoint, type Stroke } f
 import { type SnapshotId, type SnapshotInfo, type DocState } from "./doc.js";
 import { type SelectMode } from "./selection.js";
 import { type PropName, type PropValue } from "./doc.js";   // +inc3
-import { type Field } from "./doc.js";   // +inc1
 
 /*** datashapes ***/
 // the fixture helper: a pure helper file, modules/fixture.ts, not a module. read(path, hash) gives the JSON value in the file at <path>, as though its
@@ -44,7 +43,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
-/* @expose Doc.fields Doc.can_delete_snapshot */   // +inc1
+/* @expose Doc.can_delete_snapshot */   // +inc1
 /* @expose Doc.prop_fits Doc.can_remove_color */   // +inc3
 /* @expose Doc.can_connect Doc.bbox Doc.text_block */   // +inc4
 
@@ -154,11 +153,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** +inc1 (dropped): labels moved, copies, snapshot rename and delete, recovery (the palette's steps were here: they are +inc3's now) **/
-
-    move_label(id: ElementId, off: Point);
-    /* .effect: Doc.move_label; recorded as "move label" */
-    /* .errors: what Doc.move_label refuses */
+    /** +inc1 (dropped): copies, snapshot delete, recovery (the palette's steps were here: they are +inc3's now; a label moved and a snapshot renamed: +inc5's) **/
 
     put_copies(elements: Element[], dx: number, dy: number);
     /* .effect: Doc.put_copies; the copies alone are selected; recorded as "paste 1 element" or "paste <n> elements" */
@@ -173,10 +168,6 @@ interface _interface {
     /* .effect: Doc.move. When the step before was a nudge of the same <ids>, the two are one step (the entry is recorded over); otherwise recorded as "nudge" */
     /* .details: holding an arrow key is one undo, not thirty. Needs a History.record_over (replace the present entry), to be added with it */
     /* .errors: what Doc.move refuses */
-
-    rename_snapshot(id: SnapshotId, name: string);
-    /* .effect: Doc.rename_snapshot; recorded as "rename snapshot" */
-    /* .errors: what Doc.rename_snapshot refuses */
 
     delete_snapshot(id: SnapshotId);
     /* .effect: Doc.delete_snapshot; when it was the one shown, nothing is selected; recorded as "delete snapshot" */
@@ -231,5 +222,16 @@ interface _interface {
     connect(from: ElementId, to: ElementId, color: Hex);
     /* .effect: Doc.connect; the new line alone is selected, as after add_line; recorded as "connect" */
     /* .errors: what Doc.connect refuses */
+
+    /** +inc5: a line's label put anywhere; a snapshot renamed (weston's brainstorm; both were +inc1's) **/
+
+    move_label(id: ElementId, off: Point);
+    /* .effect: Doc.move_label; recorded as "move label". The selection stays as it was. A label put where it was (label_off already <off>) is no step: nothing is recorded */
+    /* .errors: what Doc.move_label refuses */
+
+    rename_snapshot(id: SnapshotId, name: string);
+    /* .effect: Doc.rename_snapshot; recorded as "rename snapshot". The selection and the snapshot shown stay as they were (<id> need not be the one shown). A snapshot given the name it has is no step: nothing is recorded */
+    /* .details: a name is part of the document (it is in the file, and the export's file name has it): a rename takes a new revision, so the diagram is dirty, and is undone like any other step */
+    /* .errors: what Doc.rename_snapshot refuses */
 
 }

@@ -13,6 +13,7 @@
 // +inc1: it also holds the clipboard, never undone: what was copied and the snapshot it was copied in (a paste into that same snapshot lands 20px down and right, into another one in place)
 // +inc3: six more events and two more answers of the outside world. swing_line is the end of a drag of a line's end with Shift held: the whole line stretches and swings about its other end (Shapes.swung), one undo step. straighten_line makes a line the straight line between its two ends (Shift+S; 09-Dec, vibes/TODO_followup_attach_hotkeys.md), one undo step. export writes the snapshot shown as a picture (svg or png: external.ts writes the file and rasters the png, sender and receiver "export_picture": external.ts has a function of that name, and export is no name for one). set_label and set_file give a line a label and a file to point at: one undo step each, over Diagram.set_prop, the one thing pulled in from the dropped +inc1 (without its edit pane, the page asks in a dialog of one field). open_pointed_file opens the file a line points at in emacs (sender and receiver "open_file"). What a sender sends can be read without sending it (export_path, pointed_file), so a test pins it. Nothing new in the vsj's shape: a line of canvas.elements carries file, and file._events and canvas._events name the new events
 // +inc3: three more events, 09-Dec (vibes/TODO_followup_attach_hotkeys.md), pulled in from the dropped +inc1: add_color, change_color, remove_color change the palette, one undo step each. What the user is choosing while the color dialog is open (the hex typed so far, a slider in motion) is the page's guiState; only the color that was confirmed comes here. Nothing new in the vsj's shape: palette._events names the three
+// +inc5: four more events, for weston's brainstorm (09-Dec: "following initial_brainstorm.txt is a requirement"; vibes/TODO_plus5_brainstorm.md), from the dropped +inc1. set_prop is the edit pane's: the pane on the right of the canvas has only the properties that every selected element has (Shapes.fields of them; the page's, drawn from the vsj's canvas: nothing of it is in the vsj), and a control committed is one undo step. toggle_kickback (k) turns a line's kickback arrow on or off. move_label is the end of a drag of a line's label: it moves, the line does not. rename_snapshot names a snapshot. Nothing new in the vsj's shape: canvas._events and snapshots._events name the four. The color dialog gets the brainstorm's four sliders (specs/vsj.ts, PaletteBar): its math is Shapes' (from_oklch, to_oklch), the page's copy; the events are add_color and change_color as before
 // +inc2: no new event and nothing new in the vsj's shape. Lines know their boxes (specs/links.ts) inside the events there are: add_line and set_line_point put an end on the box it is let go on; move_selection, resize_box, add_box and delete_selection change the lines on those boxes in the same step, so the event's diff holds the box and the lines that followed it, and one undo takes both back. A line of canvas.elements carries from_box and to_box. What the page does while the gesture is still in progress (the arrows of a box being dragged, the box an end would land on) is its own, drawn with its copy of Links
 import { type Vsj, type JsonPatch, type DiagramFileInfo, type Tool } from "./vsj.js";
 import { type Point } from "./bezier.js";
@@ -21,7 +22,7 @@ import { type SnapshotId } from "./doc.js";
 import { type SelectMode } from "./selection.js";
 import { type Path, type Sha256 } from "./diagram.js";
 import { type Element } from "./shapes.js";   // +inc1
-import { type PropName, type PropValue } from "./doc.js";   // +inc1
+import { type PropName, type PropValue } from "./doc.js";   // +inc5
 
 /*** state ***/
 // the diff produced by the most recent event (state.working vs state.base before it settled)
@@ -238,23 +239,7 @@ interface _interface {
     /* .details: the present counts as saved: nothing can come between a save and its answer (external.ts writes at once and calls back inside the send) */
     /* .uses: Diagram.mark_saved Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
 
-    /** +inc1 (dropped): what else v1 could do (set_label and the palette's three events were here: they are +inc3's now) **/
-
-    set_prop(prop: PropName, value: PropValue);
-    /* .endpoint */
-    /* .effect: sets <prop> on the selected elements that have it (one step); a color also becomes the color in hand. A value that cannot be one (Diagram.prop_fits is false): only a notif. It answers */
-    /* .details: one control of the edit pane committed: a slider let go, a field left, a toggle clicked */
-    /* .errors: if the vsj does not allow the event; nothing selected has <prop> */
-
-    move_label(id: ElementId, x: number, y: number);
-    /* .endpoint */
-    /* .effect: the label of the line <id> is offset <x>, <y> from its anchor (one step); it answers */
-    /* .errors: if the vsj does not allow the event; <id> is not a line of the current snapshot */
-
-    toggle_kickback();
-    /* .endpoint */
-    /* .effect: every selected line gets kickback, or none of them when all had it (one step); with no line selected nothing changes. It answers */
-    /* .errors: if the vsj does not allow the event */
+    /** +inc1 (dropped): what else v1 could do (set_label and the palette's three events were here: they are +inc3's now; set_prop, move_label and toggle_kickback: +inc5's) **/
 
     step_width(by: number);
     /* .endpoint */
@@ -375,5 +360,35 @@ interface _interface {
     /* .details: the Remove button of the color dialog of a swatch. What was drawn in that color keeps it. The swatches after it move up, and so do their keys */
     /* .uses: Vsj.is_event_allowed Diagram.palette Diagram.can_remove_color Vsj.notify Diagram.remove_color Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
     /* .errors: if the vsj does not allow the event; no color at <index> */
+
+    /** +inc5: the edit pane, the kickback toggle, a label moved, a snapshot renamed (weston's brainstorm, 09-Dec) **/
+
+    set_prop(prop: PropName, value: PropValue);
+    /* .endpoint */
+    /* .effect: sets <prop> on the selected elements to <value> (Diagram.set_prop of the selection: one undo step, "set <prop>"; none when every one of them had it already). A label is taken as set_label takes it (every line break a space, no space at either end), a file as set_file takes it (no space at either end; blank: null, no file). A color is also the color in hand, whether or not anything changed. A value that cannot be one (Diagram.prop_fits false, after the above): nothing changes but the notif "cannot set <prop> to <the value as JSON writes it>" (danger). It answers */
+    /* .details: the edit pane (weston's brainstorm: "edit pane on the right, when an element is selected"; "has only properties mutual between all selected elements, so for example color is always there"). The page's own, drawn from the vsj's canvas: a column on the right of the canvas, 240px wide, there whatever is selected so the canvas does not change size as the selection does; the panel in it is shown only while something is selected (nothing selected: the column is empty). Its title is the type of the one element selected ("line") or "<n> elements", then one control per Field of Shapes.fields(the selected elements), in that order, each under the name of its property. color: the palette's swatches, the one equal to value marked (a value no swatch has is written beside them, mono; mixed: none marked, the word "mixed"); a click sends set_prop("color", that swatch's color). number (width, radius, size): a field with the number and a - and a + beside it; RET or leaving the field sends what is typed when it is a finite number (otherwise the field goes back to value), - and + send value - 1 and value + 1 within min..max (off when mixed or at the end); mixed: the field is empty, "mixed" its placeholder. enum (fill): one button per option, the value's lit; a click sends it. bool (dashed, bold, kickback): a toggle, on, off, or mixed (a dash); a click sends the other value, true when mixed. string (label): a one-line field; RET or leaving it sends what is typed; placeholder "no label" (mixed: "mixed"). path (file): the same in mono, placeholder "no file". A control whose property has a key shows its key cap beside the name: kickback k (toggle-kickback), and with one line selected label TAB (edit-label) and file f (edit-file). Typing in a field of the pane is guiState (the property and the text so far) in a key context of its own, "pane" (RET commits, ESC puts the field back and leaves it), so a letter typed there is no tool's key. Nothing is sent while a field is typed in or a number is being stepped through: only what is committed. The pane's colors are the theme file's; a swatch's color is document data, as in the palette */
+    /* .uses: Vsj.is_event_allowed Diagram.selected Diagram.prop_fits Vsj.notify Diagram.set_prop Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; nothing is selected; what Diagram.prop_fits refuses (<prop> is not a PropName); what Diagram.set_prop refuses (none of the selected elements has <prop>: the pane shows only what all of them have) */
+
+    toggle_kickback();
+    /* .endpoint */
+    /* .effect: every selected line gets kickback, or, when every one of them has it already, none of them has it (Diagram.set_prop of the selected lines: one undo step, "set kickback"). What else is selected is not touched. With no line selected nothing changes. It answers */
+    /* .details: weston's brainstorm: "lines are one direction but you can toggle it to be kickback". The key k (v1's) in the canvas context, so with one line or with several; the kickback toggle of the edit pane shows its key cap. The pane's toggle sends set_prop("kickback", ...), this is the key's */
+    /* .uses: Vsj.is_event_allowed Diagram.selected Diagram.type_of Diagram.elements Diagram.set_prop Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event */
+
+    move_label(id: ElementId, x: number, y: number);
+    /* .endpoint */
+    /* .effect: the label of the line <id> is put with its middle <x>, <y> from its anchor (Diagram.move_label: one undo step, "move label"; none when it is there already). The line does not move. It answers */
+    /* .details: weston's brainstorm: "can reposition the label anywhere without moving the line". The page: a press on a line's label (the group "el lbl") selects its line, as before; a drag from there (more than 3px) moves the label alone, drawn as it goes (guiState: the drag, kind "label"), and letting go sends this with the offset where it was let go: the middle of the label's box minus Shapes.line_geom's label_anchor, each rounded to one decimal. Let go without a drag, nothing more is sent. A shift press on the label of a line that points at a file still opens it, and a double press still opens the label dialog: neither is a drag */
+    /* .uses: Vsj.is_event_allowed Diagram.move_label Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; what Diagram.move_label refuses */
+
+    rename_snapshot(id: SnapshotId, name: string);
+    /* .endpoint */
+    /* .effect: the snapshot <id> is named <name>, with every line break in it a space and no space at either end (Diagram.rename_snapshot: one undo step, "rename snapshot"; none when that is its name). A name that is then empty: nothing changes but the notif "a snapshot needs a name" (danger). It answers */
+    /* .details: weston's brainstorm: "snapshots are named snapshot_<index> by default, but can rename". The page: a double click on a thumbnail's name, or F2 (v1's key, in the canvas context) for the snapshot shown, opens a dialog of one field (kind "snapshot"), "snapshot name", filled with the name it has and selected; RET or Rename sends this, ESC sends nothing. Any snapshot can be renamed, not only the one shown, and renaming does not show it */
+    /* .uses: Vsj.is_event_allowed Diagram.has_snapshot Vsj.notify Diagram.rename_snapshot Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; no snapshot <id> */
 
 }

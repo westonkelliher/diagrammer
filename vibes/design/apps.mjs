@@ -5,6 +5,7 @@
 // note: 09-Dec +2 built; +3 (export, lines pointing at files, and weston's asks of that day) designed: vibes/TODO_plus3_export.md
 // note: 09-Dec +3 built; a follow-up of five asks designed (nearest border, from / to shown, key hint, Shift+S, palette editing): vibes/TODO_followup_attach_hotkeys.md. No module added
 // note: 09-Dec the follow-up built; +4 (the Llm surface, and dg) designed: vibes/TODO_plus4_llm.md
+// note: 09-Dec +4 built; +5 (weston's brainstorm as a requirement: edit pane, kickback toggle, label moved, snapshot renamed, four OKLCH sliders) designed: vibes/TODO_plus5_brainstorm.md. No module added
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
@@ -20,7 +21,8 @@ const above = `
 <tr><td><em class="inc i0">+2</em></td><td><b>box-to-box. Built 09-Dec</b>, to be approved. One new module, <code>Links</code>.</td></tr>
 <tr><td><em class="inc i0">+3</em></td><td><b>image export</b>, <b>lines that point at a file</b>, chevron head, Shift whole-line drag, ten colors. <b>Built 09-Dec</b>, to be approved. No new module.</td></tr>
 <tr><td><em class="inc i0">follow-up</em></td><td>Five asks of 09-Dec (the note below). <b>Built 09-Dec</b>, to be approved. No new module.</td></tr>
-<tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce (the note below). In progress: specs, tests and this page are done; the module <code>Llm</code> and the command <code>dg</code> are next. Then the root <code>start.sh</code> is re-pointed.</td></tr>
+<tr><td><em class="inc i0">+4</em></td><td>the <b>Llm surface</b> on ce (the note below). <b>Built 09-Dec</b>, to be approved; the root <code>start.sh</code> points at v2.</td></tr>
+<tr><td><em class="inc i1">+5</em></td><td><b>weston's brainstorm</b> as a requirement (the note below): the edit pane, the kickback toggle, a label moved, a snapshot renamed, the four color sliders. Designed and tested 09-Dec; not built. No new module.</td></tr>
 </table></div>
 <div class="note"><h5>+2 box-to-box <span class="tag">built 09-Dec</span></h5>
 <svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="a line on two boxes; the first box moved and the line's end went along; the first box deleted and the end is free">
@@ -47,7 +49,7 @@ const above = `
 <tr><td>export</td><td><b>PNG</b> and <b>SVG</b> buttons beside Save (C-e, C-S-e): the snapshot shown, the <b>whole page</b> (1600 x 900, so every snapshot is in the same frame), on the paper the canvas shows. Written to <code>diagrams/exports/&lt;diagram&gt;.&lt;snapshot&gt;.png</code>, replaced on the next export; a toast says where. The SVG keeps text as text with DM Sans inside it; the PNG is that SVG through headless chrome. No new dependency.</td></tr>
 <tr><td>a line's file</td><td><code>file</code> on the line, after <code>to_box</code>. <b>Still version 2</b>; older files read as before. The label is underlined, and is the file's name when the line has no label. Shift-click it, or <code>o</code>: emacs in a new terminal. Paths: absolute, <code>~</code>, or from the diagram's directory.</td></tr>
 <tr><td>setting them</td><td>Keys and a one-field dialog, no pane: <code>TAB</code> or a double click on a line for its label, <code>f</code> for its file. Each is one undo step.</td></tr>
-<tr><td>from +1</td><td>Only <code>set_prop</code> / <code>prop_fits</code> (the table of what a property takes). No edit pane, no <code>Field</code>, no label dragging. +4 passes the same <code>set_prop</code> up to an LLM.</td></tr>
+<tr><td>from +1</td><td>Only <code>set_prop</code> / <code>prop_fits</code> (the table of what a property takes). No edit pane, no <code>Field</code>, no label dragging (+5 brings those back). +4 passes the same <code>set_prop</code> up to an LLM.</td></tr>
 <tr><td>arrow head</td><td>An <b>open chevron</b>, two barbs 45 degrees off the line with round ends, stroke as wide as the line; the tip is the line's end. The kickback arrow the same. Everywhere a line is drawn, exports too. No file change.</td></tr>
 <tr><td>its edge</td><td>The edge in the paper's color runs to the head and under all of it (it stopped short, and the head had none). A dashed line ends in a whole dash at the head.</td></tr>
 <tr><td>Shift</td><td>One line selected and Shift down: only its two end handles. Dragging one stretches and swings the whole line about the other end: <b>one undo step</b>. The status bar says so while a line is selected.</td></tr>
@@ -87,6 +89,21 @@ const above = `
 <tr><td>errors</td><td>Say the next step: "no diagram yet: call Llm.new_diagram, or run dg load", "7 is not a box: Llm.describe lists the boxes", "no free place: give at".</td></tr>
 <tr><td>the shape</td><td>One new module, <code>Llm</code> (12 in all), with one piece of state, the file's hash. Under it: <code>Links.route</code>, <code>Doc.connect</code> / <code>can_connect</code>, <code>Diagram.connect</code>. <b>Gui, the vsj, the server and the page do not change.</b> <code>load_element</code> is dropped.</td></tr>
 </table></div>
+<div class="note"><h5>+5 the brainstorm <span class="tag">designed 09-Dec</span></h5>
+<svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="the edit pane right of the canvas with the fields a box and a line share; a label dragged away from its line; the color dialog's four sliders">
+<g><rect class="sb" x="10" y="10" width="150" height="90"/><rect class="sg" x="164" y="10" width="56" height="90"/><text x="170" y="28">color</text><text x="170" y="48">width</text><text x="170" y="68">dashed</text><text x="10" y="114">box + line: what both have</text></g>
+<g transform="translate(240 0)"><path class="sl" d="M10 70 L150 70 M140 60 L150 70 L140 80" stroke-linecap="round" stroke-linejoin="round"/><rect class="sb" x="60" y="14" width="62" height="20"/><text x="68" y="29">calls</text><path class="sg" d="M110 70 L92 34"/><text x="10" y="114">the label dragged, the line not</text></g>
+<g transform="translate(440 0)"><text x="10" y="22">hue</text><path class="sg" d="M90 18 H200"/><text x="10" y="44">luminosity</text><path class="sg" d="M90 40 H200"/><text x="10" y="66">chroma</text><path class="sg" d="M90 62 H200"/><text x="10" y="88">alpha</text><path class="sg" d="M90 84 H200"/><text x="10" y="114">the color dialog</text></g>
+</svg>
+<table>
+<tr><td>the rule</td><td>weston: following <code>initial_brainstorm.txt</code> is a requirement, and so are his asks of the v1 sessions. Audit: <code>vibes/TODO_plus5_brainstorm.md</code>. Where a later call of his differs (box-to-box lines, ten colors, the off-white paper, the edge under the head), the later call stands.</td></tr>
+<tr><td>edit pane</td><td>A column right of the canvas, 240px, always there (the canvas does not jump); its panel only while something is selected. One control per property that <b>every</b> selected element has (<code>Shapes.fields</code>): color always. Each control committed is <b>one undo step</b> (<code>Gui.set_prop</code>); a swatch there also takes the color in hand. The page's, drawn from the vsj's canvas: no event's answer changes.</td></tr>
+<tr><td>kickback</td><td>A toggle in the pane, and <code>k</code> (v1's) for the selected lines: on, or off when all have it. <code>Gui.toggle_kickback</code>.</td></tr>
+<tr><td>label</td><td>Drag a label: it moves, the line does not (<code>move_label</code>: <code>label_off</code>). One step. Shift-click and double click on it as before.</td></tr>
+<tr><td>snapshots</td><td>Double click a thumbnail's name, or <code>F2</code>: a one-field dialog renames it. One step; the export's file name follows.</td></tr>
+<tr><td>colors</td><td>The color dialog gets the brainstorm's <b>four sliders</b>, hue, luminosity, chroma, alpha (v1's OKLCH); the hex field stays, the browser's color well goes. The math is <code>Shapes.from_oklch</code> / <code>to_oklch</code>, so it is tested.</td></tr>
+<tr><td>the shape</td><td>No new module. <code>Shapes.fields</code>, <code>from_oklch</code>, <code>to_oklch</code>; <code>Doc</code> / <code>Diagram.move_label</code>, <code>rename_snapshot</code>; four Gui events (<code>set_prop</code>, <code>toggle_kickback</code>, <code>move_label</code>, <code>rename_snapshot</code>). Not designed, to weston: pan / zoom, layers, snapping, rotate / scale.</td></tr>
+</table></div>
 <div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
 <tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
 <tr><td><code>Doc</code></td><td>took in <code>Elements</code>, <code>Snapshots</code>, <code>Palette</code> (it mostly forwarded to them) and <code>Props</code> (+1)</td></tr>
@@ -100,7 +117,7 @@ const below = `
 <div class="notes">
 <div class="note"><h5>features by category (what decided the modules)</h5><table>
 <tr><td>the document</td><td><code>Doc</code>: page, palette, snapshots, their elements; <code>Links</code> (which box a line's end is on, +2)</td></tr>
-<tr><td>geometry, drawing</td><td><code>Shapes</code> (element shapes, text widths) <code>Bezier</code> <code>Render</code>, the color helper: stateless; the page is built with a copy</td></tr>
+<tr><td>geometry, drawing</td><td><code>Shapes</code> (element shapes, text widths, the edit pane's fields and the OKLCH sliders, +5) <code>Bezier</code> <code>Render</code>, the color helper: stateless; the page is built with a copy</td></tr>
 <tr><td>steps and the file</td><td><code>Diagram</code> over <code>Selection</code> <code>History</code> <code>Format</code>, the fixture helper</td></tr>
 <tr><td>a person's session</td><td><code>Gui</code> (tool and color in hand) over <code>Vsj</code></td></tr>
 <tr><td>an LLM's session</td><td><code>Llm</code> (reads a snapshot as boxes and arrows)</td></tr>
@@ -115,10 +132,10 @@ const below = `
 <li>Port <b>3122</b>, a Chrome app window; <code>start.sh</code> at the repo root is re-pointed from the prototype at the cutover, after +4.</li>
 </ul></div>
 </div>
-<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3 + 4) and <code>vibes/backend/full/specs/</code> (everything).</p>`
+<p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3 + 4 + 5) and <code>vibes/backend/full/specs/</code> (everything).</p>`
 export default [{
     name: "diagrammer v2", dir: "diagrammer/vibes",
-    note: "The core is built and approved; +2, +3 and the follow-up of five asks are built, to be approved; +4 (Llm, for an LLM on ce) is designed and tested, not built. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
+    note: "The core is built and approved; +2, +3, the follow-up of five asks and +4 (Llm, for an LLM on ce) are built, to be approved; +5 (weston's brainstorm as a requirement: edit pane, kickback toggle, labels moved, snapshots renamed, four color sliders) is designed and tested, not built. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
     left_out: "tests; the page's files beyond its four parts; the copy the LLM's ce instance has of the same modules (drawn once: the two never run together).",
     above, below,
     processes: [[
@@ -141,14 +158,14 @@ export default [{
             Doc: "the document: page, palette, snapshots, their elements",
             Render: "elements to SVG: thumbnails, export",
             Links: "which box a line's end is on; where it follows to",
-            Shapes: "what an element is and where; moving, resizing; text widths",
+            Shapes: "what an element is and where; moving, resizing; text widths; the edit pane's fields, OKLCH (+5)",
             Bezier: "curve math",
         } }, glue: [
             { id: "server.ts", at: "top", says: "http, calls Gui in-process, logs a .ces, hashes a file to open" },
             { id: "LLM through ce", at: "top", says: "its own instance; never while a window has the file open" },
             { id: "dg", at: "bottom", says: "an LLM's instance and the disk: load a copy, save, export" },
             { id: "fixture.ts", at: "bottom", says: "pure helper: reads a JSON file by path + hash" },
-            { id: "color.ts", at: "bottom", says: "pure helper: hex, alpha, OKLCH. Used by Doc, Render and the page (no arrows drawn)" },
+            { id: "color.ts", at: "bottom", says: "pure helper: hex, alpha. Used by Doc, Render and the page (no arrows drawn)" },
             { id: "external.ts", at: "bottom", says: "writes, lists, png, emacs" },
         ] },
     ]],
@@ -171,5 +188,6 @@ export default [{
         ["backend.Vsj", "main.ts", "peer", "vsj copy"],
         ["backend.Render", "draw", "bundle", "copied in at build time"],
         ["backend.Links", "guiState", "bundle", "copied in: a drag takes its arrows along"],
+        ["backend.Shapes", "draw", "bundle", "copied in: the edit pane's fields, the color sliders (+5)"],
     ],
 }]

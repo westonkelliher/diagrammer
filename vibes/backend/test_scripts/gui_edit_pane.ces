@@ -1,0 +1,117 @@
+# Gui.set_prop and toggle_kickback (+5): the edit pane on the right sets a property of what is selected, one undo step;
+# k turns the kickback arrow of the selected lines on or off. Run from backend/.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 600, "y": 100, "w": 200, "h": 100}
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [3]}, "tools": {"tool": "move"}}
+
+# one line selected: each control committed is one step named after its property
+Gui.set_prop {"prop": "kickback", "value": true}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": true}}, "selected": [3]}, "history": {"undo_label": "set kickback"}, "file": {"dirty": true}}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "set kickback"}, {"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}, {"op": "replace", "path": "/canvas/elements/3/kickback", "value": true}]
+# the same value again: nothing changes, nothing to patch
+Gui.set_prop {"prop": "kickback", "value": true}
+Gui.get_pending_diff
+> []
+# a label as set_label takes it: line breaks are spaces, no space at either end
+Gui.set_prop {"prop": "label", "value": "  reads\nfrom  "}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"label": "reads from"}}}, "history": {"undo_label": "set label"}}
+# a file as set_file takes it; blank is no file
+Gui.set_prop {"prop": "file", "value": " src/api.ts "}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"file": "src/api.ts"}}}, "history": {"undo_label": "set file"}}
+Gui.set_prop {"prop": "file", "value": "   "}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"file": null}}}}
+# a number is kept within its range
+Gui.set_prop {"prop": "width", "value": 30}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"width": 24}}}, "history": {"undo_label": "set width"}}
+# a color: the line's, and the color in hand
+Gui.set_prop {"prop": "color", "value": "#d93a2b"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"color": "#d93a2b"}}}, "palette": {"current": "#d93a2b"}, "history": {"undo_label": "set color"}}
+# what cannot be one: a notif, nothing else
+Gui.set_prop {"prop": "color", "value": "red"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"color": "#d93a2b"}}}, "palette": {"current": "#d93a2b"}, "history": {"undo_label": "set color"}, "notif": {"text": "cannot set color to \"red\"", "kind": "danger"}}
+Gui.set_prop {"prop": "width", "value": "wide"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"width": 24}}}, "notif": {"text": "cannot set width to \"wide\"", "kind": "danger"}}
+Gui.set_prop {"prop": "label", "value": 5}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"label": "reads from"}}}, "notif": {"text": "cannot set label to 5", "kind": "danger"}}
+# one undo takes back one control
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"color": "#000000", "width": 24}}}, "history": {"undo_label": "set width", "redo_label": "set color"}, "palette": {"current": "#d93a2b"}}
+Gui.redo
+
+# everything selected (two boxes and the line): what they all have is set on all, one step; one undo takes all of it back
+Gui.select_all
+Gui.set_prop {"prop": "dashed", "value": true}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"dashed": true}, "2": {"dashed": true}, "3": {"dashed": true}}, "selected": [1, 2, 3]}, "history": {"undo_label": "set dashed"}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"dashed": false}, "2": {"dashed": false}, "3": {"dashed": false}}, "selected": [1, 2, 3]}}
+Gui.redo
+# a property only some of them have is set on those (the pane does not offer it, but it is no bug)
+Gui.set_prop {"prop": "fill", "value": "solid"}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"fill": "solid"}, "2": {"fill": "solid"}}}, "history": {"undo_label": "set fill"}}
+
+# bugs of the page: a property none of them has; no such property; nothing selected
+Gui.set_prop {"prop": "size", "value": 50}
+! *
+Gui.set_prop {"prop": "shape", "value": 1}
+! *
+Gui.select {"ids": [], "mode": "set"}
+Gui.set_prop {"prop": "color", "value": "#000000"}
+! *
+Gui.get_full_vsj
+> {"history": {"undo_label": "select"}}
+
+# k: the selected lines get kickback, or lose it when every one has it
+Gui.select {"ids": [3], "mode": "set"}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": false}}}, "history": {"undo_label": "set kickback"}}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": true}}}, "history": {"undo_label": "set kickback"}}
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 400}, "p3": {"x": 600, "y": 400}}
+Gui.select {"ids": [3, 4], "mode": "set"}
+# one has it, one not: both get it, one step
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": true}, "4": {"kickback": true}}}, "history": {"undo_label": "set kickback"}}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": false}, "4": {"kickback": false}}}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"3": {"kickback": true}, "4": {"kickback": true}}}}
+# with boxes selected too: only the lines
+Gui.select_all
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"type": "box"}, "3": {"kickback": false}, "4": {"kickback": false}}, "selected": [1, 2, 3, 4]}}
+# no line selected: nothing changes
+Gui.select {"ids": [1], "mode": "set"}
+Gui.toggle_kickback
+Gui.get_pending_diff
+> []
+Gui.select {"ids": [], "mode": "set"}
+Gui.toggle_kickback
+Gui.get_pending_diff
+> []

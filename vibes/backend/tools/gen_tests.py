@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
+# 09-Dec +5 (vibes/TODO_plus5_brainstorm.md, weston's brainstorm): its scripts are at the end ("+5" below). vsj_plus3 changed: set_prop, move_label and rename_snapshot are events now.
 # 09-Dec follow-up (vibes/TODO_followup_attach_hotkeys.md): an end is on the box whose border is nearest, within 24px (it was: the topmost box whose rect,
 # grown by 12px, holds it). links_box_at is rewritten; links_linked, links_followed, doc_links_attach, doc_links_follow, doc_swing, gui_links, diagram_links_load,
 # diagram_load_v1 changed where that rule shows (a point deep inside a box is on no box now). New: fixtures/kept_links.json, and the scripts at the end
@@ -4345,17 +4346,16 @@ Vsj.is_event_allowed {{"event_name": "pointed_file_opened"}}
 > false
 Vsj.is_event_allowed {{"event_name": "export_path"}}
 > false
-Vsj.is_event_allowed {{"event_name": "set_prop"}}
+# (+5 brings back set_prop, move_label and rename_snapshot of the dropped +1: vsj_plus5; nudge, paste and delete_snapshot stay out)
+Vsj.is_event_allowed {{"event_name": "nudge"}}
 > false
-Vsj.is_event_allowed {{"event_name": "move_label"}}
-> false
-Vsj.is_event_allowed {{"event_name": "rename_snapshot"}}
+Vsj.is_event_allowed {{"event_name": "delete_snapshot"}}
 > false
 Vsj.is_event_allowed {{"event_name": "can_remove_color"}}
 > false
 Vsj.get_full_vsj
 > {{"file": {{"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}},
 > "palette": {{"_events": ["pick_color", "add_color", "change_color", "remove_color"]}}}}
 
 Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, PT4])}, "selected": []}}
@@ -5862,6 +5862,556 @@ Llm.load_diagram {lfx("two_snapshots.json", TWO_PATH)}
 ! *
 {L("remove", ids=[])}
 ! *
+""")
+
+
+# ================================================================ +5: weston's brainstorm (vibes/TODO_plus5_brainstorm.md): the edit pane's fields, the four color sliders,
+# a label moved, a snapshot renamed, the kickback toggle. 09-Dec weston: "following initial_brainstorm.txt is a requirement"
+import math as _m
+def _r(v, n): return _m.floor(v * 10 ** n + 0.5) / 10 ** n   # Math.round(v x 10^n) / 10^n
+# ---------------------------------------------------------------- Shapes.fields
+def F(prop, kind, value, mixed=False, mn=None, mx=None, options=()):
+    return {"prop": prop, "kind": kind, "min": mn, "max": mx, "options": list(options), "value": None if mixed else value, "mixed": mixed}
+FILLS = ["none", "tint", "solid"]
+def f_color(v, mixed=False): return F("color", "color", v, mixed)
+def f_width(v, mixed=False): return F("width", "number", v, mixed, 1, 24)
+def f_fill(v, mixed=False): return F("fill", "enum", v, mixed, options=FILLS)
+def f_radius(v, mixed=False): return F("radius", "number", v, mixed, 0, 60)
+def f_dashed(v, mixed=False): return F("dashed", "bool", v, mixed)
+def f_size(v, mixed=False): return F("size", "number", v, mixed, 8, 120)
+def f_bold(v, mixed=False): return F("bold", "bool", v, mixed)
+def f_label(v, mixed=False): return F("label", "string", v, mixed)
+def f_kick(v, mixed=False): return F("kickback", "bool", v, mixed)
+def f_file(v, mixed=False): return F("file", "path", v, mixed)
+FB = box(1, 100, 100, 200, 100, color="#11223380", width=4, fill="tint", radius=0, dashed=True)
+FB2 = box(2, 500, 100, 200, 100)
+FT = text(3, 120, 300, "hello", color="#d93a2b", size=50, bold=False)
+FL = whole(line(4, (300, 150), (360, 150), (440, 150), (500, 150), width=4, kickback=True, label="calls"), 1, 2, file="src/api.ts")
+FL2 = whole(line(5, (0, 0), (10, 0), (20, 0), (30, 0)))
+FS = brush(6, [[800, 400], [820, 410]], color="#000000ff")
+def fields(els): return f'Shapes.fields {{"elements": {c(els)}}}'
+script("shapes_fields", f"""
+# Shapes.fields (+5, weston's brainstorm): the edit pane "has only properties mutual between all selected elements, so for example color is always there".
+# One Field per property every one of the elements has, in the order of the table: color, width, fill, radius, dashed, size, bold, label, kickback, file
+
+# none: no field
+{fields([])}
+> []
+# one of each type: its own properties, with its values and the ranges a number is kept within
+{fields([FB])}
+> {c([f_color("#11223380"), f_width(4), f_fill("tint"), f_radius(0), f_dashed(True)])}
+{fields([FT])}
+> {c([f_color("#d93a2b"), f_size(50), f_bold(False)])}
+{fields([FL])}
+> {c([f_color("#000000"), f_width(4), f_dashed(False), f_label("calls"), f_kick(True), f_file("src/api.ts")])}
+{fields([FS])}
+> {c([f_color("#000000ff"), f_width(6)])}
+# a line that points at no file: its file is null, and that is no mix
+{fields([FL2])}
+> [*, *, *, {c(f_label(""))}, {c(f_kick(False))}, {c(f_file(None))}]
+
+# two boxes: their five properties; where they differ the field is mixed and has no value
+{fields([FB, FB2])}
+> {c([f_color(None, True), f_width(None, True), f_fill(None, True), f_radius(None, True), f_dashed(None, True)])}
+# the same box twice is no mix
+{fields([FB2, dict(FB2, id=7)])}
+> {c([f_color("#000000"), f_width(6), f_fill("none"), f_radius(6), f_dashed(False)])}
+# a box and a line: what both have, color, width, dashed
+{fields([FB2, FL])}
+> {c([f_color("#000000"), f_width(None, True), f_dashed(False)])}
+# a box and a brush stroke, a line and a brush stroke: color and width. "#000000" and "#000000ff" are two values
+{fields([FB2, FS])}
+> {c([f_color(None, True), f_width(6)])}
+{fields([FS, FL])}
+> {c([f_color(None, True), f_width(None, True)])}
+# a text with anything else: color alone; all four types: color alone
+{fields([FT, FB2])}
+> {c([f_color(None, True)])}
+{fields([dict(FT, color="#000000"), FB2, FL, dict(FS, color="#000000")])}
+> {c([f_color("#000000")])}
+# two lines: one points at a file, one at none: mixed. Neither: null and not mixed
+{fields([FL, FL2])}
+> {c([f_color("#000000"), f_width(None, True), f_dashed(False), f_label(None, True), f_kick(None, True), f_file(None, True)])}
+{fields([FL2, dict(FL2, id=8, label="x")])}
+> [*, *, *, {c(f_label(None, True))}, *, {c(f_file(None))}]
+# the order the elements come in does not matter
+{fields([FL, FB2])}
+> {c([f_color("#000000"), f_width(None, True), f_dashed(False)])}
+
+# refused: what is not a whole element
+{fields([{k: v for k, v in FB2.items() if k != "radius"}])}
+! *
+{fields([dict(FB2, type="circle")])}
+! *
+""")
+
+# ---------------------------------------------------------------- Shapes.from_oklch, to_oklch (v1's color.js)
+def _lin(v): return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+def _gam(v): return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+def _linear(l, cc, h):
+    a, b = cc * _m.cos(h * _m.pi / 180), cc * _m.sin(h * _m.pi / 180)
+    L_, M_, S_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3, (l - 0.1055613458 * a - 0.0638541728 * b) ** 3, (l - 0.0894841775 * a - 1.291485548 * b) ** 3
+    return [4.0767416621 * L_ - 3.3077115913 * M_ + 0.2309699292 * S_, -1.2684380046 * L_ + 2.6097574011 * M_ - 0.3413193965 * S_, -0.0041960863 * L_ - 0.7034186147 * M_ + 1.707614701 * S_]
+def _in(rgb): return all(-0.0001 <= v <= 1.0001 for v in rgb)
+def py_from_oklch(l, cc, h, a):   # specs/shapes.ts, from_oklch; asserts that no byte is near a rounding edge, so the page's float math gives the same
+    rgb, clipped = _linear(l, cc, h), False
+    if not _in(rgb):
+        clipped, lo, hi = True, 0.0, cc
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            if _in(_linear(l, mid, h)): lo = mid
+            else: hi = mid
+        rgb = _linear(l, lo, h)
+    out = "#"
+    for v in rgb:
+        x = min(1, max(0, _gam(min(1, max(0, v))))) * 255
+        assert abs(x % 1 - 0.5) > 1e-6, (l, cc, h, x)
+        out += "%02x" % _m.floor(x + 0.5)
+    if a < 1: out += "%02x" % _m.floor(a * 255 + 0.5)
+    return {"hex": out, "clipped": clipped}
+def py_to_oklch(hx):
+    n = int(hx[1:7], 16)
+    r, g, b = (_lin(((n >> s) & 255) / 255) for s in (16, 8, 0))
+    l_, m_, s_ = (_m.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), _m.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+                  _m.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b))
+    L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_
+    A = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_
+    B = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_
+    cc = _m.hypot(A, B)
+    h = _m.degrees(_m.atan2(B, A))
+    if h < 0: h += 360
+    if cc < 0.0001: h = 0
+    a = int(hx[7:9], 16) / 255 if len(hx) == 9 else 1
+    for v, k in ((L, 5), (cc, 5), (h, 3), (a, 5)):
+        assert abs((v * 10 ** k) % 1 - 0.5) > 1e-6, (hx, v)   # not near a rounding edge
+    return {"l": _r(L, 5), "c": _r(cc, 5), "h": _r(h, 3), "a": _r(a, 5)}
+def js(v): return json.dumps(int(v) if isinstance(v, float) and v.is_integer() else v)
+def oklch_c(o): return "{" + ", ".join(f'"{k}": {js(o[k])}' for k in "lcha") + "}"
+def to_ok(hx): return f'Shapes.to_oklch {{"hex": "{hx}"}}'
+def from_ok(l, cc, h, a): return f'Shapes.from_oklch {{"color": {oklch_c({"l": l, "c": cc, "h": h, "a": a})}}}'
+OK_COLORS = START_PALETTE + ["#ff0000", "#00ff00", "#0000ff", "#11223380", "#ff880000", "#0bd7f9"]
+ok_lines = []
+for hx in OK_COLORS:
+    o = py_to_oklch(hx)
+    back = py_from_oklch(o["l"], o["c"], o["h"], o["a"])
+    assert back == {"hex": hx, "clipped": False}, (hx, o, back)
+    ok_lines.append(f"{to_ok(hx)}\n> {oklch_c(o)}\n{from_ok(o['l'], o['c'], o['h'], o['a'])}\n> {c(back)}")
+CLIP = py_from_oklch(0.7, 0.37, 150, 1)
+assert CLIP["clipped"]
+HALF = py_from_oklch(0.62, 0.17, 255, 0.5)
+script("shapes_oklch", f"""
+# Shapes.from_oklch, to_oklch (+5): the brainstorm's "4 sliders for hue, luminosity, chroma, and alpha" (v1's color.js).
+# to_oklch gives l, c, a to 5 decimals and h to 3; from_oklch of that is the same color again (the starting palette, the primaries, alpha)
+
+{chr(10).join(ok_lines)}
+
+# the ends: black, white; a gray has hue 0
+{from_ok(0, 0, 0, 1)}
+> {{"hex": "#000000", "clipped": false}}
+{from_ok(1, 0, 0, 1)}
+> {{"hex": "#ffffff", "clipped": false}}
+{from_ok(1, 0, 200, 1)}
+> {{"hex": "#ffffff", "clipped": false}}
+# alpha: a byte only below 1 (Math.round(a x 255)); 0 is "00"
+{from_ok(0.62, 0.17, 255, 0.5)}
+> {c(HALF)}
+{from_ok(0.62, 0.17, 255, 0)}
+> {{"hex": "{HALF["hex"][:7]}00", "clipped": false}}
+{from_ok(0.62, 0.17, 255, 1)}
+> {{"hex": "{HALF["hex"][:7]}", "clipped": false}}
+# more chroma than sRGB has at that hue and luminosity: lowered until it fits, and said so
+{from_ok(0.7, 0.37, 150, 1)}
+> {c(CLIP)}
+
+# refused: luminosity out of 0..1, chroma below 0, alpha out of 0..1, what is no number; what is no Hex
+Shapes.from_oklch {{"color": {{"l": 1.2, "c": 0, "h": 0, "a": 1}}}}
+! *
+Shapes.from_oklch {{"color": {{"l": 0.5, "c": -0.1, "h": 0, "a": 1}}}}
+! *
+Shapes.from_oklch {{"color": {{"l": 0.5, "c": 0.1, "h": 0, "a": 2}}}}
+! *
+Shapes.from_oklch {{"color": {{"l": 0.5, "c": 0.1, "h": "red", "a": 1}}}}
+! *
+Shapes.from_oklch {{"color": {{"l": 0.5, "c": 0.1, "h": 10}}}}
+! *
+{to_ok("#FF0000")}
+! *
+{to_ok("#f00")}
+! *
+""")
+
+# ---------------------------------------------------------------- Doc.move_label, rename_snapshot
+LBL3 = whole(dict(LL, label="calls"), 1, 2)
+def lb_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+                           "elements": {"by_snapshot": {"0": els}, "next_id": 5}}
+LBL4 = whole(line(4, (100, 400), (200, 400), (300, 400), (400, 400)))
+def dlab(id, x, y): return f'Doc.move_label {{"id": {id}, "off": {c(P(x, y))}}}'
+BLANK_NAME = "  \n\t"
+def dren(id, name): return f'Doc.rename_snapshot {{"id": {id}, "name": {c(name)}}}'
+script("doc_label_rename", f"""
+# Doc.move_label and rename_snapshot (+5, weston's brainstorm; both were +1's): "can reposition the label anywhere without moving the line";
+# snapshots "are named snapshot_<index> by default but can rename"
+
+Doc.set_state {{"state": {c(lb_state([LA, LB, LBL3, LBL4]))}}}
+# the label's middle is put <off> from its anchor; nothing else of the line changes: it does not move and stays on its boxes
+{dlab(3, 10, -40)}
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(dict(LBL3, label_off=P(10, -40)))}, {c(LBL4)}]
+{dlab(3, -250.5, 80)}
+Doc.elements
+> [*, *, {c(dict(LBL3, label_off=P(-250.5, 80)))}, *]
+# a line that shows no label takes it all the same
+{dlab(4, 0, 30)}
+Doc.elements
+> [*, *, *, {c(dict(LBL4, label_off=P(0, 30)))}]
+# the label keeps its offset as its box moves the line
+Doc.move {{"ids": [1], "dx": 0, "dy": 50}}
+Doc.elements
+> [*, *, {{"id": 3, "p0": {c(P(300, 200))}, "label_off": {c(P(-250.5, 80))}}}, *]
+
+# refused, and nothing changes: a box; no such element; an offset that is no point; a line that only another snapshot has
+{dlab(1, 0, 0)}
+! *
+{dlab(9, 0, 0)}
+! *
+Doc.move_label {{"id": 3, "off": {{"x": "a", "y": 0}}}}
+! *
+Doc.move_label {{"id": 3, "off": null}}
+! *
+Doc.new_snapshot
+Doc.remove {{"ids": [4]}}
+Doc.select_snapshot {{"id": 0}}
+Doc.remove {{"ids": [4]}}
+Doc.select_snapshot {{"id": 1}}
+{dlab(4, 0, 0)}
+! *
+Doc.select_snapshot {{"id": 0}}
+Doc.elements
+> [*, *, {{"id": 3, "label_off": {c(P(-250.5, 80))}}}]
+
+# rename: any snapshot, not only the one shown; the one shown stays shown, the elements stay
+{dren(0, "auth flow")}
+Doc.snapshots
+> [{{"id": 0, "name": "auth flow"}}, {{"id": 1, "name": "snapshot_1"}}]
+{dren(1, "after login")}
+Doc.current_snapshot
+> 0
+Doc.snapshots
+> [{{"id": 0, "name": "auth flow"}}, {{"id": 1, "name": "after login"}}]
+# the name as given (Gui trims it); two snapshots may share a name
+{dren(1, " auth flow ")}
+{dren(0, " auth flow ")}
+Doc.snapshots
+> [{{"id": 0, "name": " auth flow "}}, {{"id": 1, "name": " auth flow "}}]
+# a new snapshot is named by the counter, whatever the others are called
+Doc.new_snapshot
+Doc.snapshots
+> [*, *, {{"id": 2, "name": "snapshot_2"}}]
+# it is part of the document
+Doc.get_state
+> {{"snapshots": {{"names": {{"0": " auth flow ", "1": " auth flow ", "2": "snapshot_2"}}, "current": 2}}}}
+
+# refused, and nothing changes: no such snapshot; an empty name; only whitespace; no name
+{dren(7, "x")}
+! *
+{dren(0, "")}
+! *
+{dren(0, BLANK_NAME)}
+! *
+Doc.rename_snapshot {{"id": 0, "name": null}}
+! *
+Doc.snapshots
+> [{{"id": 0, "name": " auth flow "}}, *, *]
+""")
+
+# ---------------------------------------------------------------- Diagram.move_label, rename_snapshot: one step each
+GL3 = whole(LL, 1, 2)
+script("diagram_label_rename", f"""
+# Diagram.move_label ("move label") and rename_snapshot ("rename snapshot"), +5: one undo step each; the same again is no step. Run from backend/.
+
+Diagram.move_label {{"id": 3, "off": {c(P(0, -50))}}}
+! *no diagram yet*
+Diagram.rename_snapshot {{"id": 0, "name": "x"}}
+! *no diagram yet*
+
+Diagram.new_diagram
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/labels.json"}}
+
+# the label is moved; the line is not; the selection stays; the diagram is dirty
+Diagram.move_label {{"id": 3, "off": {c(P(0, -50))}}}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(dict(GL3, label_off=P(0, -50)))}]
+Diagram.undo_label
+> "move label"
+Diagram.selected
+> [1]
+Diagram.is_dirty
+> true
+Diagram.undo
+Diagram.elements
+> [*, *, {c(GL3)}]
+Diagram.is_dirty
+> false
+Diagram.redo
+# put where it is: no step, and not dirtier
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/labels.json"}}
+Diagram.move_label {{"id": 3, "off": {c(P(0, -50))}}}
+Diagram.is_dirty
+> false
+Diagram.undo
+Diagram.undo_label
+> "select"
+Diagram.redo
+
+# rename: the snapshot shown and the selection stay; dirty; one undo
+Diagram.rename_snapshot {{"id": 0, "name": "overview"}}
+Diagram.snapshots
+> [{{"id": 0, "name": "overview"}}]
+Diagram.undo_label
+> "rename snapshot"
+Diagram.selected
+> [1]
+Diagram.is_dirty
+> true
+# another snapshot shown: the first can still be renamed, and the one shown stays
+Diagram.new_snapshot
+Diagram.rename_snapshot {{"id": 0, "name": "first"}}
+Diagram.current_snapshot
+> 1
+Diagram.snapshots
+> [{{"id": 0, "name": "first"}}, {{"id": 1, "name": "snapshot_1"}}]
+Diagram.undo
+Diagram.snapshots
+> [{{"id": 0, "name": "overview"}}, {{"id": 1, "name": "snapshot_1"}}]
+Diagram.undo_label
+> "new snapshot"
+Diagram.redo
+# the name it has: no step
+Diagram.rename_snapshot {{"id": 0, "name": "first"}}
+Diagram.undo_label
+> "rename snapshot"
+Diagram.undo
+Diagram.undo_label
+> "new snapshot"
+Diagram.redo
+
+# refused, and nothing recorded: a box's label; no such snapshot; a blank name
+Diagram.move_label {{"id": 1, "off": {c(P(0, 0))}}}
+! *
+Diagram.rename_snapshot {{"id": 9, "name": "x"}}
+! *
+Diagram.rename_snapshot {{"id": 0, "name": " "}}
+! *
+Diagram.undo_label
+> "rename snapshot"
+""")
+
+# ---------------------------------------------------------------- Gui: the edit pane (set_prop), the kickback toggle
+GLINE3 = whole(LL, 1, 2)
+script("gui_edit_pane", f"""
+# Gui.set_prop and toggle_kickback (+5): the edit pane on the right sets a property of what is selected, one undo step;
+# k turns the kickback arrow of the selected lines on or off. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GSLINE}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(GLINE3)}}}, "selected": [3]}}, "tools": {{"tool": "move"}}}}
+
+# one line selected: each control committed is one step named after its property
+Gui.set_prop {{"prop": "kickback", "value": true}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": true}}}}, "selected": [3]}}, "history": {{"undo_label": "set kickback"}}, "file": {{"dirty": true}}}}
+Gui.get_pending_diff
+> [{op("/history/undo_label", "set kickback")}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}}, {op("/canvas/elements/3/kickback", True)}]
+# the same value again: nothing changes, nothing to patch
+Gui.set_prop {{"prop": "kickback", "value": true}}
+Gui.get_pending_diff
+> []
+# a label as set_label takes it: line breaks are spaces, no space at either end
+Gui.set_prop {{"prop": "label", "value": "  reads\\nfrom  "}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"label": "reads from"}}}}}}, "history": {{"undo_label": "set label"}}}}
+# a file as set_file takes it; blank is no file
+Gui.set_prop {{"prop": "file", "value": " src/api.ts "}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"file": "src/api.ts"}}}}}}, "history": {{"undo_label": "set file"}}}}
+Gui.set_prop {{"prop": "file", "value": "   "}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"file": null}}}}}}}}
+# a number is kept within its range
+Gui.set_prop {{"prop": "width", "value": 30}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"width": 24}}}}}}, "history": {{"undo_label": "set width"}}}}
+# a color: the line's, and the color in hand
+Gui.set_prop {{"prop": "color", "value": "#d93a2b"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"color": "#d93a2b"}}}}}}, "palette": {{"current": "#d93a2b"}}, "history": {{"undo_label": "set color"}}}}
+# what cannot be one: a notif, nothing else
+Gui.set_prop {{"prop": "color", "value": "red"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"color": "#d93a2b"}}}}}}, "palette": {{"current": "#d93a2b"}}, "history": {{"undo_label": "set color"}}, "notif": {{"text": "cannot set color to \\"red\\"", "kind": "danger"}}}}
+Gui.set_prop {{"prop": "width", "value": "wide"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"width": 24}}}}}}, "notif": {{"text": "cannot set width to \\"wide\\"", "kind": "danger"}}}}
+Gui.set_prop {{"prop": "label", "value": 5}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"label": "reads from"}}}}}}, "notif": {{"text": "cannot set label to 5", "kind": "danger"}}}}
+# one undo takes back one control
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"color": "#000000", "width": 24}}}}}}, "history": {{"undo_label": "set width", "redo_label": "set color"}}, "palette": {{"current": "#d93a2b"}}}}
+Gui.redo
+
+# everything selected (two boxes and the line): what they all have is set on all, one step; one undo takes all of it back
+Gui.select_all
+Gui.set_prop {{"prop": "dashed", "value": true}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"dashed": true}}, "2": {{"dashed": true}}, "3": {{"dashed": true}}}}, "selected": [1, 2, 3]}}, "history": {{"undo_label": "set dashed"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"dashed": false}}, "2": {{"dashed": false}}, "3": {{"dashed": false}}}}, "selected": [1, 2, 3]}}}}
+Gui.redo
+# a property only some of them have is set on those (the pane does not offer it, but it is no bug)
+Gui.set_prop {{"prop": "fill", "value": "solid"}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"fill": "solid"}}, "2": {{"fill": "solid"}}}}}}, "history": {{"undo_label": "set fill"}}}}
+
+# bugs of the page: a property none of them has; no such property; nothing selected
+Gui.set_prop {{"prop": "size", "value": 50}}
+! *
+Gui.set_prop {{"prop": "shape", "value": 1}}
+! *
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.set_prop {{"prop": "color", "value": "#000000"}}
+! *
+Gui.get_full_vsj
+> {{"history": {{"undo_label": "select"}}}}
+
+# k: the selected lines get kickback, or lose it when every one has it
+Gui.select {{"ids": [3], "mode": "set"}}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": false}}}}}}, "history": {{"undo_label": "set kickback"}}}}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": true}}}}}}, "history": {{"undo_label": "set kickback"}}}}
+Gui.take_tool {{"tool": "line"}}
+Gui.add_line {{"p0": {{"x": 300, "y": 400}}, "p3": {{"x": 600, "y": 400}}}}
+Gui.select {{"ids": [3, 4], "mode": "set"}}
+# one has it, one not: both get it, one step
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": true}}, "4": {{"kickback": true}}}}}}, "history": {{"undo_label": "set kickback"}}}}
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": false}}, "4": {{"kickback": false}}}}}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"kickback": true}}, "4": {{"kickback": true}}}}}}}}
+# with boxes selected too: only the lines
+Gui.select_all
+Gui.toggle_kickback
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"type": "box"}}, "3": {{"kickback": false}}, "4": {{"kickback": false}}}}, "selected": [1, 2, 3, 4]}}}}
+# no line selected: nothing changes
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.toggle_kickback
+Gui.get_pending_diff
+> []
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.toggle_kickback
+Gui.get_pending_diff
+> []
+""")
+
+# ---------------------------------------------------------------- Gui: a label moved, a snapshot renamed
+script("gui_label_rename", f"""
+# Gui.move_label (the end of a drag of a line's label) and rename_snapshot (+5): one undo step each. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GSLINE}
+Gui.set_label {{"id": 3, "text": "calls"}}
+
+# the label moves, the line does not
+Gui.move_label {{"id": 3, "x": 0, "y": -60}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(dict(GLINE3, label="calls", label_off=P(0, -60)))}}}, "selected": [3]}}, "history": {{"undo_label": "move label"}}}}
+Gui.move_label {{"id": 3, "x": 20.5, "y": -60}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}}, {op("/canvas/elements/3/label_off/x", 20.5)}]
+# where it is already: nothing
+Gui.move_label {{"id": 3, "x": 20.5, "y": -60}}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"label_off": {c(P(0, -60))}}}}}}}, "history": {{"undo_label": "move label", "redo_label": "move label"}}}}
+Gui.redo
+# its box moved: the line follows, the label keeps its offset
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.move_selection {{"dx": 0, "dy": 60}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"p0": {c(P(300, 210))}, "label_off": {c(P(20.5, -60))}}}}}}}}}
+# bugs of the page: a box has no label; no such element
+Gui.move_label {{"id": 1, "x": 0, "y": 0}}
+! *
+Gui.move_label {{"id": 9, "x": 0, "y": 0}}
+! *
+
+# rename: line breaks are spaces, no space at either end; one step; the export's name has it
+Gui.rename_snapshot {{"id": 0, "name": "  auth flow/v2 \\n"}}
+Gui.get_pending_diff
+> [{op("/history/undo_label", "rename snapshot")}, {op("/snapshots/by_id/0/name", "auth flow/v2")}]
+Gui.export_path {{"format": "png"}}
+> "/tmp/diagrammer-test-dir/exports/untitled.auth flow_v2.png"
+Gui.rename_snapshot {{"id": 0, "name": "auth flow/v2"}}
+Gui.get_pending_diff
+> []
+# blank: a notif, nothing else
+Gui.rename_snapshot {{"id": 0, "name": " \\n "}}
+Gui.get_full_vsj
+> {{"snapshots": {{"by_id": {{"0": {{"name": "auth flow/v2"}}}}}}, "history": {{"undo_label": "rename snapshot"}}, "notif": {{"text": "a snapshot needs a name", "kind": "danger"}}}}
+# a snapshot that is not shown: renamed, and the one shown stays
+Gui.new_snapshot
+Gui.rename_snapshot {{"id": 0, "name": "first"}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"name": "first"}}, "1": {{"name": "snapshot_1"}}}}}}, "file": {{"dirty": true}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"current": 1, "by_id": {{"0": {{"name": "auth flow/v2"}}}}}}, "history": {{"undo_label": "new snapshot", "redo_label": "rename snapshot"}}}}
+# a bug of the page: no such snapshot
+Gui.rename_snapshot {{"id": 9, "name": "x"}}
+! *
+""")
+
+script("vsj_plus5", f"""
+# Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip)
+
+Vsj.is_event_allowed {{"event_name": "set_prop"}}
+> true
+Vsj.is_event_allowed {{"event_name": "toggle_kickback"}}
+> true
+Vsj.is_event_allowed {{"event_name": "move_label"}}
+> true
+Vsj.is_event_allowed {{"event_name": "rename_snapshot"}}
+> true
+# what else was +1's is not
+Vsj.is_event_allowed {{"event_name": "step_width"}}
+> false
+Vsj.is_event_allowed {{"event_name": "delete_snapshot"}}
+> false
+Vsj.get_full_vsj
+> {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}}}}
 """)
 
 

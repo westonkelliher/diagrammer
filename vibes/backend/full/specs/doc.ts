@@ -8,6 +8,7 @@
 // +inc1: it also has the table of which properties an element type has and what may be set on them, behind the edit pane, which shows only the properties that every selected element has: color (all four types), width 1-24 (box, line, brush), fill none/tint/solid and radius 0-60 (box), dashed (box, line), text, size 8-120 and bold (text), label and kickback (line), file (line)
 // +inc3: properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM, +inc4, uses all of it: Llm exposes Diagram.set_prop). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
 // +inc3: the palette is changed with add_color, change_color and remove_color (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md: "i cant edit the palette anymore?"; v1 could, and it went with the dropped +inc1). Pulled in from +inc1 as set_prop was: these three and can_remove_color, nothing else of it
+// +inc5: two verbs of the dropped +inc1 come back for weston's brainstorm (09-Dec: "following initial_brainstorm.txt is a requirement"; vibes/TODO_plus5_brainstorm.md): a line's label is put anywhere without the line moving (move_label: label_off), and a snapshot is renamed (rename_snapshot). The edit pane that +inc1 drew from Doc.fields is drawn by the page from Shapes.fields; a property is changed with set_prop, as since +inc3
 // +inc2: lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end is in reach of no box (Links.box_at: within 24px of no box's border; it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
 import { type Point, type Rect } from "./bezier.js";
 import { type Hex, type Element, type ElementId, type LinePoint, type Stroke, type Size } from "./shapes.js";
@@ -20,14 +21,7 @@ type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };  
 type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
 type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "size" | "bold" | "label" | "kickback" | "file";   // +inc3
 type PropValue = string | number | boolean | null;   // +inc3
-type Field = {   // +inc1
-    prop: PropName,   // +inc1
-    kind: "color" | "number" | "enum" | "bool" | "text" | "string" | "path",   // which control the edit pane draws  // +inc1
-    min: number | null, max: number | null,   // of a number  // +inc1
-    options: string[],                        // of an enum  // +inc1
-    value: PropValue,                         // what every element has; null when mixed is true  // +inc1
-    mixed: boolean,                           // the elements differ  // +inc1
-};   // +inc1
+// +inc1: Field, the edit pane's control, was here; it is Shapes' since +inc5 (specs/shapes.ts, fields)
 
 /*** state ***/
 var page: Size = { w: 1600, h: 900 };
@@ -128,15 +122,7 @@ interface _interface {
     get_state(): DocState;
     /* .returns: a copy of the whole document */
 
-    /** +inc1 (dropped): the edit pane's fields, labels moved, copies, snapshot rename and delete (the palette's verbs were here: they are +inc3's now) **/
-
-    move_label(id: ElementId, off: Point);
-    /* .effect: the label_off of the line <id> becomes <off> */
-    /* .errors: <id> is not a line of the current snapshot */
-
-    rename_snapshot(id: SnapshotId, name: string);
-    /* .effect: the name of <id> becomes <name> */
-    /* .errors: no snapshot <id>; <name> is empty or only whitespace */
+    /** +inc1 (dropped): copies, snapshot delete (the palette's verbs were here: they are +inc3's now; moving a label, renaming a snapshot and the edit pane's fields: +inc5's) **/
 
     delete_snapshot(id: SnapshotId);
     /* .effect: takes <id> out of the row and forgets its elements. When it was current, the one that takes its place in the row becomes current, or the last one */
@@ -146,10 +132,6 @@ interface _interface {
     /* .effect: adds copies of <elements>, shifted by <dx>, <dy>, to the current snapshot in the order given, each with the next id (its own id is ignored). last_added becomes their ids, in that order. A copied line's ends are looked up among the boxes there, the copied ones included */
     /* .details: paste and duplicate. 09-Dec it was kept for a while as +inc4's, for Diagram.load_element; +4 as designed has no use for either (vibes/TODO_plus4_llm.md), so it is with the dropped +inc1 again */
     /* .errors: <elements> is empty; one of them is not a whole element of its type */
-
-    fields(ids: ElementId[]): Field[];
-    /* .returns: one Field per property that every one of the elements <ids> of the current snapshot has, in the table's order; [] for no ids */
-    /* .errors: one of <ids> is not in the current snapshot */
 
     can_delete_snapshot(): boolean;
     /* .returns: whether there is more than one snapshot */
@@ -206,6 +188,18 @@ interface _interface {
 
     can_connect(from: ElementId, to: ElementId): boolean;
     /* .returns: whether connect(<from>, <to>) would add a line: both are boxes of the current snapshot, they are two boxes and not one, and Links.route does not refuse them (there is room for an arrow between them) */
+
+    /** +inc5: a line's label put anywhere; a snapshot renamed (both were +inc1's; weston's brainstorm: "can reposition the label anywhere without moving the line", "snapshots are named snapshot_<index> by default but can rename") **/
+
+    move_label(id: ElementId, off: Point);
+    /* .effect: the label_off of the line <id> becomes <off>, as given: the middle of its label is <off> from its anchor (Shapes.line_geom, label_anchor and label_box). Nothing else of the line changes: it does not move, and its from_box, to_box are as they were */
+    /* .details: a line that shows no label (no label, no file) takes it all the same: the label is there when it gets one. From then on the label keeps that offset as the line is moved, bent or swung (Shapes.moved, swung) */
+    /* .errors: <id> is not a line of the current snapshot; <off> is not { x, y } of two finite numbers */
+
+    rename_snapshot(id: SnapshotId, name: string);
+    /* .effect: the name of the snapshot <id> becomes <name>, as given; its elements, its place in the row and which snapshot is current are as they were */
+    /* .details: names need not differ: two snapshots may have one name. A new snapshot is still named "snapshot_<counter>" (new_snapshot) whatever the others are called */
+    /* .errors: no snapshot <id>; <name> is empty or only whitespace */
 
     /** reading **/
 

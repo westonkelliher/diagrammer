@@ -1,0 +1,101 @@
+# Shapes.from_oklch, to_oklch (+5): the brainstorm's "4 sliders for hue, luminosity, chroma, and alpha" (v1's color.js).
+# to_oklch gives l, c, a to 5 decimals and h to 3; from_oklch of that is the same color again (the starting palette, the primaries, alpha)
+
+Shapes.to_oklch {"hex": "#000000"}
+> {"l": 0, "c": 0, "h": 0, "a": 1}
+Shapes.from_oklch {"color": {"l": 0, "c": 0, "h": 0, "a": 1}}
+> {"hex": "#000000", "clipped": false}
+Shapes.to_oklch {"hex": "#ffffff"}
+> {"l": 1, "c": 0, "h": 0, "a": 1}
+Shapes.from_oklch {"color": {"l": 1, "c": 0, "h": 0, "a": 1}}
+> {"hex": "#ffffff", "clipped": false}
+Shapes.to_oklch {"hex": "#6b7280"}
+> {"l": 0.55102, "c": 0.02336, "h": 264.364, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.55102, "c": 0.02336, "h": 264.364, "a": 1}}
+> {"hex": "#6b7280", "clipped": false}
+Shapes.to_oklch {"hex": "#d93a2b"}
+> {"l": 0.5874, "c": 0.19806, "h": 29.644, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.5874, "c": 0.19806, "h": 29.644, "a": 1}}
+> {"hex": "#d93a2b", "clipped": false}
+Shapes.to_oklch {"hex": "#c8640a"}
+> {"l": 0.61141, "c": 0.15274, "h": 52.725, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.61141, "c": 0.15274, "h": 52.725, "a": 1}}
+> {"hex": "#c8640a", "clipped": false}
+Shapes.to_oklch {"hex": "#18914a"}
+> {"l": 0.5777, "c": 0.14661, "h": 151.301, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.5777, "c": 0.14661, "h": 151.301, "a": 1}}
+> {"hex": "#18914a", "clipped": false}
+Shapes.to_oklch {"hex": "#2f7cf6"}
+> {"l": 0.60713, "c": 0.19791, "h": 259.582, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.60713, "c": 0.19791, "h": 259.582, "a": 1}}
+> {"hex": "#2f7cf6", "clipped": false}
+Shapes.to_oklch {"hex": "#7c4ddb"}
+> {"l": 0.54993, "c": 0.20568, "h": 293.745, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.54993, "c": 0.20568, "h": 293.745, "a": 1}}
+> {"hex": "#7c4ddb", "clipped": false}
+Shapes.to_oklch {"hex": "#fde9a8"}
+> {"l": 0.93515, "c": 0.08517, "h": 93.011, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.93515, "c": 0.08517, "h": 93.011, "a": 1}}
+> {"hex": "#fde9a8", "clipped": false}
+Shapes.to_oklch {"hex": "#cfe0fc"}
+> {"l": 0.90276, "c": 0.04262, "h": 260.43, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.90276, "c": 0.04262, "h": 260.43, "a": 1}}
+> {"hex": "#cfe0fc", "clipped": false}
+Shapes.to_oklch {"hex": "#ff0000"}
+> {"l": 0.62796, "c": 0.25768, "h": 29.234, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.62796, "c": 0.25768, "h": 29.234, "a": 1}}
+> {"hex": "#ff0000", "clipped": false}
+Shapes.to_oklch {"hex": "#00ff00"}
+> {"l": 0.86644, "c": 0.29483, "h": 142.495, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.86644, "c": 0.29483, "h": 142.495, "a": 1}}
+> {"hex": "#00ff00", "clipped": false}
+Shapes.to_oklch {"hex": "#0000ff"}
+> {"l": 0.45201, "c": 0.31321, "h": 264.052, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.45201, "c": 0.31321, "h": 264.052, "a": 1}}
+> {"hex": "#0000ff", "clipped": false}
+Shapes.to_oklch {"hex": "#11223380"}
+> {"l": 0.24619, "c": 0.03985, "h": 249.732, "a": 0.50196}
+Shapes.from_oklch {"color": {"l": 0.24619, "c": 0.03985, "h": 249.732, "a": 0.50196}}
+> {"hex": "#11223380", "clipped": false}
+Shapes.to_oklch {"hex": "#ff880000"}
+> {"l": 0.7442, "c": 0.18117, "h": 56.458, "a": 0}
+Shapes.from_oklch {"color": {"l": 0.7442, "c": 0.18117, "h": 56.458, "a": 0}}
+> {"hex": "#ff880000", "clipped": false}
+Shapes.to_oklch {"hex": "#0bd7f9"}
+> {"l": 0.80925, "c": 0.14175, "h": 214.683, "a": 1}
+Shapes.from_oklch {"color": {"l": 0.80925, "c": 0.14175, "h": 214.683, "a": 1}}
+> {"hex": "#0bd7f9", "clipped": false}
+
+# the ends: black, white; a gray has hue 0
+Shapes.from_oklch {"color": {"l": 0, "c": 0, "h": 0, "a": 1}}
+> {"hex": "#000000", "clipped": false}
+Shapes.from_oklch {"color": {"l": 1, "c": 0, "h": 0, "a": 1}}
+> {"hex": "#ffffff", "clipped": false}
+Shapes.from_oklch {"color": {"l": 1, "c": 0, "h": 200, "a": 1}}
+> {"hex": "#ffffff", "clipped": false}
+# alpha: a byte only below 1 (Math.round(a x 255)); 0 is "00"
+Shapes.from_oklch {"color": {"l": 0.62, "c": 0.17, "h": 255, "a": 0.5}}
+> {"hex": "#3186e980", "clipped": false}
+Shapes.from_oklch {"color": {"l": 0.62, "c": 0.17, "h": 255, "a": 0}}
+> {"hex": "#3186e900", "clipped": false}
+Shapes.from_oklch {"color": {"l": 0.62, "c": 0.17, "h": 255, "a": 1}}
+> {"hex": "#3186e9", "clipped": false}
+# more chroma than sRGB has at that hue and luminosity: lowered until it fits, and said so
+Shapes.from_oklch {"color": {"l": 0.7, "c": 0.37, "h": 150, "a": 1}}
+> {"hex": "#00be58", "clipped": true}
+
+# refused: luminosity out of 0..1, chroma below 0, alpha out of 0..1, what is no number; what is no Hex
+Shapes.from_oklch {"color": {"l": 1.2, "c": 0, "h": 0, "a": 1}}
+! *
+Shapes.from_oklch {"color": {"l": 0.5, "c": -0.1, "h": 0, "a": 1}}
+! *
+Shapes.from_oklch {"color": {"l": 0.5, "c": 0.1, "h": 0, "a": 2}}
+! *
+Shapes.from_oklch {"color": {"l": 0.5, "c": 0.1, "h": "red", "a": 1}}
+! *
+Shapes.from_oklch {"color": {"l": 0.5, "c": 0.1, "h": 10}}
+! *
+Shapes.to_oklch {"hex": "#FF0000"}
+! *
+Shapes.to_oklch {"hex": "#f00"}
+! *

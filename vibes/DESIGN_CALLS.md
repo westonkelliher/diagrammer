@@ -7,6 +7,7 @@ note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2
 note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach rule in the lines section, and the follow-up section
 note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pattern and process changed where Llm is named
+note: 09-Dec +5 designed (TODO_plus5_brainstorm.md): the +5 section; lines in +3 and the follow-up that +5 overrules are marked
 ---
 # v2 design calls
 
@@ -16,6 +17,7 @@ note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pa
 - Render stays in the backend so Llm can export; the page has its own bundled copy (build time, no call).
 - 09-Dec: the reduction to 10 modules is approved. **+1 (v1 parity) is dropped**: "we don't need v1 parity". What below says "+1" is not planned.
 - 09-Dec, +4: the Llm surface is **file-only**: its own ce instance, loads a file, edits, saves; never while a window has that file open. A live channel to the page is v3.
+- 09-Dec, +5: "following initial_brainstorm.txt is a requirement"; so are his asks of the v1 sessions. A later call of his wins over the brainstorm (box-to-box lines, ten colors, the off-white paper, the edge under the head).
 - 09-Dec, the follow-up: an end is on a box by its **border**, not by being in it, with a limit; nothing else about attaching changes. A selected line shows its from and to boxes. `g` = move must be visible. Shift+S straightens a line. Palette editing comes back.
 
 ## modules (backend/specs = the core, backend/full/specs = everything, `+incN` marks what comes later)
@@ -46,7 +48,7 @@ note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pa
 - The file stays version 2, with two more keys on a line. A v1 file and a file the core saved have every end looked up on load; a file saved since loads as saved; a from_box / to_box that names no box of its snapshot is read as free. A load is never dirty.
 
 ## +3 (09-Dec; weston's: chevron head like the line tool's icon, Shift moves the whole line with a visible hint, more default colors; the rest is claude's)
-- From the dropped +1 only `set_prop` / `prop_fits` (Doc, Diagram) came in: no edit pane, no Field, no label dragging. Gui has `set_label` and `set_file` over it; +4's `set` sits on the same. `Doc.put_copies` went back to the dropped +1 with +4.
+- From the dropped +1 only `set_prop` / `prop_fits` (Doc, Diagram) came in: no edit pane, no Field, no label dragging (overruled by +5: all three are back). Gui has `set_label` and `set_file` over it; +4's `set` sits on the same. `Doc.put_copies` went back to the dropped +1 with +4.
 - A line's `file`: a key after `to_box`, the file stays version 2; missing or bad reads as null. A path is kept as typed (absolute, `~`, or from the diagram's directory); nothing checks it until it is opened. An older build drops the key when it saves.
 - Shown: the label underlined; with no label the label is the file's name. Shift-click the label or `o` opens it (external.ts: gnome-terminal + tmux + emacs -nw). Set with keys and a one-field dialog: TAB or double click for the label, `f` for the file. No buttons (to weston).
 - Export: the snapshot shown, the whole 1600 x 900 page (the same frame for every snapshot; cropping to the content is to weston), on the paper the canvas shows (the page sends its theme's `--page`; always-white is to weston). `diagrams/exports/<diagram>.<snapshot>.<format>`, overwritten; a toast says where.
@@ -65,7 +67,7 @@ note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pa
 - Elements keep their own copy of their color (as built): a changed or removed swatch changes what is drawn next, not what is there.
 - Color in hand: a new color is in hand; a changed swatch that was in hand stays in hand; a removed one hands over to the first. It is never undone: an undo can leave a color in hand that no swatch has.
 - Keys 1 to 9, 0 take the first ten swatches; later ones by click. A key with no swatch does nothing.
-- The color dialog: text field (alpha as the last two digits), the browser's color well, an alpha slider, Remove. No OKLCH sliders (v1's): no color math in the page. `S-c` add, `M-c` edit the one in hand (v1's keys), double click a swatch.
+- The color dialog: text field (alpha as the last two digits), the browser's color well, an alpha slider, Remove. No OKLCH sliders (v1's): no color math in the page. (Overruled by +5: the brainstorm's four sliders; the well goes.) `S-c` add, `M-c` edit the one in hand (v1's keys), double click a swatch.
 - The rail shows a thin scrollbar when it overflows (it scrolled with none).
 
 ## +4 Llm (09-Dec; weston's: file-only, its own ce instance, never beside a window on the same file, no live channel; the rest is claude's)
@@ -86,6 +88,18 @@ note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pa
 - Drawn in the palette's first color. A picture is on the window's paper (`--page` of `app/web/theme.css`; `dg export --paper` for another).
 - Errors of Llm's own verbs name the next step ("call Llm.new_diagram, or run dg load", "Llm.describe lists the boxes"); the tests match on those words.
 - Dropped: `load_element` (and with it `Doc.put_copies`), `save` / `save_as` / `export` / `exported` / `last_error` as protos.
+
+## +5 the brainstorm (09-Dec; weston's: the brainstorm and his v1 asks are requirements; the rest is claude's. Audit: TODO_plus5_brainstorm.md)
+- Edit pane: the page's, drawn from the vsj's canvas with `Shapes.fields` (stateless, bundled): no `edit_pane` in the vsj, so no event's answer and no old test changes. +1 had `Doc.fields` + `Vsj.show_edit_pane`.
+- The pane is a 240px column right of the canvas, always there (the canvas never jumps); its panel shows only while something is selected.
+- Fields: the properties every selected element has, table order color, width, fill, radius, dashed, size, bold, label, kickback, file. A text's text is not one (TAB / double click on the canvas).
+- A control committed (click, RET, leaving the field, a canvas press) is one step through `Gui.set_prop`; typing is guiState in key context `pane`. Label and file are taken as `set_label` / `set_file` take them. A color set there is also in hand.
+- `k` (v1's) toggles kickback on the selected lines (off only when all have it); the pane's toggle shows its cap. No change to the status bar hint.
+- A label drag moves only the label (`move_label`, offset from its anchor, 0.1). Shift-click and double click on a label as before.
+- Rename: double click a thumbnail's name or `F2` (v1's), a one-field dialog; trimmed; blank is refused with a toast; any snapshot, it is not shown by it. Names may repeat.
+- Color dialog: hex field + four sliders (hue 0-360, luminosity 0-100, chroma 0-100 = c 0-0.37, alpha 0-100), the well dropped. Math in `Shapes.from_oklch` / `to_oklch` (v1's numbers), rounded 5 / 3 decimals so a color survives open and close.
+- `cut_core.py` takes `// -incN`: a line kept only without N (a remark N makes wrong).
+- Not designed (optional, to weston): pan / zoom, layers, snapping, rotate / scale of a selection; `load_element` (his "you can also"), dropped in +4.
 
 ## drawing (coordinator's rulings, 09-Dec)
 - Render and a line's geometry began as a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings. Since +3 the head, dashes and edge of a line are specified (above) and pinned in Shapes.

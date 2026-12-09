@@ -4,7 +4,8 @@
 // Then +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized). The last part is
 // +3: the arrow head, ten colors, a line's label and file, Shift takes the whole line, pictures (chrome and the
 // terminal are the stubs run.sh names: no browser and no window is started). Then the follow-up: an end is on the
-// box whose border is nearest, from / to shown on a selected line, the key hint, Shift+S, the palette edited.
+// box whose border is nearest, from / to shown on a selected line, the key hint, Shift+S, the palette edited. Last, +5
+// (weston's brainstorm): the edit pane, k, a snapshot renamed; a label dragged and the color dialog's four sliders are where those were.
 // run.sh starts the server on a scratch diagrams directory and stops it. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node e2e.mjs <url> <diagrams dir>      the dir holds egstagram.json, a copy of a v1 file
 import fs from "node:fs"
@@ -509,7 +510,8 @@ await key(page, "Enter")
     same("opening does not write: the v1 file is as it was", v1_hash, file_hash("egstagram.json"))
 }
 
-// a press on a line's label selects its line; dragging the label apart is not in the core (+1)
+// a press on a line's label selects its line; a drag of it moves the label alone (+5, weston's brainstorm: "can reposition the label
+// anywhere without moving the line"): one step, "move label". Undone again, so the file is clean for what follows
 {
     const label = page.locator("#diagram g.el.lbl").first()
     const id = Number(await label.getAttribute("data-id"))
@@ -518,9 +520,22 @@ await key(page, "Enter")
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
     await page.mouse.down()
     await page.mouse.move(at.x + at.width / 2 + 60, at.y + at.height / 2 + 40, { steps: 4 })
+    {
+        const mid = await page.locator(`#diagram g.el.lbl[data-id="${id}"]`).boundingBox()
+        same("label mid drag: it follows the mouse on the page; the backend has heard nothing but the select", [true, true, was.label_off],
+            [Math.abs(mid.x - at.x - 60) < 2, Math.abs(mid.y - at.y - 40) < 2, (await state()).canvas.elements[id].label_off])
+    }
     await page.mouse.up()
     await idle(page)
-    same("a press on a label: its line is selected, and a drag of it moves nothing", [[id], was, false], [(await state()).canvas.selected, (await state()).canvas.elements[id], (await state()).file.dirty])
+    const now = (await state()).canvas.elements[id]
+    const moved = await page.locator(`#diagram g.el.lbl[data-id="${id}"]`).boundingBox()
+    same("a drag of a label: its line is selected, the label moved, the line did not; one step, dirty",
+        [[id], { ...was, label_off: now.label_off }, true, true, true, "undo: move label", true],
+        [(await state()).canvas.selected, now, now.label_off !== null, Math.abs(moved.x - at.x - 60) < 2, Math.abs(moved.y - at.y - 40) < 2,
+            await page.locator("#undo").getAttribute("title"), (await state()).file.dirty])
+    same("its offset is to one decimal", true, [now.label_off.x, now.label_off.y].every(v => Math.round(v * 10) / 10 === v))
+    await key(page, "Control+z")
+    same("one undo: the label is back, the file clean", [was.label_off, false], [(await state()).canvas.elements[id].label_off, (await state()).file.dirty])
 }
 
 // ---- a reload loses nothing: the diagram is the backend's
@@ -930,6 +945,8 @@ await idle(page)
     const undo_title = () => page.locator("#undo").getAttribute("title")
     const dialog = async () => (await gui()).dialog
     const field = page.locator("#dialog-input")
+    // an input's value, null when the page has no such input (so a check fails and the run goes on)
+    const value_of = async (sel) => (await count(sel)) > 0 ? await page.locator(sel).inputValue() : null
     const draw_box = async (x, y, x2, y2) => { await key(page, "r"); await drag(page, [[x, y], [(x + x2) / 2, (y + y2) / 2], [x2, y2]]) }
     const draw_line = async (x, y, x2, y2) => { await key(page, "l"); await drag(page, [[x, y], [(x + x2) / 2, (y + y2) / 2], [x2, y2]]) }
 
@@ -1074,15 +1091,17 @@ await idle(page)
     await idle(page)
     same("+: the color dialog for a new color, starting from the color in hand; nothing sent", ["color", null, "#000000", "dialog", 10, 0],
         [(await dialog()).kind, (await dialog()).index, await field.inputValue(), await text_of("#status-context"), (await palette()).colors.length, await count("#color-remove")])
-    same("the dialog has the text, the browser's color well and an alpha slider, showing one value", ["color", "#000000", "range", "100", "100%"],
-        [await page.locator("#color-well").getAttribute("type"), await page.locator("#color-well").inputValue(), await page.locator("#color-alpha").getAttribute("type"), await page.locator("#color-alpha").inputValue(), await text_of("#color-alpha-value")])
+    same("+5: the dialog has the text and the brainstorm's four sliders (hue, luminosity, chroma, alpha) showing one value; no color well", [0, ["hue", "luminosity", "chroma", "alpha"], ["range", "range", "range", "range"], ["0", "0", "0", "100"], "100%"],
+        [await count("#color-well"), await page.locator(".color-slider .label").allTextContents(), await page.locator(".color-slider input").evaluateAll(els => els.map(e => e.type)),
+            [await value_of("#color-hue"), await value_of("#color-luminosity"), await value_of("#color-chroma"), await value_of("#color-alpha")], await text_of("#color-alpha-value")])
     await field.fill("#FF88")
     same("what is no Hex: the dialog says so", [1, true], [await count("#dialog.invalid"), (await text_of("#dialog-hint")).startsWith("not a color")])
     await key(page, "Enter")
     same("RET on what is no Hex: nothing is sent, the dialog stays", ["color", 10, "nothing to undo"], [(await dialog()).kind, (await palette()).colors.length, await undo_title()])
     await field.fill(" #FF8800 ")
-    same("capitals are taken: the well and the preview show it", ["#ff8800", 0, "#ff8800"],
-        [await page.locator("#color-well").inputValue(), await count("#dialog.invalid"), await page.locator("#color-preview").evaluate(e => e.style.getPropertyValue("--c"))])
+    same("capitals are taken: the sliders (Shapes.to_oklch) and the preview show it", [["56", "74.5", "49", "100"], 0, "#ff8800"],
+        [[await value_of("#color-hue"), await value_of("#color-luminosity"), await value_of("#color-chroma"), await value_of("#color-alpha")],
+            await count("#dialog.invalid"), await page.locator("#color-preview").evaluate(e => e.style.getPropertyValue("--c"))])
     await key(page, "Enter")
     same("RET: the color is the last swatch and in hand, one step, the diagram dirty", [11, "#ff8800", "#ff8800", "undo: add color", true, null],
         [(await palette()).colors.length, (await palette()).colors[10], (await palette()).current, await undo_title(), (await state()).file.dirty, await dialog()])
@@ -1100,8 +1119,12 @@ await idle(page)
     same("a double click on a swatch: its dialog, with Remove", ["color", 10, "#ff8800", 1], [(await dialog()).kind, (await dialog()).index, await field.inputValue(), await count("#color-remove")])
     await page.locator("#color-alpha").fill("50")
     same("the alpha slider at 50: eight digits", ["#ff880080", "50%"], [await field.inputValue(), await text_of("#color-alpha-value")])
-    await page.locator("#color-well").fill("#112233")
-    same("the color well gives the six digits; the alpha stays", ["#11223380", "50"], [await field.inputValue(), await page.locator("#color-alpha").inputValue()])
+    if (await count("#color-luminosity") > 0) await page.locator("#color-luminosity").fill("0")
+    same("+5: luminosity at 0: black, the alpha stays, and the dialog says the chroma was lowered", ["#00000080", "50", true],
+        [await field.inputValue(), await value_of("#color-alpha"), (await text_of("#dialog-hint")).includes("chroma lowered to fit sRGB")])
+    await field.fill("#11223380")
+    same("+5: a Hex typed puts the four sliders at it", ["250", "24.5", "11", "50"],
+        [await value_of("#color-hue"), await value_of("#color-luminosity"), await value_of("#color-chroma"), await value_of("#color-alpha")])
     await page.locator("#color-alpha").fill("100")
     same("the slider at 100: no alpha byte", "#112233", await field.inputValue())
     await page.locator("#color-alpha").fill("25")
@@ -1183,6 +1206,124 @@ await idle(page)
     await key(page, "Escape")
     await key(page, "Alt+n")
     same("and a new diagram after it has the ten again", 10, await count(".swatch[data-color]"))
+}
+
+// ---- +5: weston's brainstorm (vibes/TODO_plus5_brainstorm.md): the edit pane on the right with only the properties every selected
+// element has; the kickback toggle (k); a snapshot renamed. (A label dragged and the color dialog's four sliders are checked above.)
+{
+    const dialog = async () => (await gui()).dialog
+    const field = page.locator("#dialog-input")
+    const undo_title = () => page.locator("#undo").getAttribute("title")
+    const el = async (id) => (await state()).canvas.elements[id]
+    const props = () => page.locator("#editpane .field").evaluateAll(els => els.map(e => e.getAttribute("data-prop")))
+    const pane_title = () => page.locator("#editpane .pane-title").textContent()
+    const control = (prop, sel) => page.locator(`#editpane .field[data-prop="${prop}"] ${sel}`)
+    const click = async (locator) => { await locator.click(); await idle(page) }
+    page.setDefaultTimeout(3000)
+    try {
+    await key(page, "Alt+n")
+    if ((await dialog()) !== null) await key(page, "Enter")
+    const stage_w = async () => Math.round((await page.locator("#stage").boundingBox()).width)
+    {
+        const r = await page.evaluate(() => {
+            const b = (id) => document.getElementById(id).getBoundingClientRect()
+            return [Math.round(b("editpane").width), b("editpane").left >= b("stage").right - 1, Math.round(b("editpane").right) <= innerWidth]
+        })
+        same("+5 the edit pane: a column 240px wide on the right of the canvas", [240, true, true], r)
+    }
+    same("nothing selected: no panel in the column", 0, await count("#editpane .pane"))
+    const width_before = await stage_w()
+
+    // one box: its five properties
+    await key(page, "r")
+    await drag(page, [[200, 200], [350, 300], [500, 400]])     // box 1, selected
+    same("one box selected: the pane, titled box, with color, width, fill, radius, dashed", [1, "box", ["color", "width", "fill", "radius", "dashed"]], [await count("#editpane .pane"), (await pane_title()).trim(), await props()])
+    same("the canvas does not change size as the selection does", width_before, await stage_w())
+    same("its values: the color marked, width 6, fill none lit, radius 6, not dashed", ["#000000", "6", "none", "6", 0],
+        [await control("color", ".cur").getAttribute("data-value"), await control("width", "input").inputValue(), await control("fill", ".on").getAttribute("data-value"), await control("radius", "input").inputValue(), await count(`#editpane .field[data-prop="dashed"] .toggle.on`)])
+    await click(control("color", `[data-value="#d93a2b"]`))
+    same("a swatch of the pane: the box is red, one step, and red is in hand", ["#d93a2b", "undo: set color", "#d93a2b", "#d93a2b"],
+        [(await el(1)).color, await undo_title(), (await state()).palette.current, await control("color", ".cur").getAttribute("data-value")])
+    await click(control("width", `[data-step="1"]`))
+    same("+ beside the width: 7, one step", [7, "undo: set width"], [(await el(1)).width, await undo_title()])
+    await control("width", "input").click()
+    await page.keyboard.press("Control+a")
+    await page.keyboard.type("12r")
+    same("typing in a field: the context pane, guiState only, and r is a letter, not the box tool", ["pane", 7, "move"], [await text_of("#status-context"), (await el(1)).width, (await state()).tools.tool])
+    await page.keyboard.press("Backspace")
+    await key(page, "Enter")
+    same("RET: width 12, one step", [12, "undo: set width"], [(await el(1)).width, await undo_title()])
+    await control("radius", "input").click()
+    await page.keyboard.press("Control+a")
+    await page.keyboard.type("40")
+    await key(page, "Escape")
+    same("ESC: the field goes back, nothing sent", [6, "6", "undo: set width"], [(await el(1)).radius, await control("radius", "input").inputValue(), await undo_title()])
+    await click(control("fill", `[data-value="tint"]`))
+    await click(control("dashed", ".toggle"))
+    same("fill tint, dashed on: one step each", ["tint", true, "undo: set dashed"], [(await el(1)).fill, (await el(1)).dashed, await undo_title()])
+    await key(page, "Control+z")
+    same("one undo takes back one control", [false, "tint"], [(await el(1)).dashed, (await el(1)).fill])
+
+    // one line: its six; the kickback toggle shows k
+    await key(page, "l")
+    await drag(page, [[900, 600], [1100, 600], [1300, 600]])   // line 2, free, selected
+    same("one line selected: color, width, dashed, label, kickback, file", ["line", ["color", "width", "dashed", "label", "kickback", "file"]], [(await pane_title()).trim(), await props()])
+    same("the kickback toggle shows its key, k; label and file show TAB and f", ["k", "TAB", "f"],
+        [await control("kickback", ".badge").first().textContent(), await control("label", ".badge").first().textContent(), await control("file", ".badge").first().textContent()])
+    await click(control("kickback", ".toggle"))
+    same("the toggle: kickback, one step", [true, "undo: set kickback", 1], [(await el(2)).kickback, await undo_title(), await count(`#editpane .field[data-prop="kickback"] .toggle.on`)])
+    await key(page, "k")
+    same("k: off again, one step", [false, "undo: set kickback"], [(await el(2)).kickback, await undo_title()])
+    await key(page, "k")
+    same("k: on", true, (await el(2)).kickback)
+    await control("label", "input").click()
+    await page.keyboard.type("  calls  ")
+    await key(page, "Enter")
+    same("the label field: trimmed, one step, drawn", ["calls", "undo: set label", 1], [(await el(2)).label, await undo_title(), await count(`#diagram g.el.lbl[data-id="2"]`)])
+    await control("file", "input").click()
+    await page.keyboard.type("src/api.ts")
+    await click_at(page, 1500, 850)                          // leaving the field commits it (and the click deselects)
+    same("leaving the file field sends it", ["src/api.ts", "undo: select"], [(await el(2)).file, await undo_title()])
+
+    // a box and a line: what both have; a mixed width
+    await click_at(page, 200, 300)                           // box 1, by its left edge
+    await click_at(page, 1100, 600, ["Shift"])               // line 2
+    same("a box and a line: 2 elements, color, width, dashed", ["2 elements", ["color", "width", "dashed"]], [(await pane_title()).trim(), await props()])
+    same("their widths differ: the field is empty, mixed", ["", "mixed"], [await control("width", "input").inputValue(), await control("width", "input").getAttribute("placeholder")])
+    await click(control("dashed", ".toggle"))
+    same("dashed for both, one step", [true, true, "undo: set dashed"], [(await el(1)).dashed, (await el(2)).dashed, await undo_title()])
+    await key(page, "k")
+    same("k with a box and a line: only the line", [false, "undo: set kickback", false], [(await el(2)).kickback, await undo_title(), "kickback" in (await el(1))])
+    await click_at(page, 1500, 850)
+    same("nothing selected: the panel is gone", 0, await count("#editpane .pane"))
+    const before_k = await undo_title()
+    await key(page, "k")
+    same("k with nothing selected: nothing", before_k, await undo_title())
+
+    // a snapshot renamed: a double click on its name, or F2 for the one shown
+    await page.locator(`.snap[data-snap="0"] .snap-name`).dblclick()
+    await idle(page)
+    same("+5 a double click on a thumbnail's name: a dialog of one field with its name", ["snapshot", "snapshot_0", "dialog"], [(await dialog()).kind, await field.inputValue(), await text_of("#status-context")])
+    await field.fill("  overview ")
+    await key(page, "Enter")
+    same("RET: renamed (trimmed), one step, the strip shows it", ["overview", "undo: rename snapshot", "overview", null],
+        [(await state()).snapshots.by_id[0].name, await undo_title(), (await text_of(`.snap[data-snap="0"] .snap-name`)).trim(), await dialog()])
+    await key(page, "Shift+N")
+    await key(page, "F2")
+    same("F2: the dialog for the snapshot shown", ["snapshot", "snapshot_1"], [(await dialog()).kind, await field.inputValue()])
+    await key(page, "Escape")
+    await page.locator(`.snap[data-snap="0"] .snap-name`).dblclick()
+    await idle(page)
+    await field.fill("   ")
+    await key(page, "Enter")
+    same("a blank name: a toast, the name stays", ["overview", "a snapshot needs a name"], [(await state()).snapshots.by_id[0].name, (await page.locator(".toast").last().textContent()).trim()])
+    if ((await dialog()) !== null) await key(page, "Escape")
+    same("renaming did not show the other snapshot", 1, (await state()).snapshots.current)
+    } catch (e) {
+        check("+5: the checks ran to their end", false, e.message.split("\n")[0])
+        if ((await gui()).dialog !== null) await key(page, "Escape")
+    }
+    page.setDefaultTimeout(30000)
 }
 
 same("no page error and no console error", [], errors)

@@ -6,7 +6,7 @@
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
 import { type Hex, type Element, type ElementId } from "./shapes.js";
 import { type SnapshotId } from "./doc.js";
-import { type Field } from "./doc.js";   // +inc1
+import { type Field } from "./shapes.js";   // +inc1
 
 /*** datashapes ***/
 // # diagrammer
@@ -27,6 +27,7 @@ type Vsj = {
 // header on top (.file, .history), .snapshots under it, .palette above .tools on the left, .canvas fills the rest
 // the status bar at the bottom is the page's own (nothing of it is here): the key context, then the key hint (the keys of what is selected or going on, each a key badge and a plain verb: specs/gui.ts, move_selection), then tool, count selected, last key
 // .edit_pane on the right of the canvas   // +inc1
+// +inc5: the edit pane on the right of the canvas (weston's brainstorm), the page's own: drawn from .canvas (the selected elements, Shapes.fields), nothing of it is here (specs/gui.ts, set_prop). The canvas is narrower by its column
 
 type FileBar = {
     name: string | null,   // the file's name without ".json"; null: never saved ("untitled")
@@ -55,7 +56,8 @@ type SnapStrip = {
     current: SnapshotId,
     by_id: Record<string, SnapThumb>,
     _events: ["new_snapshot", "select_snapshot",
-        "rename_snapshot", "delete_snapshot",   // +inc1
+        "rename_snapshot",   // +inc5
+        "delete_snapshot",   // +inc1
     ],
 };
 type SnapThumb = {
@@ -64,6 +66,7 @@ type SnapThumb = {
 };
 // @component SnapStrip
 // a row of thumbnails with their names, scrolls sideways, .current marked; a + at the right end
+// +inc5: a double click on a thumbnail's name, or F2 for .current, opens a dialog of one field that renames it (rename_snapshot)
 
 type PaletteBar = {
     colors: Hex[],
@@ -75,7 +78,8 @@ type PaletteBar = {
 // @component PaletteBar
 // swatches in rows of two, as many rows as it takes (a new diagram has ten colors, a file any number), the one equal to .current marked
 // +inc3: the palette is edited here (09-Dec weston). After the last swatch a "+" tile, with the key badge of add-color (S-c): it opens the color dialog for a new color, starting from .current. A double click on a swatch (its first click takes the color, as now), or M-c for the swatch of .current, opens the dialog for that swatch; a swatch's title says so ("<hex> · double-click to edit")
-// +inc3: the color dialog is one of the page's dialogs (guiState, as the label's): a preview swatch over the checker (so alpha shows), one field with the color as text ("#rrggbb" or "#rrggbbaa"; capitals are taken and lowered), the browser's own color well (input type color) for the first six digits and a slider for alpha, 0 to 100 (100: no alpha byte); the three show one value. RET or the button (Add / Set) sends add_color / change_color; what is no Hex (the page's own check, modules/color.ts is_hex) cannot be sent, and the dialog says so. For a swatch there is also Remove (remove_color), not offered for the palette's only color. ESC sends nothing. No color math in the page beyond the alpha byte: v1's four OKLCH sliders are not brought back (+inc1's from_oklch, to_oklch stay out)
+// the color dialog is one of the page's dialogs (guiState, as the label's): a preview swatch over the checker (so alpha shows), one field with the color as text ("#rrggbb" or "#rrggbbaa"; capitals are taken and lowered), the browser's own color well (input type color) for the first six digits and a slider for alpha, 0 to 100 (100: no alpha byte); the three show one value. RET or the button (Add / Set) sends add_color / change_color; what is no Hex (the page's own check, modules/color.ts is_hex) cannot be sent, and the dialog says so. For a swatch there is also Remove (remove_color), not offered for the palette's only color. ESC sends nothing. No color math in the page beyond the alpha byte: v1's four OKLCH sliders are not brought back (+inc1's from_oklch, to_oklch stay out)   // +inc3 // -inc5
+// +inc5: the color dialog is one of the page's dialogs (guiState, as the label's): a preview swatch over the checker (so alpha shows), one field with the color as text ("#rrggbb" or "#rrggbbaa"; capitals are taken and lowered), and under it the brainstorm's four sliders, "hue, luminosity, chroma, and alpha", in that order (v1's color editor): hue 0 to 360 in steps of 1 (h), luminosity 0 to 100 in steps of 0.5 (l x 100), chroma 0 to 100 in steps of 0.5 (c / 0.37 x 100), alpha 0 to 100 in steps of 1 (a x 100; 100: no alpha byte), each with its value beside it. The text and the sliders show one color: a slider moved makes the text Shapes.from_oklch of the four (the page's copy of Shapes), and says "chroma lowered to fit sRGB" when that clipped; a Hex typed puts the sliders at Shapes.to_oklch of it (what is no Hex moves nothing). The four values are guiState with the text, so a slider taken through gray keeps the hue it was at. Each track is drawn as what it would give, the other three held (13 stops of from_oklch; alpha: the color from clear to whole over the checker): those are the color being chosen, document data like a swatch, not the theme's. The browser's color well of +inc3 goes: the sliders do its work. RET or the button (Add / Set) sends add_color / change_color; what is no Hex (the page's own check, modules/color.ts is_hex) cannot be sent, and the dialog says so. For a swatch there is also Remove (remove_color), not offered for the palette's only color. ESC sends nothing. It opens on the color in hand (a new color) or on the swatch's
 // +inc3: the keys 1 to 9 and 0 take the first ten swatches, which carry their key badges; a swatch after the tenth has none and is taken by a click; a key with no swatch does nothing
 // the rail (palette and tools) scrolls when the window is too low for it, and shows that it does: a thin scrollbar in the theme's colors whenever there is more than fits (it was hidden: nothing said there were more swatches), and no swatch is cut by it
 
@@ -94,8 +98,9 @@ type Canvas = {
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
     _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "move_label", "toggle_kickback", "step_width",   // +inc1
+        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "step_width",   // +inc1
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",   // +inc3
+        "set_prop", "toggle_kickback", "move_label",   // +inc5
     ],
 };
 // @component Canvas
@@ -144,15 +149,17 @@ var base: Vsj = {
     ] },
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
-        "rename_snapshot", "delete_snapshot",   // +inc1
+        "rename_snapshot",   // +inc5
+        "delete_snapshot",   // +inc1
     ] },
     palette: { colors: [], current: "#000000", _events: ["pick_color",
         "add_color", "change_color", "remove_color",   // +inc3
     ] },
     tools: { tool: "move", _events: ["take_tool"] },
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "move_label", "toggle_kickback", "step_width",   // +inc1
+        "nudge", "duplicate_selection", "copy_selection", "paste", "select_inverse", "step_width",   // +inc1
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",   // +inc3
+        "set_prop", "toggle_kickback", "move_label",   // +inc5
     ] },
     edit_pane: { title: "", fields: [], _events: ["set_prop"] },   // +inc1
     diagrams: { dir: "", files: [] },

@@ -1,0 +1,73 @@
+# Doc.move_label and rename_snapshot (+5, weston's brainstorm; both were +1's): "can reposition the label anywhere without moving the line";
+# snapshots "are named snapshot_<index> by default but can rename"
+
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": null}, {"id": 4, "type": "line", "p0": {"x": 100, "y": 400}, "c1": {"x": 200, "y": 400}, "c2": {"x": 300, "y": 400}, "p3": {"x": 400, "y": 400}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]}, "next_id": 5}}}
+# the label's middle is put <off> from its anchor; nothing else of the line changes: it does not move and stays on its boxes
+Doc.move_label {"id": 3, "off": {"x": 10, "y": -40}}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": 10, "y": -40}, "from_box": 1, "to_box": 2, "file": null}, {"id": 4, "type": "line", "p0": {"x": 100, "y": 400}, "c1": {"x": 200, "y": 400}, "c2": {"x": 300, "y": 400}, "p3": {"x": 400, "y": 400}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+Doc.move_label {"id": 3, "off": {"x": -250.5, "y": 80}}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": {"x": -250.5, "y": 80}, "from_box": 1, "to_box": 2, "file": null}, *]
+# a line that shows no label takes it all the same
+Doc.move_label {"id": 4, "off": {"x": 0, "y": 30}}
+Doc.elements
+> [*, *, *, {"id": 4, "type": "line", "p0": {"x": 100, "y": 400}, "c1": {"x": 200, "y": 400}, "c2": {"x": 300, "y": 400}, "p3": {"x": 400, "y": 400}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": {"x": 0, "y": 30}, "from_box": null, "to_box": null, "file": null}]
+# the label keeps its offset as its box moves the line
+Doc.move {"ids": [1], "dx": 0, "dy": 50}
+Doc.elements
+> [*, *, {"id": 3, "p0": {"x": 300, "y": 200}, "label_off": {"x": -250.5, "y": 80}}, *]
+
+# refused, and nothing changes: a box; no such element; an offset that is no point; a line that only another snapshot has
+Doc.move_label {"id": 1, "off": {"x": 0, "y": 0}}
+! *
+Doc.move_label {"id": 9, "off": {"x": 0, "y": 0}}
+! *
+Doc.move_label {"id": 3, "off": {"x": "a", "y": 0}}
+! *
+Doc.move_label {"id": 3, "off": null}
+! *
+Doc.new_snapshot
+Doc.remove {"ids": [4]}
+Doc.select_snapshot {"id": 0}
+Doc.remove {"ids": [4]}
+Doc.select_snapshot {"id": 1}
+Doc.move_label {"id": 4, "off": {"x": 0, "y": 0}}
+! *
+Doc.select_snapshot {"id": 0}
+Doc.elements
+> [*, *, {"id": 3, "label_off": {"x": -250.5, "y": 80}}]
+
+# rename: any snapshot, not only the one shown; the one shown stays shown, the elements stay
+Doc.rename_snapshot {"id": 0, "name": "auth flow"}
+Doc.snapshots
+> [{"id": 0, "name": "auth flow"}, {"id": 1, "name": "snapshot_1"}]
+Doc.rename_snapshot {"id": 1, "name": "after login"}
+Doc.current_snapshot
+> 0
+Doc.snapshots
+> [{"id": 0, "name": "auth flow"}, {"id": 1, "name": "after login"}]
+# the name as given (Gui trims it); two snapshots may share a name
+Doc.rename_snapshot {"id": 1, "name": " auth flow "}
+Doc.rename_snapshot {"id": 0, "name": " auth flow "}
+Doc.snapshots
+> [{"id": 0, "name": " auth flow "}, {"id": 1, "name": " auth flow "}]
+# a new snapshot is named by the counter, whatever the others are called
+Doc.new_snapshot
+Doc.snapshots
+> [*, *, {"id": 2, "name": "snapshot_2"}]
+# it is part of the document
+Doc.get_state
+> {"snapshots": {"names": {"0": " auth flow ", "1": " auth flow ", "2": "snapshot_2"}, "current": 2}}
+
+# refused, and nothing changes: no such snapshot; an empty name; only whitespace; no name
+Doc.rename_snapshot {"id": 7, "name": "x"}
+! *
+Doc.rename_snapshot {"id": 0, "name": ""}
+! *
+Doc.rename_snapshot {"id": 0, "name": "  \n\t"}
+! *
+Doc.rename_snapshot {"id": 0, "name": null}
+! *
+Doc.snapshots
+> [{"id": 0, "name": " auth flow "}, *, *]
