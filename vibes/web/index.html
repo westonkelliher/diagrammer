@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
+  <title>diagrammer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="header">
+    <span class="wordmark">diagrammer</span>
+    <span class="file"><span id="file-name" class="mono"></span><span id="dirty" class="dot"></span></span>
+    <span class="spacer"></span>
+    <button class="btn btn-secondary btn-small" data-cmd="new-diagram">New</button>
+    <button class="btn btn-secondary btn-small" data-cmd="open">Open</button>
+    <button class="btn btn-secondary btn-small" data-cmd="save-as">Save as</button>
+    <button class="btn btn-primary btn-small" data-cmd="save">Save</button>
+    <button class="icon-btn" data-cmd="toggle-theme" title="theme"><svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+    <button class="icon-btn" data-cmd="toggle-keybinds" title="keybinds">?</button>
+  </header>
+
+  <div id="snapstrip" class="snapstrip"></div>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div id="palette" class="panel palette"></div>
+      <div id="tools" class="panel tools"></div>
+    </aside>
+    <div class="work">
+      <div id="stage" class="stage inset">
+        <svg id="canvas" preserveAspectRatio="xMidYMid meet"></svg>
+        <textarea id="text-editor" class="text-editor" spellcheck="false" hidden></textarea>
+      </div>
+      <div id="editpane" class="panel editpane"></div>
+    </div>
+  </div>
+
+  <footer id="status" class="status"></footer>
+
+  <div id="color-editor" class="panel popover color-editor" hidden></div>
+  <div id="dialog-back" class="backdrop" hidden><div id="dialog" class="panel dialog"></div></div>
+  <div id="keybinds" class="panel keybinds" hidden></div>
+  <div id="toasts" class="toasts"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

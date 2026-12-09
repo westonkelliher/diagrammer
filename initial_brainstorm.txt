@@ -10,7 +10,7 @@ layout:
 - colors on the left, above tools
 - most of the view is the canvas
   - white canvas
-- edit pane below
+- edit pane on the right
   - when an element is selected
 
 tools:
@@ -19,6 +19,8 @@ tools:
 - line draw
 - paint brush
 - move
+- choosing a tool deselects any selected elements
+- after drawing a box or line it stays selected (tool switches to move)
 
 edit pane:
 - has only properties mutual between all selected elements
@@ -28,11 +30,12 @@ colors:
 - you have a pallette with a set of colors
   - starts with black and white by default
 - button to add a color
-  - brings up 3 sliders for hue, luminosity, and chroma
+  - brings up 4 sliders for hue, luminosity, chroma, and alpha
 
 line draw:
 - click drag to create a straight line
 - has handles to adjust bezier curve
+  - two segments, joined at a midpoint handle
 - lines have a white edge such that it looks like the line goes *over* other elements
   - not at the endpoints just along the length of the line
   - same with boxes
@@ -58,6 +61,7 @@ elements:
   - boxes
   - (between types, latest added is top)
 - elements are selectable, editable, and deletable
+- defaults: draw width 6px, text bold at size 38, line label size 21
 
 
 snapshots:
@@ -90,9 +94,13 @@ not in v1 (maybe in v2):
 - built with grim modules / backend is a CE (~/dev/grim/)
   - use vsj / driver pattern for backend<->frontend
   - (v3): frontend agent channel
+  - maybe just use IDD instead of strictly grim
 - lines can point at files on disc
   - label acts as a button to open that file in emacs (if you shift click (or equivalent hotekeying))
-
+- lines carry from_box, to_box under the hood
+  - so it's easier for an LLM to read
+- include rotate and scale
+  - for multiple selected, scale / rotate around midpoint
 
 building it:
 - it should be run as a chrome "app" to avoid hotkey collisions

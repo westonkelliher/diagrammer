@@ -1,0 +1,29 @@
+/* theme.css — every color the app uses. Trio tokens (dark default, light swapped) + diagram page colors. */
+:root {
+  --canvas: #14171c; --surface: #1b1f26; --surfaceRaised: #212630; --surfaceInset: #111418;
+  --edgeLit: #2d3441; --edgeShadow: #0a0c0f; --border: #2a303a; --rowHover: #242a35;
+  --text: #e6ebf0; --textDim: #9aa4b1; --textMuted: #5f6977;
+  --accent: #6fcf3a; --accentLip: #4a9a24; --accentText: #0d1a06;
+  --secondary: #2f3744; --secondaryLip: #1b2029; --secondaryText: #e6ebf0;
+  --danger: #f2705f; --dangerBg: #2c1b18; --pending: #e0a23c; --done: #4fc97a;
+  --info: #5f97ff; --infoBg: #181d29;
+  --hotkey: #f5c84b; --hotkeyBg: #2b2412; --toastBg: #232934; --toastBorder: #323a47;
+  /* the diagram page: always white, independent of UI theme */
+  --page: #ffffff; --pageHalo: #ffffff; --pageShadow: #0a0c0f;
+  --select: #2f7cf6; --selectFill: rgba(47, 124, 246, 0.08); --handle: #ffffff;
+  --defaultBlack: #000000; --defaultWhite: #ffffff;
+  --checkA: #ffffff; --checkB: #c9cfd8;   /* transparency checkerboard behind swatches */
+  --sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  --canvas: #eef0f3; --surface: #f8f9fb; --surfaceRaised: #ffffff; --surfaceInset: #e6e9ee;
+  --edgeLit: #ffffff; --edgeShadow: #c9cfd8; --border: #d9dee6; --rowHover: #e9edf3;
+  --text: #2a2f37; --textDim: #5f6b7a; --textMuted: #98a2b0;
+  --accent: #58cc02; --accentLip: #46a302; --accentText: #ffffff;
+  --secondary: #ffffff; --secondaryLip: #c9cfd8; --secondaryText: #2a2f37;
+  --danger: #d93a2b; --dangerBg: #fdebe8; --pending: #d97706; --done: #1f9d55;
+  --info: #2f7cf6; --infoBg: #eaf1fd;
+  --hotkey: #7a5500; --hotkeyBg: #fdf0c2; --toastBg: #ffffff; --toastBorder: #d9dee6;
+  --pageShadow: #c9cfd8;
+}
