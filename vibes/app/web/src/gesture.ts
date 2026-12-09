@@ -6,7 +6,7 @@
 // shown following it, composed with Links as Doc.move and Doc.resize_box compose it, and an end that is being
 // placed is shown on the box it would land on. Which end is on which box stays the backend's: nothing is kept here.
 // With Shift held a line's end takes the whole line with it: shown with Shapes.swung, the math Doc.swing_line stores.
-import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, val_of } from "./backend.ts"
+import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, is_hex, val_of } from "./backend.ts"
 import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
 
@@ -87,6 +87,16 @@ export function selected_line(vsj: Vsj): Line | null {
     const el = vsj.canvas.elements[vsj.canvas.selected[0]]
     if (el === undefined || el.type !== "line") return null
     return el
+}
+
+// the boxes the ends of <line> are on, each once, with what its outline is tagged: "from" (p0 is on it), "to"
+// (p3), or "from · to" when both ends are on the one box. A free end gives none
+export function link_tags(line: Line): { id: ElementId, tag: string }[] {
+    if (line.from_box !== null && line.from_box === line.to_box) return [{ id: line.from_box, tag: "from · to" }]
+    const out: { id: ElementId, tag: string }[] = []
+    if (line.from_box !== null) out.push({ id: line.from_box, tag: "from" })
+    if (line.to_box !== null) out.push({ id: line.to_box, tag: "to" })
+    return out
 }
 
 // the boxes of the vsj's canvas, in order (the topmost last): what Links looks an end up among
@@ -209,4 +219,26 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
         if (drawn !== null) out.push(drawn)
     }
     return out
+}
+
+// -- the color dialog: what is typed, the color well and the alpha slider show one value, the text -- //
+// the Hex that <text> is, capitals lowered and the space at either end dropped; null when it is none (it cannot be sent)
+export function typed_hex(text: string): string | null {
+    const hex = text.trim().toLowerCase()
+    if (!is_hex(hex)) return null
+    return hex
+}
+
+// the alpha of <hex> as the slider shows it, 0 to 100: 100 when it has no alpha byte
+export function alpha_percent(hex: string): number {
+    if (hex.length !== 9) return 100
+    return Math.round(parseInt(hex.slice(7), 16) / 255 * 100)
+}
+
+// the six digits of <hex> with the alpha byte of <percent> (0 to 100): none at 100. The only color math of the page
+export function with_alpha(hex: string, percent: number): string {
+    const base = hex.slice(0, 7)
+    if (percent >= 100) return base
+    const byte = Math.round(Math.max(0, percent) * 255 / 100)
+    return base + byte.toString(16).padStart(2, "0")
 }

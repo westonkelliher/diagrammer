@@ -10,7 +10,7 @@ import type { Vsj, DgElement, DiagramFileInfo } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, NEW_ID } from "./gesture.ts"
+import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, alpha_percent, NEW_ID } from "./gesture.ts"
 import { descriptions } from "./commands.ts"
 
 function part(id: string): HTMLElement {
@@ -123,6 +123,7 @@ function draw_strip(vsj: Vsj) {
 }
 
 // -- sidebar -- //
+// the keys 1 to 9 and 0 take the first ten swatches: only those carry a key cap
 function draw_palette(vsj: Vsj) {
     let html = ""
     for (let i = 0; i < vsj.palette.colors.length; i++) {
@@ -132,10 +133,14 @@ function draw_palette(vsj: Vsj) {
         let key = ""
         if (i < 10) key = badge(`color-${i + 1}`, true)
         // an element's color is document data: it is the one place a color is written into the markup
-        html += `<button class="${cls}" style="--c:${esc(color)}" data-color="${i}" title="${esc(color)}">${key}</button>`
+        html += `<button class="${cls}" style="--c:${esc(color)}" data-color="${i}" title="${esc(color)} · double-click to edit">${key}</button>`
     }
+    // the palette is edited here: a new color after the last swatch, a double click on a swatch for that one
+    html += `<button class="swatch-add" data-cmd="add-color" title="add a color">${ICON_PLUS}${badge("add-color", true)}</button>`
     set_html(part("palette"), html)
 }
+
+const ICON_PLUS = `<svg viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
 
 const TOOL_ICONS: [string, string][] = [
     ["move", `<path d="M6 3l13 8-6 1.5L10 19z" fill="currentColor"/>`],
@@ -159,20 +164,42 @@ function draw_tools(vsj: Vsj) {
 // what the application lays over the diagram: an outline round the box an end that is being placed would land
 // on, a dashed box round each selected element, the handles of one selected box or line (the handle of an end
 // that is on a box is filled: class on), the marquee. <elements> are the shown ones, so all of it follows a drag.
-// With Shift held a line shows only the handles of its two ends: a drag of one takes the whole line (swing_line)
+// the tag of a box a selected line is on ("from", "to"): its text size and its height, in page units
+const TAG_SIZE = 18
+const TAG_H = 26
+
+// With Shift held a line shows only the handles of its two ends: a drag of one takes the whole line (swing_line).
+// While one line has its handles, the box each of its ends is on is outlined the same way and tagged "from" / "to"
+// (from the shown line's from_box and to_box: during a drag of an end that is the box it would land on)
 function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
     let out = ""
-    const landing = landing_boxes(vsj, gui)
-    for (const el of elements) {
-        if (el.type !== "box" || !landing.includes(el.id)) continue
-        const pad = el.width / 2 + 5
-        out += `<rect class="link-target" data-id="${el.id}" x="${el.x - pad}" y="${el.y - pad}" width="${el.w + pad * 2}" height="${el.h + pad * 2}" rx="${el.radius + pad}"/>`
-    }
     const selected: DgElement[] = []
     for (const el of elements) {
         if (!vsj.canvas.selected.includes(el.id)) continue
         if (gui.typing !== null && gui.typing.id === el.id) continue   // the editor has its own outline
         selected.push(el)
+    }
+    const with_handles = selected.length === 1 && vsj.canvas.selected.length === 1 && vsj.tools.tool === "move" && gui.grab === null && gui.typing === null
+    // the boxes to outline, each once, and the tag of each ("": none)
+    const outlined = new Map<number, string>()
+    for (const id of landing_boxes(vsj, gui)) outlined.set(id, "")
+    if (with_handles && selected[0].type === "line") {
+        for (const link of link_tags(selected[0])) outlined.set(link.id, link.tag)
+    }
+    for (const el of elements) {
+        if (el.type !== "box") continue
+        const tag = outlined.get(el.id)
+        if (tag === undefined) continue
+        const pad = el.width / 2 + 5
+        out += `<rect class="link-target" data-id="${el.id}" x="${el.x - pad}" y="${el.y - pad}" width="${el.w + pad * 2}" height="${el.h + pad * 2}" rx="${el.radius + pad}"/>`
+        if (tag === "") continue
+        // a small tag above the outline's top left corner; under its bottom left one when the box is at the top of the page
+        const w = Math.round(val_of(Shapes.text_block({ text: tag, size: TAG_SIZE, bold: true })).w) + 16
+        const x = el.x - pad
+        let y = el.y - pad - TAG_H - 4
+        if (y < 2) y = el.y + el.h + pad + 4
+        out += `<g class="link-tag" data-id="${el.id}"><rect x="${x}" y="${y}" width="${w}" height="${TAG_H}" rx="6"/>`
+            + `<text x="${x + 8}" y="${y + TAG_H - 7.5}" font-size="${TAG_SIZE}">${esc(tag)}</text></g>`
     }
     for (const el of selected) {
         const b = val_of(Shapes.bbox({ element: el }))
@@ -188,7 +215,7 @@ function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
             }
         }
     }
-    if (selected.length === 1 && vsj.canvas.selected.length === 1 && vsj.tools.tool === "move" && gui.grab === null && gui.typing === null) {
+    if (with_handles) {
         const el = selected[0]
         if (el.type === "line") {
             // shift: only the ends can be taken (a control point that is being dragged already stays)
@@ -280,10 +307,11 @@ function draw_text_editor(vsj: Vsj, gui: GuiState) {
 }
 
 // -- dialogs -- //
-function dialog_buttons(confirm: string, danger: boolean): string {
+// <left>: what stands apart from the two, on the left (the color dialog's Remove)
+function dialog_buttons(confirm: string, danger: boolean, left: string = ""): string {
     let cls = "btn btn-primary btn-small"
     if (danger) cls = "btn btn-danger btn-small"
-    return `<div class="dialog-buttons"><button class="btn btn-secondary btn-small" data-cmd="dlg-cancel">Cancel ${badge("dlg-cancel", false)}</button>`
+    return `<div class="dialog-buttons">${left}<button class="btn btn-secondary btn-small" data-cmd="dlg-cancel">Cancel ${badge("dlg-cancel", false)}</button>`
         + `<button class="${cls}" data-cmd="dlg-confirm">${confirm} ${badge("dlg-confirm", false)}</button></div>`
 }
 
@@ -314,6 +342,22 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
         else if (vsj.diagrams.dir !== "") base = `<span class="mono">${esc(vsj.diagrams.dir)}</span>`
         shell = `<span class="label">file the line points at</span><input id="dialog-input" class="input" placeholder="no file" spellcheck="false">`
             + `<span class="hint">a path: absolute, from ~, or from ${base}. Left empty: no file</span>` + dialog_buttons("Set", false)
+    } else if (dialog.kind === "color") {
+        // a new color (index null), or the palette's swatch <index>: that one can also be removed, unless it is the only color
+        let title = "add color"
+        let confirm = "Add"
+        let remove = ""
+        if (dialog.index !== null) {
+            title = `edit color ${dialog.index + 1}`
+            confirm = "Set"
+            if (vsj.palette.colors.length > 1) remove = `<button id="color-remove" class="btn btn-danger btn-small" data-cmd="dlg-remove" title="take this color out of the palette">Remove</button><span class="spacer"></span>`
+        }
+        shell = `<span class="label">${title}</span>`
+            + `<div class="color-row"><span id="color-preview" class="swatch color-preview"></span>`
+            + `<input id="dialog-input" class="input" placeholder="#rrggbb" spellcheck="false">`
+            + `<input id="color-well" class="color-well" type="color" title="pick the color"></div>`
+            + `<label class="color-alpha"><span class="label">alpha</span><input id="color-alpha" type="range" min="0" max="100" step="1"><span id="color-alpha-value" class="mono"></span></label>`
+            + `<span id="dialog-hint" class="hint"></span>` + dialog_buttons(confirm, false, remove)
     } else {
         let what = "open another diagram"
         if (dialog.then === "new") what = "start a new diagram"
@@ -325,7 +369,7 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     const input = document.getElementById("dialog-input") as HTMLInputElement | null
     if (input !== null) {
         let value = dialog.filter
-        if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file") value = dialog.name
+        if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file" || dialog.kind === "color") value = dialog.name
         if (input.value !== value) input.value = value
         if (rebuilt) {
             input.focus()
@@ -339,6 +383,31 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
         if (vsj.diagrams.files.some(f => f.name === name) && name !== vsj.file.name) hint = `replaces ${name}.json in ${vsj.diagrams.dir}`
         set_html(part("dialog-hint"), esc(hint))
     }
+    // what cannot be sent is said, and the button shows it
+    let box_cls = "panel dialog"
+    if (dialog.kind === "color") {
+        // the text is the value: the preview (over the checker, so alpha shows), the color well and the slider show it
+        const hex = typed_hex(dialog.name)
+        const preview = part("color-preview")
+        const well = part("color-well") as HTMLInputElement
+        const slider = part("color-alpha") as HTMLInputElement
+        let hint = "what is drawn keeps its color: a swatch is for what is drawn next"
+        if (dialog.index === null) hint = "it goes last in the palette, and is the color in hand"
+        if (hex === null) {
+            box_cls += " invalid"
+            hint = "not a color yet: #rrggbb, or #rrggbbaa with alpha"
+            if (preview.style.getPropertyValue("--c") !== "transparent") preview.style.setProperty("--c", "transparent")
+        } else {
+            // a color is document data: written into the markup as a swatch's is
+            if (preview.style.getPropertyValue("--c") !== hex) preview.style.setProperty("--c", hex)
+            if (well.value !== hex.slice(0, 7)) well.value = hex.slice(0, 7)
+            const percent = String(alpha_percent(hex))
+            if (slider.value !== percent) slider.value = percent
+        }
+        set_html(part("color-alpha-value"), `${esc(slider.value)}%`)
+        set_html(part("dialog-hint"), esc(hint))
+    }
+    if (box.className !== box_cls) box.className = box_cls
     if (dialog.kind === "open") {
         const files = dialog_files(vsj, dialog)
         let rows = ""
@@ -400,27 +469,55 @@ function draw_keybinds(gui: GuiState) {
     if (pane.hidden) pane.hidden = false
 }
 
-function draw_status(vsj: Vsj, gui: GuiState) {
-    const context = get_context() ?? ""
-    let hint = ""
+// a key of the hint: the key cap of <command> as the page's badges show it, then a plain verb; "" when no key fires it here
+function keyed(command: string, verb: string): string {
+    const cap = badge(command, false)
+    if (cap === "") return ""
+    return `${cap} ${esc(verb)}`
+}
+
+// the key hint: the keys of what is selected or going on, so they are not forgotten (specs/gui.ts, move_selection).
+// One place, the first thing after the context chip
+function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
     if (context === "grab") {
         let axis = ""
         if (gui.grab !== null && gui.grab.axis !== null) axis = ` (${gui.grab.axis} axis)`
-        hint = esc(`grab${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
+        return esc(`grab${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
     } else if (context === "text-edit") {
-        hint = "RET done · S-RET new line · ESC done"
+        return "RET done · S-RET new line · ESC done"
+    } else if (context === "dialog") {
+        return ""
     } else if (gui.box_select_next) {
-        hint = "drag to box-select"
-    } else if (context === "line") {
-        // one line is selected: the key that is held, not pressed (so no button can carry its badge), then the line's own keys
-        const line = selected_line(vsj)
+        return "drag to box-select"
+    }
+    if (vsj.tools.tool !== "move" || vsj.canvas.selected.length === 0) return ""
+    const keys: string[] = []
+    if (context === "line") {
+        // Shift is held, not pressed, so no button can carry its cap: it is lit while it is down
+        let shift_cls = "badge"
+        if (gui.shift) shift_cls += " on"
+        const swing = `<span class="${shift_cls}">Shift</span> swing: drag an end`
         if (gui.shift) {
-            hint = `<span class="badge on">Shift</span> whole line: drag an end`
+            keys.push(swing, keyed("straighten-line", "straighten"))
         } else {
-            hint = `<span class="badge">Shift</span> whole line · ${badge("edit-label", false)} label · ${badge("edit-file", false)} file`
-            if (line !== null && line.file !== null) hint += ` · ${badge("open-file", false)} open`
+            const line = selected_line(vsj)
+            keys.push(keyed("grab", "move"), keyed("delete", "delete"), keyed("edit-label", "edit label"), keyed("edit-file", "set file"))
+            if (line !== null && line.file !== null) keys.push(keyed("open-file", "open file"))
+            keys.push(keyed("straighten-line", "straighten"), swing)
+        }
+    } else {
+        keys.push(keyed("grab", "move"), keyed("delete", "delete"))
+        if (vsj.canvas.selected.length === 1) {
+            const el = vsj.canvas.elements[vsj.canvas.selected[0]]
+            if (el !== undefined && el.type === "text") keys.push(keyed("edit-text", "edit text"))
         }
     }
+    return keys.filter(k => k !== "").join(` <span class="sep">·</span> `)
+}
+
+// the status bar: the key context, the key hint, then tool, count selected, last key. Narrow, the hint gives way last
+function draw_status(vsj: Vsj, gui: GuiState) {
+    const context = get_context() ?? ""
     let key = "(no input)"
     if (gui.last_key !== null) {
         let command = `<span class="chip na">NA</span>`
@@ -428,11 +525,12 @@ function draw_status(vsj: Vsj, gui: GuiState) {
         key = `<span class="badge">${esc(chord_text(gui.last_key.combo))}</span> → ${command}`
     }
     let html = `<span id="status-context" class="chip ctx-${esc(context)}">${esc(context)}</span>`
-    html += `<span id="status-tool">tool: ${esc(vsj.tools.tool)}</span>`
-    html += `<span id="status-selected">${vsj.canvas.selected.length} selected</span>`
-    html += `<span id="status-key">${key}</span>`
-    html += `<span class="spacer"></span><span id="status-hint">${hint}</span>`
-    html += `<span>${badge("molten-toggle-pane", false)} keybinds</span>`
+    html += `<span id="status-hint">${key_hint(vsj, gui, context)}</span>`
+    html += `<span id="status-tool" class="status-rest">tool: ${esc(vsj.tools.tool)}</span>`
+    html += `<span id="status-selected" class="status-rest">${vsj.canvas.selected.length} selected</span>`
+    html += `<span id="status-key" class="status-rest">${key}</span>`
+    html += `<span class="spacer"></span>`
+    html += `<span class="status-rest">${badge("molten-toggle-pane", false)} keybinds</span>`
     set_html(part("status"), html)
 }
 

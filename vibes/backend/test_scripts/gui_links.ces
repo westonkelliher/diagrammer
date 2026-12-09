@@ -50,10 +50,10 @@ Gui.undo
 Gui.get_full_vsj
 > {"canvas": {"order": [1, 2, 3], "elements": {"3": {"from_box": 1, "to_box": 2}}, "selected": [1]}}
 
-# a box drawn under a free end takes it, in the one step of the box
+# a box drawn with its border in reach of a free end (its left side 10 from it) takes it, in the one step of the box
 Gui.set_line_point {"id": 3, "point": "p3", "x": 900, "y": 500}
 Gui.take_tool {"tool": "box"}
-Gui.add_box {"x": 850, "y": 450, "w": 100, "h": 100}
+Gui.add_box {"x": 890, "y": 450, "w": 100, "h": 100}
 Gui.get_full_vsj
 > {"canvas": {"order": [1, 2, 3, 4], "elements": {"3": {"from_box": 1, "to_box": 4}}, "selected": [4]}, "history": {"undo_label": "add box"}}
 Gui.undo

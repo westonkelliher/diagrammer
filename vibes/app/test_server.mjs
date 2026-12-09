@@ -1,7 +1,7 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. The routes of server.ts without a browser: a server of its own on a free port, a
 // scratch diagrams directory (a temp dir with a copy of the v1 fixture), its session log in the temp dir too.
-// Checks the health route, the page's files, every one of the 29 events, what is refused, the files written and
+// Checks the health route, the page's files, every one of the 33 events, what is refused, the files written and
 // read, pictures exported and a line's file opened (chrome and the terminal are the stubs of e2e/stubs: no browser
 // and no window is started), and that the session log replays under ceb. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node test_server.mjs
@@ -289,6 +289,44 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     same("a file saved with two colors opens with two", ["#000000", "#ffffff"], (await vsj()).palette.colors)
     const listed = op_at((await event("list_diagrams")).body.ok, "/diagrams/files").value
     same("list_diagrams: exports/ is not a diagram", ["egstagram", "first", "notes", "pointed", "two"], listed.map(f => f.name).sort())
+}
+
+// ---- the follow-up: a line made straight, the palette changed, an end on the nearest border
+{
+    await event("new_diagram")
+    await event("add_box", { x: 200, y: 200, w: 400, h: 300 })
+    await event("add_line", { p0: { x: 900, y: 350 }, p3: { x: 620, y: 350 } })
+    await event("add_line", { p0: { x: 900, y: 450 }, p3: { x: 400, y: 350 } })
+    const els = (await vsj()).canvas.elements
+    same("add_line: an end 20px outside a box is on it, an end in the middle of it is free", [1, null], [els[2].to_box, els[3].to_box])
+    await event("set_line_point", { id: 2, point: "c1", x: 800, y: 200 })
+    const straightened = await event("straighten_line", { id: 2 })
+    const line = (await vsj()).canvas.elements[2]
+    same("straighten_line: the control points of a line just drawn, the ends and the box kept, one step", [200, { x: 806.7, y: 350 }, { x: 713.3, y: 350 }, { x: 620, y: 350 }, 1, "straighten line"],
+        [straightened.status, line.c1, line.c2, line.p3, line.to_box, (await vsj()).history.undo_label])
+    const again = await event("straighten_line", { id: 2 })
+    same("straighten_line of a straight line: answered, nothing to patch", [200, []], [again.status, again.body.ok])
+    const not_a_line = await event("straighten_line", { id: 1 })
+    same("straighten_line of a box: 500 and { err }", [500, true], [not_a_line.status, typeof not_a_line.body.err === "string"])
+
+    const added = await event("add_color", { hex: "#ff8800" })
+    same("add_color: last in the palette and in hand, one step", [200, 11, "#ff8800", "#ff8800", "add color"],
+        [added.status, (await vsj()).palette.colors.length, (await vsj()).palette.colors[10], (await vsj()).palette.current, (await vsj()).history.undo_label])
+    const changed = await event("change_color", { index: 10, hex: "#11223380" })
+    same("change_color: the swatch and the color in hand", [200, "#11223380", "#11223380", "change color"],
+        [changed.status, (await vsj()).palette.colors[10], (await vsj()).palette.current, (await vsj()).history.undo_label])
+    const removed = await event("remove_color", { index: 10 })
+    same("remove_color: gone, the first color in hand", [200, 10, "#000000", "remove color"],
+        [removed.status, (await vsj()).palette.colors.length, (await vsj()).palette.current, (await vsj()).history.undo_label])
+    const bad_hex = await event("add_color", { hex: "#FF8800" })
+    const bad_index = await event("change_color", { index: 10, hex: "#ff8800" })
+    same("what is no Hex, and a swatch that is not there: 500 and { err }", [500, 500, 10], [bad_hex.status, bad_index.status, (await vsj()).palette.colors.length])
+    fs.copyFileSync(path.join(BACKEND, "fixtures", "empty_v2.json"), path.join(dir, "two.json"))
+    await event("load_diagram", { name: "two" })
+    await event("remove_color", { index: 0 })
+    const only = await event("remove_color", { index: 0 })
+    same("remove_color of the only color: told, not removed", [200, "the palette needs at least one color", ["#ffffff"]],
+        [only.status, op_at(only.body.ok, "/notif/text").value, (await vsj()).palette.colors])
 }
 
 // ---- the session log

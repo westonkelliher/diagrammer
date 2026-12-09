@@ -14,7 +14,7 @@ export type LineEnd = "p0" | "p3";   // p0 is the end from_box is about, p3 the 
 export type BoxChange = { id: ElementId, before: Rect, after: Rect };   // one box moved or resized
 
 // -- helpers (pure) -- //
-const REACH = 12   // a box holds an end up to this far outside its rect
+const REACH = 24   // an end is on a box when the box's border is no further from it than this, inside or outside
 
 function is_line(x: unknown): x is Line {
     return isObj(x) && x.type === "line" && element_problem(x) === null
@@ -44,13 +44,31 @@ function is_changes(x: unknown): x is BoxChange[] {
     return true
 }
 
-// the id of the last of <boxes> whose rect, grown by REACH on every side, holds <point>; null when none does
-function topmost_at(point: Point, boxes: Box[]): ElementId | null {
+// how far <point> is from the border of <box>: the outline of its rect (its rounded corners and the
+// width of its stroke are not counted). Outside the rect: the straight distance to it. Inside it or on
+// its outline: the smallest of the distances to its four sides
+function border_distance(point: Point, box: Box): number {
+    const left = point.x - box.x
+    const right = box.x + box.w - point.x
+    const top = point.y - box.y
+    const bottom = box.y + box.h - point.y
+    if (left >= 0 && right >= 0 && top >= 0 && bottom >= 0) return Math.min(left, right, top, bottom)
+    const dx = Math.max(-left, 0, -right)
+    const dy = Math.max(-top, 0, -bottom)
+    return Math.sqrt(dx * dx + dy * dy)
+}
+
+// the id of the box of <boxes> whose border is nearest to <point>, within REACH (REACH itself is in
+// reach); of equally near ones the last (the topmost). null when no border is within REACH
+function nearest_at(point: Point, boxes: Box[]): ElementId | null {
     let found: ElementId | null = null
+    let best = REACH
     for (const box of boxes) {
-        const in_x = point.x >= box.x - REACH && point.x <= box.x + box.w + REACH
-        const in_y = point.y >= box.y - REACH && point.y <= box.y + box.h + REACH
-        if (in_x && in_y) found = box.id
+        const d = border_distance(point, box)
+        if (d <= best) {
+            best = d
+            found = box.id
+        }
     }
     return found
 }
@@ -101,9 +119,10 @@ export const _module: _interface = {
     box_at(args: { point: Point, boxes: Box[] }): YldResult<ElementId | null> {
         if (!isObj(args) || !isPoint(args.point)) return err("box_at: point must be { x, y }")
         if (!is_boxes(args.boxes)) return err("box_at: boxes must be a list of whole boxes")
-        return ok(topmost_at(args.point, args.boxes))
+        return ok(nearest_at(args.point, args.boxes))
     },
-    /* .returns: the id of the last of <boxes> (they come in the order added, the topmost last) whose rect, grown by 12px on every side, holds <point>; a point on the edge of the grown rect is held. null when none does */
+    /* .returns: the id of the box of <boxes> whose border is nearest to <point>, when that is no further than 24px; of boxes whose borders are equally near, the last of <boxes> (they come in the order added, the topmost last). null when no border is within 24px */
+    /* .details: the border is the outline of the box's rect (x, y, w, h): its rounded corners and the width of its stroke are not counted. The distance from <point> to it: for a point outside the rect, the straight distance to the rect, sqrt(dx x dx + dy x dy), where dx is how far the point is left of the rect's left side or right of its right side (0 between them) and dy the same for top and bottom; for a point inside the rect or on its outline, the smallest of its distances to the four sides. So 10px inside and 10px outside are both 10, a point on the outline is 0, and the middle of a 200 x 100 box is 50 from its border: out of reach. A distance of exactly 24 is in reach. A box of no size is a point, and its border that point */
 
     linked(args: { line: Line, afresh: LineEnd[], boxes: Box[] }): YldResult<Line> {
         if (!isObj(args) || !is_line(args.line)) return err("linked: line must be a whole line")
@@ -112,8 +131,8 @@ export const _module: _interface = {
         const boxes = args.boxes
         const there = (id: ElementId | null): boolean => boxes.some(box => box.id === id)
         const line = copy(args.line)
-        if (args.afresh.includes("p0") || !there(line.from_box)) line.from_box = topmost_at(line.p0, boxes)
-        if (args.afresh.includes("p3") || !there(line.to_box)) line.to_box = topmost_at(line.p3, boxes)
+        if (args.afresh.includes("p0") || !there(line.from_box)) line.from_box = nearest_at(line.p0, boxes)
+        if (args.afresh.includes("p3") || !there(line.to_box)) line.to_box = nearest_at(line.p3, boxes)
         return ok(line)
     },
     /* .returns: <line> with from_box and to_box as they are among <boxes>, which are all the boxes of its snapshot. An end is looked up (from_box = box_at(p0), to_box = box_at(p3)) when it is one of <afresh>, when it is free, or when its box is not one of <boxes>; any other end stays on its box. Nothing else of the line changes */
@@ -145,7 +164,7 @@ export const _module: _interface = {
         return ok(out)
     },
     /* .returns: <lines>, in their order, with each end that is on the box of one of <changes> put where it follows that box to, and its control point shifted by as much (p0 takes c1 along, p3 takes c2, as Shapes.with_point does). No from_box or to_box changes, and a line with no end on a changed box is as it was. Where an end follows to, x and y each on their own, here for x: when the box is as wide as it was, the end shifts as the box's left edge did (so a box that moved takes its ends by the same move); otherwise an end left of the box keeps its distance from the left edge, an end right of it keeps its distance from the right edge, and an end between the two keeps its place in proportion, after.x + (x - before.x) x after.w / before.w, or goes to the left edge when the box had no width. Then every coordinate of an end on a changed box is rounded to one decimal (Math.round(v x 10) / 10, as Shapes.simplified rounds a stroke), and its control point is shifted by what the end moved after the rounding, and rounded the same way */
-    /* .details: so an end on the box's edge stays on the edge, an end 12px outside stays 12px outside, and no end that was held by the grown rect leaves it (each to within the rounding, 0.05px) */
+    /* .details: so an end on the box's border stays on the border, and an end outside the box stays as far from its border as it was (each to within the rounding, 0.05px): neither leaves the reach. An end inside the box keeps its place in proportion: a box that grows can leave it further inside than the reach (an end 20 inside a side is 40 inside when the box is twice the size). It is on its box all the same: an end on a box is not looked up again (linked) */
     /* .details: the rounding keeps long fractions out of the file: a third of a box's width is 163.3, not 163.33333333333331. An end on a changed box is rounded also where it did not move (a v1 file has long fractions everywhere); a line with no end on a changed box is not touched */
 
 }

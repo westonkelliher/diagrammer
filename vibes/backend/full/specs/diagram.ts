@@ -44,8 +44,8 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
-/* @expose Doc.fields Doc.can_delete_snapshot Doc.can_remove_color */   // +inc1
-/* @expose Doc.prop_fits */   // +inc3
+/* @expose Doc.fields Doc.can_delete_snapshot */   // +inc1
+/* @expose Doc.prop_fits Doc.can_remove_color */   // +inc3
 /* @expose Doc.can_connect */   // +inc4
 
 /*** protos ***/
@@ -154,7 +154,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** +inc1 (dropped): labels moved, copies, palette, snapshot rename and delete, recovery **/
+    /** +inc1 (dropped): labels moved, copies, snapshot rename and delete, recovery (the palette's steps were here: they are +inc3's now) **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: Doc.move_label; recorded as "move label" */
@@ -177,18 +177,6 @@ interface _interface {
     /* .effect: Doc.delete_snapshot; when it was the one shown, nothing is selected; recorded as "delete snapshot" */
     /* .errors: what Doc.delete_snapshot refuses */
 
-    add_color(hex: Hex);
-    /* .effect: Doc.add_color; recorded as "add color" */
-    /* .errors: what Doc.add_color refuses */
-
-    change_color(index: number, hex: Hex);
-    /* .effect: Doc.change_color; recorded as "change color" */
-    /* .errors: what Doc.change_color refuses */
-
-    remove_color(index: number);
-    /* .effect: Doc.remove_color; recorded as "remove color" */
-    /* .errors: what Doc.remove_color refuses */
-
     elements_by_id(ids: ElementId[]): Element[];
     /* .returns: copies of the elements <ids> of the current snapshot, in the order added: what a copy puts on the clipboard */
     /* .errors: one of <ids> is not in the current snapshot */
@@ -200,7 +188,7 @@ interface _interface {
     /* .effect: as load_diagram of the diagram inside the recovery file, but path and dirty become the file's: unsaved work is back as it was, without its history */
     /* .errors: what the fixture helper refuses; the file is not a recovery file holding a diagram */
 
-    /** +inc3: properties, a whole line dragged by one end, export **/
+    /** +inc3: properties, a whole line dragged by one end, a line made straight, the palette changed, export **/
 
     set_prop(ids: ElementId[], prop: PropName, value: PropValue);
     /* .effect: Doc.set_prop; recorded as "set <prop>" ("set label", "set file"). The selection stays as it was. When every one of the elements already had that value nothing changed, and nothing is recorded */
@@ -210,6 +198,23 @@ interface _interface {
     swing_line(id: ElementId, end: "p0" | "p3", to: Point);
     /* .effect: Doc.swing_line; recorded as "swing line": one step, whatever of the line changed. The selection stays as it was. A line that came out as it was (Shapes.swung: <to> on its other end) is no step */
     /* .errors: what Doc.swing_line refuses */
+
+    straighten_line(id: ElementId);
+    /* .effect: Doc.straighten_line; recorded as "straighten line": one step. The selection stays as it was. A line that was straight already (it came out as it was) is no step: nothing is recorded, and the diagram is no dirtier */
+    /* .errors: what Doc.straighten_line refuses */
+
+    add_color(hex: Hex);
+    /* .effect: Doc.add_color; recorded as "add color". The selection stays as it was */
+    /* .details: the palette is part of the document (it is in the file, and in every Step): a change of it is one step, takes a new revision (the diagram is dirty) and is undone like any other. It was +inc1's; pulled in 09-Dec with change_color and remove_color */
+    /* .errors: what Doc.add_color refuses */
+
+    change_color(index: number, hex: Hex);
+    /* .effect: Doc.change_color; recorded as "change color". The selection stays as it was. A color changed to what it was is no step: nothing is recorded */
+    /* .errors: what Doc.change_color refuses */
+
+    remove_color(index: number);
+    /* .effect: Doc.remove_color; recorded as "remove color". The selection stays as it was */
+    /* .errors: what Doc.remove_color refuses */
 
     export_svg(snapshot: SnapshotId, paper: Hex): string;
     /* .returns: the picture of the snapshot <snapshot> as a whole SVG document, for a file: Render.document_svg of its elements, the size of the page (Doc.page), on <paper> */

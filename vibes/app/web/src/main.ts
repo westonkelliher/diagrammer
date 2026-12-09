@@ -9,7 +9,7 @@ import { apply_patch } from "./patch.ts"
 import { draw, dialog_files } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line } from "./gesture.ts"
+import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line, typed_hex, alpha_percent, with_alpha } from "./gesture.ts"
 import { default_bindings } from "./commands.ts"
 import { TEXT_SIZE } from "./backend.ts"
 import type { Vsj, JsonPatch, ElementId, Point, Line } from "./backend.ts"
@@ -431,7 +431,7 @@ function on_pointer_up(e: PointerEvent) {
 
 // -- dialogs -- //
 function new_dialog(kind: Dialog["kind"]): Dialog {
-    return { kind, filter: "", cursor: 0, name: "", then: null, id: null, sent: false }
+    return { kind, filter: "", cursor: 0, name: "", then: null, id: null, index: null, sent: false }
 }
 
 // the dialog of one field for a line's label or the file it points at, filled with what the line has
@@ -443,6 +443,26 @@ function open_line_dialog(kind: "label" | "file", line: Line) {
     else if (line.file !== null) dialog.name = line.file
     gui.dialog = dialog
     refresh()
+}
+
+// the color dialog: for a new color (index null; it starts from the color in hand) or for the palette's swatch <index>
+function open_color_dialog(index: number | null) {
+    if (vsj === null) return
+    const dialog = new_dialog("color")
+    dialog.index = index
+    if (index === null) dialog.name = vsj.palette.current
+    else if (index < vsj.palette.colors.length) dialog.name = vsj.palette.colors[index]
+    else return
+    gui.dialog = dialog
+    refresh()
+}
+
+// the Remove button of the color dialog of a swatch: the swatch leaves the palette (what is drawn keeps its color)
+function remove_dialog_color() {
+    const dialog = gui.dialog
+    if (vsj === null || dialog === null || dialog.sent || dialog.kind !== "color" || dialog.index === null) return
+    dialog.sent = true
+    fire("remove_color", { index: dialog.index }, () => { if (gui.dialog === dialog) gui.dialog = null })
 }
 
 // the files are listed first, so the dialog opens on what is there now
@@ -489,6 +509,13 @@ function confirm_dialog() {
     } else if (dialog.kind === "file") {
         dialog.sent = true
         fire("set_file", { id: dialog.id, path: dialog.name }, close)
+    } else if (dialog.kind === "color") {
+        // what is no Hex cannot be sent: the dialog says so and stays
+        const hex = typed_hex(dialog.name)
+        if (hex === null) return
+        dialog.sent = true
+        if (dialog.index === null) fire("add_color", { hex }, close)
+        else fire("change_color", { index: dialog.index, hex }, close)
     } else {
         // the unsaved work is given up
         if (dialog.then === "new") {
@@ -567,14 +594,35 @@ async function export_picture(format: "png" | "svg") {
     fire("export", { format, paper }, null)
 }
 
-// the keys of one selected line: its label, the file it points at, opening that file
-function line_command(command: "edit-label" | "edit-file" | "open-file") {
+// the keys of one selected line: its label, the file it points at, opening that file, making it straight
+function line_command(command: "edit-label" | "edit-file" | "open-file" | "straighten-line") {
     if (vsj === null) return
     const line = selected_line(vsj)
     if (line === null) return
     if (command === "edit-label") open_line_dialog("label", line)
     else if (command === "edit-file") open_line_dialog("file", line)
+    else if (command === "straighten-line") fire("straighten_line", { id: line.id }, null)   // straight already: the backend records no step
     else fire("open_pointed_file", { id: line.id }, null)
+}
+
+// the palette is edited in the color dialog: a new color, or the swatch of the color in hand. It waits for what is
+// on its way first, so the color in hand is the one just taken
+async function color_command(command: "add-color" | "edit-color") {
+    settle_gestures()
+    await last_post
+    if (vsj === null || gui.dialog !== null) return
+    if (command === "add-color") {
+        open_color_dialog(null)
+        return
+    }
+    const index = vsj.palette.colors.indexOf(vsj.palette.current)
+    if (index === -1) {
+        // after an undo the color in hand can be one no swatch has
+        add_toast("the color in hand has no swatch to edit", "info")
+        refresh()
+        return
+    }
+    open_color_dialog(index)
 }
 
 function take_tool(tool: string) {
@@ -626,7 +674,9 @@ function run_command(command: string) {
     else if (command === "new-diagram") file_command("new-diagram")
     else if (command === "export-png") export_picture("png")
     else if (command === "export-svg") export_picture("svg")
-    else if (command === "edit-label" || command === "edit-file" || command === "open-file") line_command(command)
+    else if (command === "edit-label" || command === "edit-file" || command === "open-file" || command === "straighten-line") line_command(command)
+    else if (command === "add-color" || command === "edit-color") color_command(command)
+    else if (command === "dlg-remove") remove_dialog_color()
     else if (command === "toggle-theme") {
         if (gui.theme === "dark") gui.theme = "light"
         else gui.theme = "dark"
@@ -722,7 +772,18 @@ function on_click(e: MouseEvent) {
     }
     const swatch = target.closest("[data-color]")
     if (swatch !== null) {
-        pick_color(Number(swatch.getAttribute("data-color")))
+        // the first click takes the color (and the palette is drawn anew); a second one on the same swatch within
+        // 400ms is a double click: the color dialog for that swatch
+        const index = Number(swatch.getAttribute("data-color"))
+        const now = performance.now()
+        if (gui.last_swatch.index === index && now - gui.last_swatch.time < 400) {
+            gui.last_swatch = { time: 0, index: -1 }
+            settle_gestures()
+            open_color_dialog(index)
+        } else {
+            gui.last_swatch = { time: now, index }
+            pick_color(index)
+        }
         return
     }
     const snap = target.closest("[data-snap]")
@@ -745,8 +806,25 @@ function on_click(e: MouseEvent) {
 function on_dialog_input(e: Event) {
     const dialog = gui.dialog
     const input = e.target as HTMLInputElement
-    if (dialog === null || input.id !== "dialog-input") return
-    if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file") {
+    if (dialog === null) return
+    if (dialog.kind === "color" && input.id === "color-well") {
+        // the browser's color well gives the six digits; the alpha stays what it was
+        const hex = typed_hex(dialog.name)
+        let percent = 100
+        if (hex !== null) percent = alpha_percent(hex)
+        dialog.name = with_alpha(input.value.toLowerCase(), percent)
+        refresh()
+        return
+    } else if (dialog.kind === "color" && input.id === "color-alpha") {
+        // the slider gives the alpha byte (none at 100) of the color typed, or of the well's when what is typed is none
+        let base = typed_hex(dialog.name)
+        if (base === null) base = (part("color-well") as HTMLInputElement).value.toLowerCase()
+        dialog.name = with_alpha(base, Number(input.value))
+        refresh()
+        return
+    }
+    if (input.id !== "dialog-input") return
+    if (dialog.kind === "save" || dialog.kind === "label" || dialog.kind === "file" || dialog.kind === "color") {
         dialog.name = input.value
     } else if (dialog.kind === "open") {
         dialog.filter = input.value

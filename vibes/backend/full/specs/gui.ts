@@ -11,7 +11,8 @@
 /**** Gui ****/
 /* .description: the page's verbs: one mut per event the page can fire (.endpoint; the web server has a route for each and fires the rest itself), and the reads the server makes right after. It is one of the two surfaces of the diagrammer (Llm is the other); both are over Diagram. It holds what a person's session has beyond the diagram: the tool in hand and the color new elements are drawn in (the move tool and black at first), and the Vsj; the selection is Diagram's. An event names what a finished gesture did (a drag let go, a key pressed, text committed), and it calls at most one step of Diagram, so one event that changes the diagram or the selection is one undo step. The tool and the color in hand are never undone. Every event ends the same way, called "it answers" below, after its own calls (a notif included) and in this order: Vsj.show_file (Diagram.file_path, is_dirty), Vsj.show_history (Diagram.can_undo, can_redo, undo_label, redo_label), Vsj.show_snapshots (Diagram.snapshots, current_snapshot, and Diagram.snapshot_svg of each), Vsj.show_palette (Diagram.palette, state.color), Vsj.show_tool (state.tool), Vsj.show_canvas (Diagram.page, elements, selected); then pending_diff becomes Vsj.get_diff() and Vsj.settle_diff() is called. The .uses of an event lists these too. What a person can run into (a file that is no diagram, nothing to undo, a name that cannot be a file) is told with Vsj.notify and changes nothing else; an err is always a bug in the page or here. A notif's kind: "danger" when something could not be done for a reason outside the person's control or a wrong input (cannot open, not a file name, an error from outside), "done" for "saved <path>", "info" for the rest ("nothing to undo", "nothing to redo", "no file yet: save as"). The outside world (writing a file, listing the directory) is reached through external.ts by sender and receiver (fs_write: sent { path, content }, answered by saved(path, error); fs_list: sent { dir }, answered by diagrams_listed(files, error); error is null when it worked); reading a diagram is the fixture pattern: the web server puts the path and the hash of the file's content in the event. Its own state: the stashed diff, the diagrams' directory, the tool and the color in hand. */
 // +inc1: it also holds the clipboard, never undone: what was copied and the snapshot it was copied in (a paste into that same snapshot lands 20px down and right, into another one in place)
-// +inc3: five more events and two more answers of the outside world. swing_line is the end of a drag of a line's end with Shift held: the whole line stretches and swings about its other end (Shapes.swung), one undo step. export writes the snapshot shown as a picture (svg or png: external.ts writes the file and rasters the png, sender and receiver "export_picture": external.ts has a function of that name, and export is no name for one). set_label and set_file give a line a label and a file to point at: one undo step each, over Diagram.set_prop, the one thing pulled in from the dropped +inc1 (without its edit pane, the page asks in a dialog of one field). open_pointed_file opens the file a line points at in emacs (sender and receiver "open_file"). What a sender sends can be read without sending it (export_path, pointed_file), so a test pins it. Nothing new in the vsj's shape: a line of canvas.elements carries file, and file._events and canvas._events name the new events
+// +inc3: six more events and two more answers of the outside world. swing_line is the end of a drag of a line's end with Shift held: the whole line stretches and swings about its other end (Shapes.swung), one undo step. straighten_line makes a line the straight line between its two ends (Shift+S; 09-Dec, vibes/TODO_followup_attach_hotkeys.md), one undo step. export writes the snapshot shown as a picture (svg or png: external.ts writes the file and rasters the png, sender and receiver "export_picture": external.ts has a function of that name, and export is no name for one). set_label and set_file give a line a label and a file to point at: one undo step each, over Diagram.set_prop, the one thing pulled in from the dropped +inc1 (without its edit pane, the page asks in a dialog of one field). open_pointed_file opens the file a line points at in emacs (sender and receiver "open_file"). What a sender sends can be read without sending it (export_path, pointed_file), so a test pins it. Nothing new in the vsj's shape: a line of canvas.elements carries file, and file._events and canvas._events name the new events
+// +inc3: three more events, 09-Dec (vibes/TODO_followup_attach_hotkeys.md), pulled in from the dropped +inc1: add_color, change_color, remove_color change the palette, one undo step each. What the user is choosing while the color dialog is open (the hex typed so far, a slider in motion) is the page's guiState; only the color that was confirmed comes here. Nothing new in the vsj's shape: palette._events names the three
 // +inc2: no new event and nothing new in the vsj's shape. Lines know their boxes (specs/links.ts) inside the events there are: add_line and set_line_point put an end on the box it is let go on; move_selection, resize_box, add_box and delete_selection change the lines on those boxes in the same step, so the event's diff holds the box and the lines that followed it, and one undo takes both back. A line of canvas.elements carries from_box and to_box. What the page does while the gesture is still in progress (the arrows of a box being dragged, the box an end would land on) is its own, drawn with its copy of Links
 import { type Vsj, type JsonPatch, type DiagramFileInfo, type Tool } from "./vsj.js";
 import { type Point } from "./bezier.js";
@@ -29,7 +30,7 @@ var pending_diff: JsonPatch = [];
 var dir: Path = "";
 // in hand: never undone
 var tool: Tool = "move";
-var color: Hex = "#000000";   // the color new elements are drawn in: one of the palette's
+var color: Hex = "#000000";   // the color new elements are drawn in: one of the palette's when it was taken. An undo or redo that changes the palette leaves it as it is (it is never undone): it can then be a color no swatch has, until another is taken
 var clipboard: Element[] = [];   // +inc1: what was copied; [] when nothing was
 var clipboard_from: SnapshotId | null = null;   // +inc1: the snapshot it was copied in
 
@@ -132,6 +133,7 @@ interface _interface {
     /* .endpoint */
     /* .effect: shifts the selected elements by <dx>, <dy>; with nothing selected, or both 0, nothing changes. It answers */
     /* .details: the end of a drag of the selection, or of a grab (g) confirmed; a grab cancelled sends nothing */
+    /* .details: the key hint (09-Dec weston: "it is not currently clear that g is to move"; the keys are shown "so I don't forget"). The status bar has one place for the keys of what is going on, and it is the first thing in it: right after the key context chip, on the left, in the text color at 13px, in a bar 32px high (it was the last thing on the right, 11px in a bar of 26px: easy to miss). Each key is a key badge (the key as the page's badges show it, so a rebound key shows) followed by a plain verb, with " · " between. With the move tool, something selected and nothing else going on (no grab, no typing, no dialog, no box-select armed): "g move · x delete". Exactly one text selected: then "TAB edit text". Exactly one line selected (the key context line): then "TAB edit label · f set file · o open file (only when it points at one) · S-s straighten · Shift swing: drag an end". With Shift held on that line the Shift badge is lit (the class "on") and the hint is "Shift swing: drag an end · S-s straighten". Nothing selected: no hint. A grab, typing and an armed box-select show their own keys in this same place, as they did. When the bar is too narrow the hint is the last to give way: what is right of it (tool, count, last key) is cut first */
     /* .uses: Vsj.is_event_allowed Diagram.selected Diagram.move Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
     /* .errors: if the vsj does not allow the event */
 
@@ -236,7 +238,7 @@ interface _interface {
     /* .details: the present counts as saved: nothing can come between a save and its answer (external.ts writes at once and calls back inside the send) */
     /* .uses: Diagram.mark_saved Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
 
-    /** +inc1 (dropped): what else v1 could do (set_label was here: it is +inc3's now) **/
+    /** +inc1 (dropped): what else v1 could do (set_label and the palette's three events were here: they are +inc3's now) **/
 
     set_prop(prop: PropName, value: PropValue);
     /* .endpoint */
@@ -285,55 +287,22 @@ interface _interface {
     /* .effect: the selection becomes the elements that were not selected (one step, as select); it answers */
     /* .errors: if the vsj does not allow the event */
 
-    add_color(hex: Hex);
-    /* .endpoint */
-    /* .effect: <hex> goes last in the palette and is in hand (one step); it answers */
-    /* .details: the color editor confirmed; its sliders are the page's */
-    /* .errors: if the vsj does not allow the event; <hex> is not a Hex */
-
-    change_color(index: number, hex: Hex);
-    /* .endpoint */
-    /* .effect: the palette's color at <index> becomes <hex> (one step); when it was in hand, <hex> is. It answers */
-    /* .errors: if the vsj does not allow the event; no color at <index>; <hex> is not a Hex */
-
-    remove_color(index: number);
-    /* .endpoint */
-    /* .effect: takes the color at <index> out of the palette (one step); when it was in hand, the first is. The only color: only a notif. It answers */
-    /* .errors: if the vsj does not allow the event; no color at <index> */
-
-    rename_snapshot(id: SnapshotId, name: string);
-    /* .endpoint */
-    /* .effect: the snapshot <id> is named <name> (one step); an empty <name> or the name it has changes nothing. It answers */
-    /* .errors: if the vsj does not allow the event; no snapshot <id> */
-
-    delete_snapshot(id: SnapshotId);
-    /* .endpoint */
-    /* .effect: removes the snapshot <id> (one step); nothing is selected. The only snapshot: only a notif. It answers */
-    /* .errors: if the vsj does not allow the event; no snapshot <id> */
-
-    keep_recovery();
-    /* .sends fs_recovery */
-    /* .effect: asks external.ts to write Diagram.recovery_text() to "<state.dir>/.recovery.json"; the answer comes to recovery_kept. Changes no state */
-    /* .details: fired by the web server after an event that changed the diagram: what v1's autosave to localStorage was. Unsaved work survives a restart of the server */
-
-    recovery_kept(error: string | null);
-    /* .receives fs_recovery */
-    /* .effect: an <error> becomes a notif; it answers */
-
-    load_recovery(recovery_fixture: Path, hash: Sha256);
-    /* .effect: the diagram, its path and whether it is dirty become those of the recovery file (Diagram.load_recovery) */
-    /* .details: fired by the web server right after startup, when the file is there: the fixture pattern again */
-    /* .errors: what Diagram.load_recovery refuses */
-
-    /** +inc3: a whole line dragged by one end; export; a line's label and the file it points at **/
+    /** +inc3: a whole line dragged by one end; a line made straight; export; a line's label and the file it points at; the palette changed **/
 
     swing_line(id: ElementId, end: "p0" | "p3", x: number, y: number);
     /* .endpoint */
     /* .effect: <end> of the line <id> is put at <x>, <y> and the whole line stretches and swings with it about its other end, which stays (Diagram.swing_line: one undo step, "swing line"). The end is on the box it is let go on, as with set_line_point. It answers */
     /* .details: 09-Dec weston. The end of a drag of an end's handle with Shift held. The page: while exactly one line is selected and Shift is down, the two control point handles and their guide lines are not drawn (only the ends can be taken); a drag of an end's handle then shows Shapes.swung of the line as it was when the drag began, with the box the end would land on outlined and its handle filled as for any end, and lets go into this event with the place rounded to one decimal. Shift is read as the drag goes, as it is for a square box: let go of before the mouse button, the drag is a plain drag of that end again and ends in set_line_point. Shift down and the drag are the page's guiState; nothing of them comes here but this event. What else Shift does is as it was (a click on an element adds it to the selection or takes it out, a marquee adds, a box is drawn square, a click on a label that points at a file opens it): none of those is a drag of a handle */
-    /* .details: so that it is not forgotten, the status bar's hint (where the keys of a grab are shown) reads, while exactly one line is selected with the move tool and nothing else is going on, a key badge "Shift" and "whole line" (then the line's other keys, the same way: TAB label, f file, o open). With Shift down the badge is lit (the class "on", colors of the theme file) and the hint is "whole line: drag an end". No hint when nothing, something else or more than one element is selected */
+    /* .details: so that it is not forgotten, the key hint in the status bar names it while exactly one line is selected: a key badge "Shift" and "swing: drag an end", lit while Shift is down (move_selection has the whole hint: where it is and what else it names) */
     /* .uses: Vsj.is_event_allowed Diagram.swing_line Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
     /* .errors: if the vsj does not allow the event; what Diagram.swing_line refuses */
+
+    straighten_line(id: ElementId);
+    /* .endpoint */
+    /* .effect: the line <id> becomes the straight line between its two ends (Diagram.straighten_line: one undo step, "straighten line"; none when it is straight already). Its ends stay where they are, on their boxes or free, and its label and file are as they were. It answers */
+    /* .details: 09-Dec weston. S-s (Shift+S) with exactly one line selected, the key context line; the command straighten-line. No event there was can carry it: set_line_point moves one point, so two of them would be two undo steps. S-s is free: C-s and C-S-s (save, save as) are other chords, S-n is the new snapshot, and nothing else has Shift and s. The key hint names it (move_selection) */
+    /* .uses: Vsj.is_event_allowed Diagram.straighten_line Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; what Diagram.straighten_line refuses */
 
     export(format: "svg" | "png", paper: Hex);
     /* .endpoint */
@@ -385,5 +354,26 @@ interface _interface {
     /* .receives open_file */
     /* .effect: with <error> null a notif "opened <path>" (info); otherwise a notif of <error> (danger). It answers */
     /* .uses: Vsj.notify Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+
+    add_color(hex: Hex);
+    /* .endpoint */
+    /* .effect: <hex> goes last in the palette (Diagram.add_color: one undo step, "add color") and is the color in hand. It answers */
+    /* .details: 09-Dec weston: "i cant edit the palette anymore?". The color dialog confirmed for a new color: a "+" tile after the last swatch, or S-c (v1's key). The dialog starts from the color in hand. No upper size: the keys 1 to 9 and 0 take the first ten swatches, one beyond them is taken by a click, and the rail scrolls */
+    /* .uses: Vsj.is_event_allowed Diagram.add_color Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; <hex> is not a Hex */
+
+    change_color(index: number, hex: Hex);
+    /* .endpoint */
+    /* .effect: the palette's color at <index> becomes <hex> (Diagram.change_color: one undo step, "change color"; none when it is that color already). When the color that was there was the one in hand, <hex> is in hand. It answers */
+    /* .details: the color dialog confirmed for a swatch: a double click on the swatch, or M-c for the swatch of the color in hand (v1's key). What is drawn keeps its color: an element has its own copy of the color it was drawn in, so a changed swatch changes what is drawn next, not what is there */
+    /* .uses: Vsj.is_event_allowed Diagram.palette Diagram.change_color Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; no color at <index>; <hex> is not a Hex */
+
+    remove_color(index: number);
+    /* .endpoint */
+    /* .effect: takes the color at <index> out of the palette (Diagram.remove_color: one undo step, "remove color"). When it was the color in hand, the palette's first color is. The palette's only color is not removed: only a notif ("the palette needs at least one color", danger). It answers */
+    /* .details: the Remove button of the color dialog of a swatch. What was drawn in that color keeps it. The swatches after it move up, and so do their keys */
+    /* .uses: Vsj.is_event_allowed Diagram.palette Diagram.can_remove_color Vsj.notify Diagram.remove_color Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Diagram.selected Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; no color at <index> */
 
 }

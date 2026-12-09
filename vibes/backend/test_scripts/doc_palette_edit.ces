@@ -1,0 +1,88 @@
+# Doc, 09-Dec: the palette is changed with add_color, change_color, remove_color (they were the dropped +1's).
+# It is never empty, has no upper size, and no element changes with it: an element has its own copy of its color.
+
+Doc.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
+Doc.can_remove_color
+> true
+
+# add_color: the color goes last. One with alpha; one the palette has already (it may hold a color twice)
+Doc.add_color {"hex": "#ff8800"}
+Doc.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+Doc.add_color {"hex": "#11223380"}
+Doc.add_color {"hex": "#000000"}
+Doc.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#000000"]
+
+# change_color: the color at that place; the others and the order are as they were. The first and the last
+Doc.change_color {"index": 0, "hex": "#101010"}
+Doc.change_color {"index": 12, "hex": "#abcdef"}
+Doc.palette
+> ["#101010", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#abcdef"]
+
+# an element keeps the color it was drawn in when its swatch is changed, and when it is removed
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#d93a2b"}
+Doc.change_color {"index": 3, "hex": "#00aa00"}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#d93a2b", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# remove_color: those after it move up one place
+Doc.remove_color {"index": 3}
+Doc.palette
+> ["#101010", "#ffffff", "#6b7280", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#abcdef"]
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#d93a2b", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# the palette is part of the document's state, and a new snapshot leaves it alone
+Doc.new_snapshot
+Doc.get_state
+> {"palette": ["#101010", "#ffffff", "#6b7280", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#abcdef"]}
+
+# refused, and nothing changes. What is no Hex: capitals, a name, too short, a number, nothing
+Doc.add_color {"hex": "#AABBCC"}
+! *
+Doc.add_color {"hex": "red"}
+! *
+Doc.add_color {"hex": "#12345"}
+! *
+Doc.add_color {"hex": 7}
+! *
+Doc.change_color {"index": 0, "hex": "#AABBCC"}
+! *
+# no color at that place: past the end (there are 12), negative, a fraction, a string
+Doc.change_color {"index": 12, "hex": "#aabbcc"}
+! *
+Doc.change_color {"index": -1, "hex": "#aabbcc"}
+! *
+Doc.change_color {"index": 1.5, "hex": "#aabbcc"}
+! *
+Doc.change_color {"index": "0", "hex": "#aabbcc"}
+! *
+Doc.remove_color {"index": 12}
+! *
+Doc.remove_color {"index": -1}
+! *
+Doc.palette
+> ["#101010", "#ffffff", "#6b7280", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#abcdef"]
+
+# never empty: the last color cannot be removed
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.remove_color {"index": 0}
+Doc.palette
+> ["#ffffff"]
+Doc.can_remove_color
+> false
+Doc.remove_color {"index": 0}
+! *
+Doc.palette
+> ["#ffffff"]
+# it can still be changed, and another added
+Doc.change_color {"index": 0, "hex": "#fefefe"}
+Doc.add_color {"hex": "#010101"}
+Doc.palette
+> ["#fefefe", "#010101"]
+Doc.can_remove_color
+> true
+# a new diagram has the starting palette again
+Doc.reset
+Doc.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]

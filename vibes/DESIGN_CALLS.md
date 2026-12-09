@@ -5,6 +5,7 @@ author: claude
 note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Picture: design/index.html
 note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2_links.md)
 note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
+note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach rule in the lines section, and the follow-up section
 ---
 # v2 design calls
 
@@ -13,6 +14,7 @@ note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 - 4 selection is NOT kept out of undo: it is recorded with each step. 5 explicit Save plus a recovery file.
 - Render stays in the backend so Llm can export; the page has its own bundled copy (build time, no call).
 - 09-Dec: the reduction to 10 modules is approved. **+1 (v1 parity) is dropped**: "we don't need v1 parity". What below says "+1" is not planned.
+- 09-Dec, the follow-up: an end is on a box by its **border**, not by being in it, with a limit; nothing else about attaching changes. A selected line shows its from and to boxes. `g` = move must be visible. Shift+S straightens a line. Palette editing comes back.
 
 ## modules (backend/specs = the core, backend/full/specs = everything, `+incN` marks what comes later)
 - Two sibling surfaces, Gui (the page) and Llm (ce), over one Diagram; neither is named Driver.
@@ -30,10 +32,11 @@ note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 - Selecting and showing do not make the file dirty: the document has a revision; dirty = it is not the saved one.
 
 ## lines (+2; weston's: arrows follow their boxes, lines carry from_box / to_box; the rest is claude's)
-- from_box / to_box live on the line and in the file. Looking an end up: the topmost box whose rect, grown 12px, holds it (v1's rule; the smallest such box would suit a frame drawn round finished boxes better: one yld, `Links.box_at`, if weston wants it).
+- from_box / to_box live on the line and in the file. Looking an end up (`Links.box_at`, changed 09-Dec, weston's): the box whose **border is nearest**, within 24px, the same from inside and outside. Claude's: the border is the rect's outline (corner radius and stroke not counted); outside, the straight distance (so the reach is round at a corner); 24 itself is in reach; equally near: the topmost. It was v1's rule: the topmost box whose rect, grown 12px, holds it.
+- So an end deep inside a box is free, and a frame round finished boxes takes none of their arrows. A link already stored is not looked up again: a file saved before opens as saved, with its ends in the middle of boxes still on them.
 - The link is kept, not worked out again each time: an end is looked up when the user puts it somewhere (line drawn, end let go, line moved without that box). So a box put over an end that is on another box does not take it.
-- A free end never lies on a box: a box drawn, moved or resized over it takes it; the box deleted, the end is on what is still under it, or free. So what the file says is what the picture shows.
-- Following: a move shifts the end and its control point; a resize keeps its place along the edge (in proportion within the box, the same distance outside it).
+- A free end is never in reach of a box: a box drawn, moved or resized to within 24px of it takes it; the box deleted, the end is on the box it is still in reach of, or free.
+- Following: a move shifts the end and its control point; a resize keeps its place along the edge (in proportion within the box, the same distance outside it). Unchanged 09-Dec: a box that grows can leave an end inside it deeper than the reach; it stays on its box.
 - A line moved together with its box stays on it; moved without it, that end is looked up where it lands.
 - The lines that followed are part of the box's step: one undo, one revision; the label counts what was named ("move 1 element").
 - A snapshot's lines name that snapshot's boxes; a copied snapshot keeps them.
@@ -51,6 +54,17 @@ note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 - Shift, one line selected: only the end handles; a drag of one is `Shapes.swung` (turn and scale about the other end; control points rounded; label_off kept) and ends in `Gui.swing_line`, one step "swing line". Let go nearer than 1px to the other end: nothing changes. Shift is read as the drag goes, like the square box. The hint is in the status bar, where the grab's keys are.
 - A new diagram starts with ten colors (black, white, gray, red, orange, green, blue, purple, light yellow, light blue): one per color key. A file keeps its palette; a file without one still reads as black and white.
 - Coordinates the backend works out are rounded to 0.1 (`straight`, `moved`, `with_point`, `swung`, `followed`); what it is given it keeps.
+
+## follow-up (09-Dec; weston's: the five asks; the rest is claude's)
+- From / to: with one line selected, the box of each end is outlined as a landing box is, with a small "from" / "to" tag (one outline tagged "from · to" when both are on one box). The page's alone, from the vsj's from_box / to_box.
+- The key hint is one place: first in the status bar, beside the context chip, 13px in a 32px bar (it was last, 11px in 26px). Every key a badge and a plain verb: `g` move, `x` delete for any selection; then a text's or a line's own. No floating chip.
+- Shift+S: `straighten_line` in Doc, Diagram ("straighten line"; no step when straight already) and Gui. Control points are `Shapes.straight`'s; nothing is looked up. No existing event could carry it in one step. `S-s` was free (`C-s`, `C-S-s` are save, save as).
+- Palette editing, from the dropped +1: only `add_color`, `change_color`, `remove_color`, `can_remove_color`. One undo step each, dirty. Never empty, no upper size, a color may be there twice (v1's).
+- Elements keep their own copy of their color (as built): a changed or removed swatch changes what is drawn next, not what is there.
+- Color in hand: a new color is in hand; a changed swatch that was in hand stays in hand; a removed one hands over to the first. It is never undone: an undo can leave a color in hand that no swatch has.
+- Keys 1 to 9, 0 take the first ten swatches; later ones by click. A key with no swatch does nothing.
+- The color dialog: text field (alpha as the last two digits), the browser's color well, an alpha slider, Remove. No OKLCH sliders (v1's): no color math in the page. `S-c` add, `M-c` edit the one in hand (v1's keys), double click a swatch.
+- The rail shows a thin scrollbar when it overflows (it scrolled with none).
 
 ## drawing (coordinator's rulings, 09-Dec)
 - Render and a line's geometry began as a port of v1 (prototype render.js, model.js); tests pin structure, not exact strings. Since +3 the head, dashes and edge of a line are specified (above) and pinned in Shapes.

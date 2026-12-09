@@ -28,7 +28,7 @@ var pending_diff: JsonPatch = [];
 var dir: Path = "";
 // in hand: never undone
 var tool: Tool = "move";
-var color: Hex = "#000000";   // the color new elements are drawn in: one of the palette's
+var color: Hex = "#000000";   // the color new elements are drawn in: one of the palette's when it was taken. An undo or redo that changes the palette leaves it as it is (it is never undone): it can then be a color no swatch has, until another is taken
 
 // -- helpers -- //
 // pure: whether <x> is a Tool
@@ -222,6 +222,7 @@ interface _interface {
     save_as(args: { name: string }): MutResult;
     saved(args: { path: Path, error: string | null }): MutResult;
     swing_line(args: { id: ElementId, end: "p0" | "p3", x: number, y: number }): MutResult;
+    straighten_line(args: { id: ElementId }): MutResult;
     export(args: { format: "svg" | "png", paper: Hex }): MutResult;
     export_path(args: { format: "svg" | "png" }): YldResult<Path>;
     exported(args: { path: Path, error: string | null }): MutResult;
@@ -230,6 +231,9 @@ interface _interface {
     open_pointed_file(args: { id: ElementId }): MutResult;
     pointed_file(args: { id: ElementId }): YldResult<{ file: string, base: Path } | null>;
     pointed_file_opened(args: { path: Path, error: string | null }): MutResult;
+    add_color(args: { hex: Hex }): MutResult;
+    change_color(args: { index: number, hex: Hex }): MutResult;
+    remove_color(args: { index: number }): MutResult;
 }
 
 export const _muts = [
@@ -237,7 +241,8 @@ export const _muts = [
     "add_box", "add_line", "add_brush", "add_text", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
     "new_snapshot", "select_snapshot", "undo", "redo",
     "new_diagram", "load_diagram", "list_diagrams", "diagrams_listed", "save", "save_as", "saved",
-    "swing_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
+    "swing_line", "straighten_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
+    "add_color", "change_color", "remove_color",
 ];
 
 export const _module: _interface = {
@@ -423,6 +428,7 @@ export const _module: _interface = {
     /* .endpoint */
     /* .effect: shifts the selected elements by <dx>, <dy>; with nothing selected, or both 0, nothing changes. It answers */
     /* .details: the end of a drag of the selection, or of a grab (g) confirmed; a grab cancelled sends nothing */
+    /* .details: the key hint (09-Dec weston: "it is not currently clear that g is to move"; the keys are shown "so I don't forget"). The status bar has one place for the keys of what is going on, and it is the first thing in it: right after the key context chip, on the left, in the text color at 13px, in a bar 32px high (it was the last thing on the right, 11px in a bar of 26px: easy to miss). Each key is a key badge (the key as the page's badges show it, so a rebound key shows) followed by a plain verb, with " · " between. With the move tool, something selected and nothing else going on (no grab, no typing, no dialog, no box-select armed): "g move · x delete". Exactly one text selected: then "TAB edit text". Exactly one line selected (the key context line): then "TAB edit label · f set file · o open file (only when it points at one) · S-s straighten · Shift swing: drag an end". With Shift held on that line the Shift badge is lit (the class "on") and the hint is "Shift swing: drag an end · S-s straighten". Nothing selected: no hint. A grab, typing and an armed box-select show their own keys in this same place, as they did. When the bar is too narrow the hint is the last to give way: what is right of it (tool, count, last key) is cut first */
     /* .errors: if the vsj does not allow the event */
 
     resize_box(args: { id: ElementId, x: number, y: number, w: number, h: number }): MutResult {
@@ -644,7 +650,7 @@ export const _module: _interface = {
     /* .effect: with <error> null (it worked) the diagram's path is <path> and it is not dirty (Diagram.mark_saved), with a notif "saved <path>"; otherwise only a notif of <error>. It answers */
     /* .details: the present counts as saved: nothing can come between a save and its answer (external.ts writes at once and calls back inside the send) */
 
-    /** a whole line dragged by one end; export; a line's label and the file it points at **/
+    /** a whole line dragged by one end; a line made straight; export; a line's label and the file it points at; the palette changed **/
 
     swing_line(args: { id: ElementId, end: "p0" | "p3", x: number, y: number }): MutResult {
         const allowed = check_event("swing_line")
@@ -657,8 +663,21 @@ export const _module: _interface = {
     /* .endpoint */
     /* .effect: <end> of the line <id> is put at <x>, <y> and the whole line stretches and swings with it about its other end, which stays (Diagram.swing_line: one undo step, "swing line"). The end is on the box it is let go on, as with set_line_point. It answers */
     /* .details: 09-Dec weston. The end of a drag of an end's handle with Shift held. The page: while exactly one line is selected and Shift is down, the two control point handles and their guide lines are not drawn (only the ends can be taken); a drag of an end's handle then shows Shapes.swung of the line as it was when the drag began, with the box the end would land on outlined and its handle filled as for any end, and lets go into this event with the place rounded to one decimal. Shift is read as the drag goes, as it is for a square box: let go of before the mouse button, the drag is a plain drag of that end again and ends in set_line_point. Shift down and the drag are the page's guiState; nothing of them comes here but this event. What else Shift does is as it was (a click on an element adds it to the selection or takes it out, a marquee adds, a box is drawn square, a click on a label that points at a file opens it): none of those is a drag of a handle */
-    /* .details: so that it is not forgotten, the status bar's hint (where the keys of a grab are shown) reads, while exactly one line is selected with the move tool and nothing else is going on, a key badge "Shift" and "whole line" (then the line's other keys, the same way: TAB label, f file, o open). With Shift down the badge is lit (the class "on", colors of the theme file) and the hint is "whole line: drag an end". No hint when nothing, something else or more than one element is selected */
+    /* .details: so that it is not forgotten, the key hint in the status bar names it while exactly one line is selected: a key badge "Shift" and "swing: drag an end", lit while Shift is down (move_selection has the whole hint: where it is and what else it names) */
     /* .errors: if the vsj does not allow the event; what Diagram.swing_line refuses */
+
+    straighten_line(args: { id: ElementId }): MutResult {
+        const allowed = check_event("straighten_line")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("straighten_line: args must be { id }")
+        const straightened = Diagram.straighten_line({ id: args.id })
+        if (isErr(straightened)) return straightened
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the line <id> becomes the straight line between its two ends (Diagram.straighten_line: one undo step, "straighten line"; none when it is straight already). Its ends stay where they are, on their boxes or free, and its label and file are as they were. It answers */
+    /* .details: 09-Dec weston. S-s (Shift+S) with exactly one line selected, the key context line; the command straighten-line. No event there was can carry it: set_line_point moves one point, so two of them would be two undo steps. S-s is free: C-s and C-S-s (save, save as) are other chords, S-n is the new snapshot, and nothing else has Shift and s. The key hint names it (move_selection) */
+    /* .errors: if the vsj does not allow the event; what Diagram.straighten_line refuses */
 
     export(args: { format: "svg" | "png", paper: Hex }): MutResult {
         const allowed = check_event("export")
@@ -769,5 +788,64 @@ export const _module: _interface = {
     },
     /* .receives open_file */
     /* .effect: with <error> null a notif "opened <path>" (info); otherwise a notif of <error> (danger). It answers */
+
+    add_color(args: { hex: Hex }): MutResult {
+        const allowed = check_event("add_color")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("add_color: args must be { hex }")
+        const added = Diagram.add_color({ hex: args.hex })
+        if (isErr(added)) return added
+        color = args.hex
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: <hex> goes last in the palette (Diagram.add_color: one undo step, "add color") and is the color in hand. It answers */
+    /* .details: 09-Dec weston: "i cant edit the palette anymore?". The color dialog confirmed for a new color: a "+" tile after the last swatch, or S-c (v1's key). The dialog starts from the color in hand. No upper size: the keys 1 to 9 and 0 take the first ten swatches, one beyond them is taken by a click, and the rail scrolls */
+    /* .errors: if the vsj does not allow the event; <hex> is not a Hex */
+
+    change_color(args: { index: number, hex: Hex }): MutResult {
+        const allowed = check_event("change_color")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("change_color: args must be { index, hex }")
+        const colors = Diagram.palette(null)
+        if (isErr(colors)) return colors
+        if (!isCount(args.index) || args.index >= val(colors).length) return err(`change_color: no color at ${JSON.stringify(args.index)}`)
+        const was = val(colors)[args.index]
+        const changed = Diagram.change_color({ index: args.index, hex: args.hex })
+        if (isErr(changed)) return changed
+        // the color in hand follows its swatch
+        if (was === color) color = args.hex
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the palette's color at <index> becomes <hex> (Diagram.change_color: one undo step, "change color"; none when it is that color already). When the color that was there was the one in hand, <hex> is in hand. It answers */
+    /* .details: the color dialog confirmed for a swatch: a double click on the swatch, or M-c for the swatch of the color in hand (v1's key). What is drawn keeps its color: an element has its own copy of the color it was drawn in, so a changed swatch changes what is drawn next, not what is there */
+    /* .errors: if the vsj does not allow the event; no color at <index>; <hex> is not a Hex */
+
+    remove_color(args: { index: number }): MutResult {
+        const allowed = check_event("remove_color")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("remove_color: args must be { index }")
+        const colors = Diagram.palette(null)
+        if (isErr(colors)) return colors
+        if (!isCount(args.index) || args.index >= val(colors).length) return err(`remove_color: no color at ${JSON.stringify(args.index)}`)
+        const can = Diagram.can_remove_color(null)
+        if (isErr(can)) return can
+        if (!val(can)) return notify_and_answer("the palette needs at least one color", "danger")
+        const was = val(colors)[args.index]
+        const removed = Diagram.remove_color({ index: args.index })
+        if (isErr(removed)) return removed
+        // its swatch gone, the color in hand is the palette's first
+        if (was === color) {
+            const left = Diagram.palette(null)
+            if (isErr(left)) return left
+            color = val(left)[0]
+        }
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: takes the color at <index> out of the palette (Diagram.remove_color: one undo step, "remove color"). When it was the color in hand, the palette's first color is. The palette's only color is not removed: only a notif ("the palette needs at least one color", danger). It answers */
+    /* .details: the Remove button of the color dialog of a swatch. What was drawn in that color keeps it. The swatches after it move up, and so do their keys */
+    /* .errors: if the vsj does not allow the event; no color at <index> */
 
 }

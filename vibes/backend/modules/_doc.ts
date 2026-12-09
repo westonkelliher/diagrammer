@@ -184,6 +184,11 @@ interface _interface {
     set_prop(args: { ids: ElementId[], prop: PropName, value: PropValue }): MutResult;
     prop_fits(args: { prop: PropName, value: PropValue }): YldResult<boolean>;
     swing_line(args: { id: ElementId, end: "p0" | "p3", to: Point }): MutResult;
+    straighten_line(args: { id: ElementId }): MutResult;
+    add_color(args: { hex: Hex }): MutResult;
+    change_color(args: { index: number, hex: Hex }): MutResult;
+    remove_color(args: { index: number }): MutResult;
+    can_remove_color(args: null): YldResult<boolean>;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -200,7 +205,7 @@ interface _interface {
 export const _muts = [
     "add_box", "add_text", "add_line", "add_brush", "move", "resize_box", "set_line_point", "set_text", "remove",
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
-    "set_prop", "swing_line",
+    "set_prop", "swing_line", "straighten_line", "add_color", "change_color", "remove_color",
 ];
 
 export const _module: _interface = {
@@ -227,7 +232,7 @@ export const _module: _interface = {
     },
     /* .effect: adds a box of <rect> in <color>, with the next id: width draw_width, radius box_radius, no fill, not dashed. last_added becomes its id */
     /* .details: a box of no size (w or h 0) is taken, and so is a line whose ends are one point: the page does not send a press without a drag */
-    /* .details: then the lines are linked again: a free end the new box lies under is on it. An end that is on another box stays there, though the new box is on top */
+    /* .details: then the lines are linked again: a free end in reach of the new box is on it. An end that is on another box stays there, though the new box's border is nearer to it */
     /* .errors: <rect> has a negative w or h */
 
     add_text(args: { at: Point, text: string, color: Hex }): MutResult {
@@ -265,7 +270,7 @@ export const _module: _interface = {
         return OK
     },
     /* .effect: adds a straight line from <p0> to <p3> (Shapes.straight), with the next id: width draw_width, no kickback, not dashed, no label. last_added becomes its id */
-    /* .details: both its ends are looked up (Links.linked): each is on the topmost box it lies on, or free. Both may be on one box */
+    /* .details: both its ends are looked up (Links.linked): each is on the box whose border is nearest to it, within reach, or free. Both may be on one box */
     /* .details: it points at no file (file null) */
 
     add_brush(args: { points: Stroke, color: Hex }): MutResult {
@@ -324,7 +329,7 @@ export const _module: _interface = {
         return OK
     },
     /* .effect: shifts the elements <ids> by <dx>, <dy> (Shapes.moved) */
-    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again: a free end that a moved box now lies under is on it */
+    /* .details: a line that is not one of <ids> follows the boxes that are (Links.followed): an end on a moved box shifts with it, its other end stays. A line that is one of <ids> shifts as a whole: an end on a box that is also one of <ids> stays on it, and its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again: a free end that is now in reach of a moved box is on it */
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     resize_box(args: { id: ElementId, rect: Rect }): MutResult {
@@ -400,7 +405,7 @@ export const _module: _interface = {
         return OK
     },
     /* .effect: takes the elements <ids> out of the current snapshot, and of no other; their ids are never used again */
-    /* .details: then the lines are linked again: a line that was on a removed box stays where it is, and that end is on the topmost box still under it, or free */
+    /* .details: then the lines are linked again: a line that was on a removed box stays where it is, and that end is on the box it is still in reach of (the nearest border), or free */
     /* .errors: one of <ids> is not in the current snapshot; <ids> is empty */
 
     /** snapshots **/
@@ -450,7 +455,7 @@ export const _module: _interface = {
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
     /* .details: a line's file is part of being a whole line: null, or a string that is not blank */
-    /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end that lies on a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
+    /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end in reach of a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
 
     get_state(args: null): YldResult<DocState> {
         return ok({
@@ -475,10 +480,10 @@ export const _module: _interface = {
         by_snapshot = fresh
         return OK
     },
-    /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end that lies on a box is on it. An end that is on a box stays on it */
+    /* .effect: in every snapshot, every line becomes Links.linked(line, [], the boxes of that snapshot): a free end in reach of a box is on it. An end that is on a box stays on it */
     /* .details: for a document that has just come from a file (Diagram.load_diagram, after set_state): a version 1 file and a file the core wrote have every end free (specs/format.ts), so every end is looked up; a file written since has nothing to look up, and loads as it was saved. The verbs above keep the lines right themselves, in the current snapshot */
 
-    /** properties (the table is PROPS); a whole line dragged by one end **/
+    /** properties (the table is PROPS); a whole line dragged by one end; a line made straight; the palette changed **/
 
     set_prop(args: { ids: ElementId[], prop: PropName, value: PropValue }): MutResult {
         if (!isObj(args) || !isIdList(args.ids)) return err("set_prop: ids must be a list of element ids")
@@ -530,6 +535,58 @@ export const _module: _interface = {
     },
     /* .effect: the line <id> becomes Shapes.swung(line, <end>, <to>): <end> is at <to>, the other end where it was, the curve between them turned and scaled as a whole. <end> is looked up afresh where it is put, as set_line_point does (Links.linked with it): it leaves its box, stays on it, or lands on another. The other end is not touched: it stays on its box, or free */
     /* .errors: <id> is not a line of the current snapshot; <end> is neither "p0" nor "p3" */
+
+    straighten_line(args: { id: ElementId }): MutResult {
+        if (!isObj(args)) return err("straighten_line: args must be { id }")
+        const place = place_of_type("straighten_line", args.id, "line")
+        if (isErr(place)) return place
+        const line = by_snapshot[current][val(place)]
+        if (line.type !== "line") return err(`straighten_line: ${args.id} is not a line of the current snapshot`)
+        const straight = Shapes.straight({ p0: line.p0, p3: line.p3 })
+        if (isErr(straight)) return straight
+        // no end moves, so nothing is looked up: from_box and to_box are as they were
+        line.c1 = val(straight).c1
+        line.c2 = val(straight).c2
+        return OK
+    },
+    /* .effect: the line <id> becomes the straight line between its two ends: c1 and c2 become those of Shapes.straight(p0, p3), a third and two thirds of the way, rounded to one decimal, as a line just drawn has them (add_line). Nothing else of the line changes: p0 and p3 are as they were, and so are from_box, to_box (no end moves, nothing is looked up), label, label_off, file, color, width, kickback, dashed */
+    /* .details: 09-Dec weston (vibes/TODO_followup_attach_hotkeys.md): Shift+S on a selected line. A line that is straight already (its c1 and c2 are those) is left as it is */
+    /* .errors: <id> is not a line of the current snapshot */
+
+    add_color(args: { hex: Hex }): MutResult {
+        if (!isObj(args) || !is_hex(args.hex)) return err(`add_color: not a Hex: ${JSON.stringify(args?.hex)}`)
+        palette.push(args.hex)
+        return OK
+    },
+    /* .effect: <hex> goes last in the palette */
+    /* .details: the palette has no upper size, and may hold a color twice (v1's palette was the same) */
+    /* .errors: <hex> is not a Hex */
+
+    change_color(args: { index: number, hex: Hex }): MutResult {
+        if (!isObj(args)) return err("change_color: args must be { index, hex }")
+        if (!isCount(args.index) || args.index >= palette.length) return err(`change_color: no color at ${JSON.stringify(args.index)}`)
+        if (!is_hex(args.hex)) return err(`change_color: not a Hex: ${JSON.stringify(args.hex)}`)
+        palette[args.index] = args.hex
+        return OK
+    },
+    /* .effect: the palette's color at <index> (0 is the first) becomes <hex>; the others, and the order, are as they were */
+    /* .details: no element changes: each keeps its own copy of the color it was drawn in (the description), so what is on the page looks as it did */
+    /* .errors: no color at <index>; <hex> is not a Hex */
+
+    remove_color(args: { index: number }): MutResult {
+        if (!isObj(args)) return err("remove_color: args must be { index }")
+        if (palette.length <= 1) return err("remove_color: the palette needs at least one color")
+        if (!isCount(args.index) || args.index >= palette.length) return err(`remove_color: no color at ${JSON.stringify(args.index)}`)
+        palette.splice(args.index, 1)
+        return OK
+    },
+    /* .effect: takes the color at <index> out of the palette; those after it move up one place. No element changes */
+    /* .errors: can_remove_color() is false; no color at <index> */
+
+    can_remove_color(args: null): YldResult<boolean> {
+        return ok(palette.length > 1)
+    },
+    /* .returns: whether the palette has more than one color: it is never empty */
 
     /** reading **/
 

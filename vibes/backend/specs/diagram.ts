@@ -44,7 +44,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
-/* @expose Doc.prop_fits */
+/* @expose Doc.prop_fits Doc.can_remove_color */
 
 /*** protos ***/
 interface _interface {
@@ -151,7 +151,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** properties, a whole line dragged by one end, export **/
+    /** properties, a whole line dragged by one end, a line made straight, the palette changed, export **/
 
     set_prop(ids: ElementId[], prop: PropName, value: PropValue);
     /* .effect: Doc.set_prop; recorded as "set <prop>" ("set label", "set file"). The selection stays as it was. When every one of the elements already had that value nothing changed, and nothing is recorded */
@@ -161,6 +161,23 @@ interface _interface {
     swing_line(id: ElementId, end: "p0" | "p3", to: Point);
     /* .effect: Doc.swing_line; recorded as "swing line": one step, whatever of the line changed. The selection stays as it was. A line that came out as it was (Shapes.swung: <to> on its other end) is no step */
     /* .errors: what Doc.swing_line refuses */
+
+    straighten_line(id: ElementId);
+    /* .effect: Doc.straighten_line; recorded as "straighten line": one step. The selection stays as it was. A line that was straight already (it came out as it was) is no step: nothing is recorded, and the diagram is no dirtier */
+    /* .errors: what Doc.straighten_line refuses */
+
+    add_color(hex: Hex);
+    /* .effect: Doc.add_color; recorded as "add color". The selection stays as it was */
+    /* .details: the palette is part of the document (it is in the file, and in every Step): a change of it is one step, takes a new revision (the diagram is dirty) and is undone like any other. It was +inc1's; pulled in 09-Dec with change_color and remove_color */
+    /* .errors: what Doc.add_color refuses */
+
+    change_color(index: number, hex: Hex);
+    /* .effect: Doc.change_color; recorded as "change color". The selection stays as it was. A color changed to what it was is no step: nothing is recorded */
+    /* .errors: what Doc.change_color refuses */
+
+    remove_color(index: number);
+    /* .effect: Doc.remove_color; recorded as "remove color". The selection stays as it was */
+    /* .errors: what Doc.remove_color refuses */
 
     export_svg(snapshot: SnapshotId, paper: Hex): string;
     /* .returns: the picture of the snapshot <snapshot> as a whole SVG document, for a file: Render.document_svg of its elements, the size of the page (Doc.page), on <paper> */

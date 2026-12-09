@@ -3,6 +3,7 @@
 // note: 09-Dec redrawn for vibes/TODO_reduce_modules.md: core 17 -> 10 modules, full 22 -> 12
 // note: 09-Dec +1 dropped by weston; +2 (box-to-box lines) designed: vibes/TODO_plus2_links.md
 // note: 09-Dec +2 built; +3 (export, lines pointing at files, and weston's asks of that day) designed: vibes/TODO_plus3_export.md
+// note: 09-Dec +3 built; a follow-up of five asks designed (nearest border, from / to shown, key hint, Shift+S, palette editing): vibes/TODO_followup_attach_hotkeys.md. No module added
 const above = `
 <div class="notes">
 <div class="note"><h5>the 5 questions <span class="tag">decided 09-Dec</span></h5><ol>
@@ -14,9 +15,10 @@ const above = `
 </ol></div>
 <div class="note"><h5>build order</h5><table>
 <tr><td><em class="inc i0">core</em></td><td><b>Built, approved 09-Dec.</b> 10 modules. Draw, select, move, resize and delete the four element kinds; tools; colors in hand; snapshots; <b>undo / redo</b>; new, open (v1 files too), save.</td></tr>
-<tr><td><em class="inc ix">+1</em></td><td><b>Dropped 09-Dec</b> ("we don't need v1 parity"): edit pane, labels, kickback, nudge, copy / paste, palette editing, snapshot rename and delete, the recovery file. It stays in <code>full/specs</code>, marked, and is never built.</td></tr>
+<tr><td><em class="inc ix">+1</em></td><td><b>Dropped 09-Dec</b> ("we don't need v1 parity"): edit pane, labels, kickback, nudge, copy / paste, snapshot rename and delete, the recovery file. It stays in <code>full/specs</code>, marked, and is never built. <span>Palette editing was here too: the follow-up pulls it back in.</span></td></tr>
 <tr><td><em class="inc i0">+2</em></td><td><b>box-to-box. Built 09-Dec</b>, to be approved. One new module, <code>Links</code>.</td></tr>
-<tr><td><em class="inc i1">+3</em></td><td><b>image export</b>, <b>lines that point at a file</b>, and what weston asked for on 09-Dec (the note below). In progress: specs, tests and this page are done; the modules and the page are next. No new module.</td></tr>
+<tr><td><em class="inc i0">+3</em></td><td><b>image export</b>, <b>lines that point at a file</b>, chevron head, Shift whole-line drag, ten colors. <b>Built 09-Dec</b>, to be approved. No new module.</td></tr>
+<tr><td><em class="inc i1">follow-up</em></td><td>Five asks of 09-Dec (the note below). In progress: specs, tests and this page are done; the modules and the page are next. No new module.</td></tr>
 <tr><td><em class="inc i1">+4</em></td><td>the <b>Llm surface</b> on ce: Llm. <span>Its <code>set</code> is over <code>set_prop</code>, which +3 pulled in from +1; <code>load_element</code> needs <code>Doc.put_copies</code>, now marked +4.</span> Then the root <code>start.sh</code> is re-pointed.</td></tr>
 </table></div>
 <div class="note"><h5>+2 box-to-box <span class="tag">built 09-Dec</span></h5>
@@ -26,15 +28,15 @@ const above = `
 <g transform="translate(450 0)"><rect class="sg" x="10" y="20" width="60" height="34"/><rect class="sb" x="140" y="20" width="60" height="34"/><path class="sl" d="M70 37 L134 37"/><path class="sh" d="M140 37 l-9 -5 v10 z"/><circle class="soff" cx="70" cy="37" r="4"/><circle class="son" cx="140" cy="37" r="4"/><text x="10" y="108">the box deleted: the end is free</text></g>
 </svg>
 <table>
-<tr><td>on a box</td><td>An end is on the topmost box whose rect, grown by 12px, holds it (v1's rule). It is looked up when the user puts it somewhere: the line drawn, the end let go, the line moved without that box.</td></tr>
+<tr><td>on a box</td><td>An end is on the box whose <b>border is nearest</b>, within 24px, measured the same from inside and outside (the follow-up; it was the topmost box whose rect, grown by 12px, holds it). It is looked up when the user puts it somewhere: the line drawn, the end let go, the line moved without that box.</td></tr>
 <tr><td>follows</td><td>The box moved: the end and its control point shift with it. The box resized: the end keeps its place along the edge. The lines that followed are part of the box's step: <b>one undo</b> takes both back.</td></tr>
-<tr><td>stays</td><td>An end on a box stays on it when another box is put over it, until the user moves that end or the box is deleted.</td></tr>
-<tr><td>free ends</td><td>A free end never lies on a box: a box drawn, moved or resized over it takes it. The box deleted: the line stays where it is, on what is still under that end, or free.</td></tr>
+<tr><td>stays</td><td>An end on a box stays on it when another box's border comes nearer, until the user moves that end or the box is deleted.</td></tr>
+<tr><td>free ends</td><td>A free end is never in reach of a box: a box drawn, moved or resized to within 24px of it takes it. The box deleted: the line stays where it is, on the box that end is still in reach of, or free.</td></tr>
 <tr><td>snapshots</td><td>A snapshot's lines are on that snapshot's boxes; a copied snapshot keeps them.</td></tr>
 <tr><td>the file</td><td><code>from_box</code>, <code>to_box</code> on the line, after <code>label_off</code>. <b>Still version 2.</b> A v1 file and a file the core saved open as before and get them on the way in; saved again, they have them.</td></tr>
 <tr><td>the shape</td><td><code>Links</code> (stateless: <code>box_at</code>, <code>linked</code>, <code>followed</code>) under <code>Doc</code>, which keeps the lines right inside its verbs; <code>Doc.link_free_ends</code> for a load. <b>No new Gui event, no change of the vsj's shape.</b> The page bundles <code>Links</code> to draw a drag.</td></tr>
 </table></div>
-<div class="note"><h5>+3 export, files, and five asks <span class="tag">designed 09-Dec</span></h5>
+<div class="note"><h5>+3 export, files, and five asks <span class="tag">built 09-Dec</span></h5>
 <svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="the arrow head as it was, a filled triangle, and as it is, an open chevron; a line whose underlined label is the file it points at; a line swung by one end with Shift held">
 <g><path class="sl" d="M10 30 L62 30"/><path class="sh" d="M72 30 l-14 -7 v14 z"/><path class="sl" d="M110 30 L170 30 M158 18 L170 30 L158 42" stroke-linecap="round" stroke-linejoin="round"/><text x="10" y="62">was</text><text x="110" y="62">the head now: as the line tool's icon</text><text x="10" y="108">its edge in the paper's color runs under all of it</text></g>
 <g transform="translate(300 0)"><rect class="sb" x="10" y="14" width="44" height="34"/><path class="sl" d="M54 31 L150 31 M140 21 L150 31 L140 41" stroke-linecap="round" stroke-linejoin="round"/><rect class="sg" x="74" y="50" width="62" height="18"/><text x="82" y="63" text-decoration="underline">api.ts</text><text x="10" y="108">points at a file: shift-click opens it</text></g>
@@ -51,6 +53,20 @@ const above = `
 <tr><td>colors</td><td>A new diagram starts with <b>ten</b> (it was black and white), one per color key. A saved file keeps its own.</td></tr>
 <tr><td>one decimal</td><td>Every coordinate the backend works out is rounded to 0.1: no <code>762.8333333333334</code> in a file.</td></tr>
 <tr><td>the shape</td><td>No new module. <code>Shapes.line_geom</code> gives all of a line's drawing (head, stroke, dashes, edge), <code>Shapes.swung</code> the Shift drag; <code>Render.document_svg</code>; <code>Diagram.set_prop</code>, <code>swing_line</code>, <code>export_svg</code>; six Gui events, two sends (<code>export_picture</code>, <code>open_file</code>).</td></tr>
+</table></div>
+<div class="note"><h5>follow-up: five asks <span class="tag">designed 09-Dec</span></h5>
+<svg class="sketch" viewBox="0 0 660 120" role="img" aria-label="an end deep inside a frame is free; an end near a small box's border inside the frame is on the small box; a selected line with its from and to boxes outlined and tagged">
+<g><rect class="sb" x="10" y="10" width="180" height="76"/><path class="sl" d="M214 48 L106 48 M116 38 L106 48 L116 58" stroke-linecap="round" stroke-linejoin="round"/><circle class="soff" cx="100" cy="48" r="4"/><text x="10" y="108">deep inside a frame: free</text></g>
+<g transform="translate(225 0)"><rect class="sb" x="10" y="10" width="180" height="76"/><rect class="sb" x="40" y="30" width="56" height="36"/><path class="sl" d="M214 48 L104 48 M114 38 L104 48 L114 58" stroke-linecap="round" stroke-linejoin="round"/><circle class="son" cx="98" cy="48" r="4"/><text x="10" y="108">nearest border wins: the small box</text></g>
+<g transform="translate(450 0)"><rect class="sb" x="10" y="30" width="50" height="34"/><rect class="sb" x="140" y="30" width="50" height="34"/><rect class="sg" x="5" y="25" width="60" height="44"/><rect class="sg" x="135" y="25" width="60" height="44"/><path class="sl" d="M60 47 L134 47 M124 37 L134 47 L124 57" stroke-linecap="round" stroke-linejoin="round"/><text x="5" y="20">from</text><text x="135" y="20">to</text><text x="10" y="108">selected: its two boxes are shown</text></g>
+</svg>
+<table>
+<tr><td>attach</td><td>weston: being <i>in</i> a box is irrelevant. <code>Links.box_at</code> alone changed: the <b>nearest border within 24px</b> (straight distance; equally near: the topmost). Deep inside a frame an end is free. When an end is looked up, that it sticks, following, snapshots, loading: all as they were. A stored link is still trusted: old files open as saved.</td></tr>
+<tr><td>resize</td><td>Unchanged. An end on the border stays on it, one outside keeps its distance; one inside keeps its place in proportion, so a box that grows can leave it deeper than 24px: it is on its box all the same.</td></tr>
+<tr><td>from / to</td><td>One line selected: the box of each end is outlined as a landing box is and tagged "from" / "to". The page's, from <code>from_box</code> / <code>to_box</code>: no new state.</td></tr>
+<tr><td>key hint</td><td>First in the status bar, beside the context chip, bigger (13px in a 32px bar): every key a badge and a plain verb. Anything selected: <code>g</code> move, <code>x</code> delete; then a line's or a text's own keys.</td></tr>
+<tr><td>Shift+S</td><td>Straightens the selected line: its control points as a line just drawn has them. Ends, boxes, label, file kept. <b>One undo step</b>, none when it is straight already. <code>Doc</code> / <code>Diagram</code> / <code>Gui.straighten_line</code>.</td></tr>
+<tr><td>palette</td><td>From the dropped +1, only <code>add_color</code>, <code>change_color</code>, <code>remove_color</code> (<code>Doc</code>, <code>Diagram</code>, <code>Gui</code>): one undo step each, dirty. Never empty, no upper size. Elements keep the color they were drawn in. A "+" tile and a double click on a swatch open a color dialog (text, the browser's color well, alpha); Remove is in it. The rail shows a scrollbar when it overflows.</td></tr>
 </table></div>
 <div class="note"><h5>fewer modules <span class="tag">09-Dec</span></h5><table>
 <tr><td>rule</td><td>A module only where it is an independent piece worth testing on its own (grim GUIDE.md rule #1, softened). Core 17 → 10, full 22 → 12. No Gui event and nothing of the vsj changed.</td></tr>
@@ -83,7 +99,7 @@ const below = `
 <p>All decisions, one line each: <code>vibes/DESIGN_CALLS.md</code>. Specs: <code>vibes/backend/specs/</code> (what is built or being built: core + 2 + 3) and <code>vibes/backend/full/specs/</code> (everything).</p>`
 export default [{
     name: "diagrammer v2", dir: "diagrammer/vibes",
-    note: "The core is built and approved; +2 is built, to be approved; +3 is designed and tested, not built; +4 is a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
+    note: "The core is built and approved; +2 and +3 are built, to be approved; a follow-up of five asks is designed and tested, not built; +4 is a design. Two surfaces, Gui and Llm, over one Diagram, where every change of the document or the selection is one undo step. The backend holds the document, the selection, the history and the tool; the page holds only a gesture in progress and sends one event when it ends. The web server calls the modules in its own process.",
     left_out: "tests; the page's files beyond its four parts; the copy the LLM's ce instance has of the same modules (drawn once: the two never run together).",
     above, below,
     processes: [[

@@ -10,8 +10,10 @@ import { _module as Shapes } from "../../../backend/modules/_shapes.ts"
 import { _module as Links } from "../../../backend/modules/_links.ts"
 // what a new element starts with: the same constants Doc adds with
 import { DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS } from "../../../backend/modules/checks.ts"
+// what a color is, for the color dialog: the check Doc.add_color and change_color make
+import { is_hex } from "../../../backend/modules/color.ts"
 
-export { Render, Shapes, Links, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS }
+export { Render, Shapes, Links, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, is_hex }
 
 export type { Vsj, JsonPatch, JsonPatchOp, DiagramFileInfo, Tool } from "../../../backend/modules/_vsj.ts"
 export type { Element as DgElement, ElementId, Box, Line, Text, Brush, Stroke, LinePoint } from "../../../backend/modules/_shapes.ts"

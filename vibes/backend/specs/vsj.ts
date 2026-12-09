@@ -24,6 +24,7 @@ type Vsj = {
 };
 // @component Vsj
 // header on top (.file, .history), .snapshots under it, .palette above .tools on the left, .canvas fills the rest
+// the status bar at the bottom is the page's own (nothing of it is here): the key context, then the key hint (the keys of what is selected or going on, each a key badge and a plain verb: specs/gui.ts, move_selection), then tool, count selected, last key
 
 type FileBar = {
     name: string | null,   // the file's name without ".json"; null: never saved ("untitled")
@@ -65,10 +66,15 @@ type PaletteBar = {
     colors: Hex[],
     current: Hex,   // the color in hand
     _events: ["pick_color",
+        "add_color", "change_color", "remove_color",
     ],
 };
 // @component PaletteBar
 // swatches in rows of two, as many rows as it takes (a new diagram has ten colors, a file any number), the one equal to .current marked
+// the palette is edited here (09-Dec weston). After the last swatch a "+" tile, with the key badge of add-color (S-c): it opens the color dialog for a new color, starting from .current. A double click on a swatch (its first click takes the color, as now), or M-c for the swatch of .current, opens the dialog for that swatch; a swatch's title says so ("<hex> · double-click to edit")
+// the color dialog is one of the page's dialogs (guiState, as the label's): a preview swatch over the checker (so alpha shows), one field with the color as text ("#rrggbb" or "#rrggbbaa"; capitals are taken and lowered), the browser's own color well (input type color) for the first six digits and a slider for alpha, 0 to 100 (100: no alpha byte); the three show one value. RET or the button (Add / Set) sends add_color / change_color; what is no Hex (the page's own check, modules/color.ts is_hex) cannot be sent, and the dialog says so. For a swatch there is also Remove (remove_color), not offered for the palette's only color. ESC sends nothing. No color math in the page beyond the alpha byte: v1's four OKLCH sliders are not brought back (+inc1's from_oklch, to_oklch stay out)
+// the keys 1 to 9 and 0 take the first ten swatches, which carry their key badges; a swatch after the tenth has none and is taken by a click; a key with no swatch does nothing
+// the rail (palette and tools) scrolls when the window is too low for it, and shows that it does: a thin scrollbar in the theme's colors whenever there is more than fits (it was hidden: nothing said there were more swatches), and no swatch is cut by it
 
 type Tool = "move" | "box" | "text" | "line" | "brush";
 type ToolBar = {
@@ -85,14 +91,15 @@ type Canvas = {
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
     _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "swing_line", "set_label", "set_file", "open_pointed_file",
+        "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
     ],
 };
 // @component Canvas
 // a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
-// with Shift down and exactly one line selected, only the handles of its two ends are drawn: a drag of one sends swing_line (specs/gui.ts), and the status bar says so
+// with Shift down and exactly one line selected, only the handles of its two ends are drawn: a drag of one sends swing_line (specs/gui.ts), and the status bar says so. S-s sends straighten_line
 // a line of .elements carries file. A line that points at a file has its label underlined and a hand over it (Render: the label's group has the class "file" and a <title> with the path); a shift click on it sends open_pointed_file, a plain click selects the line as before
 // a line of .elements carries from_box and to_box: the handle of an end that is on a box is drawn filled, and while an end is being placed the box it would land on is outlined (the page's copy of Links)
+// while exactly one line is selected (whenever its handles are drawn, not only during a drag), the box each of its ends is on is outlined as a landing box is (the class link-target, the theme's --link) and tagged: a small "from" at the outline of from_box, "to" at that of to_box, above its top left corner; both ends on one box: one outline, tagged "from · to". A free end has no outline. While an end is dragged, its outline and tag are on the box it would land on. Drawn from .elements alone (from_box, to_box): no new state, colors from the theme file (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md)
 
 type Diagrams = {
     dir: string,
@@ -126,10 +133,11 @@ var base: Vsj = {
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
     ] },
     palette: { colors: [], current: "#000000", _events: ["pick_color",
+        "add_color", "change_color", "remove_color",
     ] },
     tools: { tool: "move", _events: ["take_tool"] },
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
-        "swing_line", "set_label", "set_file", "open_pointed_file",
+        "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
     ] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },

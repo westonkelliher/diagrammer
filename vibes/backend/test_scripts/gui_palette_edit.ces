@@ -1,0 +1,90 @@
+# Gui, 09-Dec (weston: "i cant edit the palette anymore?"): add_color, change_color, remove_color: what the color dialog
+# of the page ends in. One undo step each; the color in hand follows the swatch it is of, and is itself never undone.
+# Run from backend/.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#000000"}}
+
+# add_color: the new color is the last swatch, and in hand
+Gui.add_color {"hex": "#ff8800"}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"], "current": "#ff8800"}, "history": {"undo_label": "add color"}, "file": {"dirty": true}}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/file/dirty", "value": true}, {"op": "replace", "path": "/history/can_undo", "value": true}, {"op": "replace", "path": "/history/undo_label", "value": "add color"}, {"op": "replace", "path": "/palette/colors", "value": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]}, {"op": "replace", "path": "/palette/current", "value": "#ff8800"}]
+# what is drawn next is in it
+Gui.take_tool {"tool": "box"}
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"color": "#ff8800"}}}}
+
+# change_color of the swatch in hand (here with alpha): the new color is in hand. What was drawn keeps its color
+Gui.change_color {"index": 10, "hex": "#00ff8880"}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#00ff8880"], "current": "#00ff8880"}, "canvas": {"elements": {"1": {"color": "#ff8800"}}, "selected": [1]}, "history": {"undo_label": "change color"}}
+# of another swatch: the color in hand stays
+Gui.change_color {"index": 0, "hex": "#101010"}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#101010", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#00ff8880"], "current": "#00ff8880"}}
+# to the color it is: no step, nothing to patch
+Gui.change_color {"index": 0, "hex": "#101010"}
+Gui.get_pending_diff
+> []
+
+# remove_color of a swatch that is not in hand: those after it move up, the color in hand stays
+Gui.remove_color {"index": 1}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#101010", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#00ff8880"], "current": "#00ff8880"}, "history": {"undo_label": "remove color"}}
+# of the swatch in hand (it is the tenth now): the first color is in hand
+Gui.remove_color {"index": 9}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#101010", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#101010"}}
+# the keys take swatches by their place: the second is gray now
+Gui.pick_color {"index": 1}
+Gui.get_full_vsj
+> {"palette": {"current": "#6b7280"}}
+# and there is no tenth any more
+Gui.pick_color {"index": 9}
+! *
+
+# undo takes the palette back, one step at a time. The color in hand is not undone
+Gui.undo
+Gui.get_full_vsj
+> {"palette": {"colors": ["#101010", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#00ff8880"], "current": "#6b7280"}, "history": {"undo_label": "remove color", "redo_label": "remove color"}}
+Gui.undo
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"], "current": "#6b7280"}, "history": {"undo_label": "add box", "redo_label": "change color"}}
+
+# an undo that takes away the swatch of the color in hand leaves that color in hand: no swatch has it until another is taken
+Gui.new_diagram
+Gui.add_color {"hex": "#ff8800"}
+Gui.undo
+Gui.get_full_vsj
+> {"palette": {"colors": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "current": "#ff8800"}}
+Gui.pick_color {"index": 0}
+
+# the palette's only color is not removed: a notif, and nothing else changes
+Gui.load_diagram {"diagram_fixture": "fixtures/empty_v2.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+Gui.remove_color {"index": 0}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#ffffff"], "current": "#ffffff"}, "history": {"undo_label": "remove color"}, "file": {"dirty": true}}
+Gui.remove_color {"index": 0}
+Gui.get_full_vsj
+> {"palette": {"colors": ["#ffffff"], "current": "#ffffff"}, "history": {"undo_label": "remove color"}, "notif": {"text": "the palette needs at least one color", "kind": "danger"}}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/notif/n", "value": *}, {"op": "replace", "path": "/notif/text", "value": "the palette needs at least one color"}, {"op": "replace", "path": "/notif/kind", "value": "danger"}]
+
+# a bug of the page: no swatch there; what is no Hex
+Gui.remove_color {"index": 5}
+! *
+Gui.change_color {"index": 5, "hex": "#aabbcc"}
+! *
+Gui.change_color {"index": 0, "hex": "#AABBCC"}
+! *
+Gui.add_color {"hex": "orange"}
+! *
+Gui.get_full_vsj
+> {"palette": {"colors": ["#ffffff"], "current": "#ffffff"}}

@@ -1,0 +1,58 @@
+# Doc.straighten_line (09-Dec weston: Shift+S on a line): the line becomes the straight line between its two ends,
+# its control points as a line just drawn has them (Shapes.straight: a third and two thirds of the way, to one decimal).
+# Nothing else of it changes, and nothing is looked up: no end moved.
+
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 360, "y": 90}, "c2": {"x": 440, "y": 210}, "p3": {"x": 600, "y": 150}, "color": "#11223380", "width": 2, "kickback": true, "dashed": true, "label": "calls", "label_off": {"x": 0, "y": -30}, "from_box": 1, "to_box": 2, "file": "src/main.ts"}, {"id": 4, "type": "line", "p0": {"x": 10, "y": 500}, "c1": {"x": 90, "y": 400}, "c2": {"x": 20, "y": 650}, "p3": {"x": 110, "y": 550}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, {"id": 5, "type": "line", "p0": {"x": 0, "y": 700}, "c1": {"x": 100, "y": 800}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 2, "to_box": null, "file": null}, {"id": 6, "type": "line", "p0": {"x": 700, "y": 700}, "c1": {"x": 650, "y": 600}, "c2": {"x": 750, "y": 800}, "p3": {"x": 700, "y": 700}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]}, "next_id": 7}}}
+
+# a bent line with everything a line can have: only c1 and c2 change. It keeps its ends, the boxes they are on, its label,
+# where the label sits, its file, color, width, dashes and kickback
+Doc.straighten_line {"id": 3}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#11223380", "width": 2, "kickback": true, "dashed": true, "label": "calls", "label_off": {"x": 0, "y": -30}, "from_box": 1, "to_box": 2, "file": "src/main.ts"}, {"id": 4, "type": "line", "p0": {"x": 10, "y": 500}, "c1": {"x": 90, "y": 400}, "c2": {"x": 20, "y": 650}, "p3": {"x": 110, "y": 550}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, {"id": 5, "type": "line", "p0": {"x": 0, "y": 700}, "c1": {"x": 100, "y": 800}, "c2": {"x": 200, "y": 100}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 2, "to_box": null, "file": null}, {"id": 6, "type": "line", "p0": {"x": 700, "y": 700}, "c1": {"x": 650, "y": 600}, "c2": {"x": 750, "y": 800}, "p3": {"x": 700, "y": 700}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+# thirds that are no whole numbers are rounded to one decimal: from (10, 500) to (110, 550)
+Doc.straighten_line {"id": 4}
+Doc.elements
+> [*, *, *, {"id": 4, "type": "line", "p0": {"x": 10, "y": 500}, "c1": {"x": 43.3, "y": 516.7}, "c2": {"x": 76.7, "y": 533.3}, "p3": {"x": 110, "y": 550}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, *, *]
+# nothing is looked up: an end that says it is on a far box stays on it, and a free end on a box's border stays free
+Doc.straighten_line {"id": 5}
+Doc.elements
+> [*, *, *, *, {"id": 5, "type": "line", "p0": {"x": 0, "y": 700}, "c1": {"x": 100, "y": 516.7}, "c2": {"x": 200, "y": 333.3}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 2, "to_box": null, "file": null}, *]
+# both ends at one place: the control points are there too
+Doc.straighten_line {"id": 6}
+Doc.elements
+> [*, *, *, *, *, {"id": 6, "type": "line", "p0": {"x": 700, "y": 700}, "c1": {"x": 700, "y": 700}, "c2": {"x": 700, "y": 700}, "p3": {"x": 700, "y": 700}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+# a line that is straight already is left as it is
+Doc.straighten_line {"id": 3}
+Doc.straighten_line {"id": 4}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 400, "y": 150}, "c2": {"x": 500, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#11223380", "width": 2, "kickback": true, "dashed": true, "label": "calls", "label_off": {"x": 0, "y": -30}, "from_box": 1, "to_box": 2, "file": "src/main.ts"}, {"id": 4, "type": "line", "p0": {"x": 10, "y": 500}, "c1": {"x": 43.3, "y": 516.7}, "c2": {"x": 76.7, "y": 533.3}, "p3": {"x": 110, "y": 550}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, {"id": 5, "type": "line", "p0": {"x": 0, "y": 700}, "c1": {"x": 100, "y": 516.7}, "c2": {"x": 200, "y": 333.3}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 2, "to_box": null, "file": null}, {"id": 6, "type": "line", "p0": {"x": 700, "y": 700}, "c1": {"x": 700, "y": 700}, "c2": {"x": 700, "y": 700}, "p3": {"x": 700, "y": 700}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+
+# only the current snapshot's line: the copy in another snapshot stays bent
+Doc.set_line_point {"id": 3, "point": "c1", "to": {"x": 400, "y": 50}}
+Doc.new_snapshot
+Doc.straighten_line {"id": 3}
+Doc.elements
+> [*, *, {"id": 3, "c1": {"x": 400, "y": 150}}, ...]
+Doc.elements_of {"snapshot": 0}
+> [*, *, {"id": 3, "c1": {"x": 400, "y": 50}}, ...]
+
+# refused, and nothing changes: a box; no such element; no id; a line only another snapshot has
+Doc.straighten_line {"id": 1}
+! *
+Doc.straighten_line {"id": 99}
+! *
+Doc.straighten_line {"id": "3"}
+! *
+Doc.remove {"ids": [4]}
+Doc.select_snapshot {"id": 0}
+Doc.remove {"ids": [3]}
+Doc.straighten_line {"id": 3}
+! *
+# (the removes linked the lines again, as every remove does: line 5's free end on box 1's border is on that box now)
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "line", "p0": {"x": 10, "y": 500}, "c1": {"x": 43.3, "y": 516.7}, "c2": {"x": 76.7, "y": 533.3}, "p3": {"x": 110, "y": 550}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}, {"id": 5, "type": "line", "p0": {"x": 0, "y": 700}, "c1": {"x": 100, "y": 516.7}, "c2": {"x": 200, "y": 333.3}, "p3": {"x": 300, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 2, "to_box": 1, "file": null}, {"id": 6, "type": "line", "p0": {"x": 700, "y": 700}, "c1": {"x": 700, "y": 700}, "c2": {"x": 700, "y": 700}, "p3": {"x": 700, "y": 700}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+
+# a line made straight has the control points of a line just drawn between the same two ends
+Doc.add_line {"p0": {"x": 10, "y": 500}, "p3": {"x": 110, "y": 550}, "color": "#000000"}
+Doc.elements
+> [*, *, {"id": 4, "c1": {"x": 43.3, "y": 516.7}, "c2": {"x": 76.7, "y": 533.3}}, *, *, {"id": 7, "c1": {"x": 43.3, "y": 516.7}, "c2": {"x": 76.7, "y": 533.3}}]

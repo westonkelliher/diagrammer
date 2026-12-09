@@ -3,7 +3,8 @@
 // and key events; after each step the DOM and the backend's state (asked of the server) are checked.
 // Then +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized). The last part is
 // +3: the arrow head, ten colors, a line's label and file, Shift takes the whole line, pictures (chrome and the
-// terminal are the stubs run.sh names: no browser and no window is started).
+// terminal are the stubs run.sh names: no browser and no window is started). Then the follow-up: an end is on the
+// box whose border is nearest, from / to shown on a selected line, the key hint, Shift+S, the palette edited.
 // run.sh starts the server on a scratch diagrams directory and stops it. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node e2e.mjs <url> <diagrams dir>      the dir holds egstagram.json, a copy of a v1 file
 import fs from "node:fs"
@@ -539,6 +540,7 @@ await idle(page)
     // the numbers of a drawn line's path: p0, c1, c2, p3
     const drawn = async (id) => (await page.locator(`#diagram g.el[data-id="${id}"] path`).first().getAttribute("d")).match(/-?[0-9.]+/g).map(Number)
     const targets = () => page.locator("#overlay .link-target").evaluateAll(els => els.map(el => el.getAttribute("data-id")))
+    const tags = () => page.locator("#overlay .link-tag").evaluateAll(els => els.map(el => el.textContent))
     const line_of = async () => (await state()).canvas.elements[3]
 
     await key(page, "Alt+n")
@@ -559,7 +561,7 @@ await idle(page)
     {
         const line = await line_of()
         same("line from box to box: it is on both", [1, 2, [3]], [line.from_box, line.to_box, (await state()).canvas.selected])
-        same("line on two boxes: both end handles are filled, no outline is left", [2, 0], [await count("#overlay circle.handle.on"), await count("#overlay .link-target")])
+        same("line on two boxes: both end handles are filled, and its boxes stay outlined, tagged from and to", [2, ["1", "2"], ["from", "to"]], [await count("#overlay circle.handle.on"), await targets(), await tags()])
     }
 
     // a box dragged takes its arrow along, on the page before the backend has heard of it
@@ -611,17 +613,17 @@ await idle(page)
     await click_at(page, 750, 350)   // the line's middle
     same("the line is selected, both end handles filled", [[3], 2], [(await state()).canvas.selected, await count("#overlay circle.handle.on")])
     await press_and_drag(page, [[600, 400], [630, 500], [650, 620]])
-    same("end handle mid drag, off every box: no outline, that handle is not filled, the backend's end is on its box", [[], 1, 1],
-        [await targets(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
+    same("end handle mid drag, off every box: only the other end's box is outlined, that handle is not filled, the backend's end is on its box", [["2"], ["to"], 1, 1],
+        [await targets(), await tags(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
     await page.mouse.up()
     await idle(page)
     same("end let go off its box: free; the other end is not touched", [null, 2, 1], [(await line_of()).from_box, (await line_of()).to_box, await count("#overlay circle.handle.on")])
     await press_and_drag(page, [[650, 620], [800, 500], [1000, 400]])
-    same("end handle mid drag, over box 2: it is outlined and the handle is filled, the backend's end is free", [["2"], 2, null],
-        [await targets(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
+    same("end handle mid drag, over box 2: it is outlined once, for both ends, and the handle is filled; the backend's end is free", [["2"], ["from · to"], 2, null],
+        [await targets(), await tags(), await count("#overlay circle.handle.on"), (await line_of()).from_box])
     await page.mouse.up()
     await idle(page)
-    same("end let go on box 2: on it", [2, 2, 0], [(await line_of()).from_box, (await line_of()).to_box, await count("#overlay .link-target")])
+    same("end let go on box 2: on it", [2, 2, ["2"], ["from · to"]], [(await line_of()).from_box, (await line_of()).to_box, await targets(), await tags()])
 
     // the box deleted: the line stays, its ends free; undone, they are on it again
     await click_at(page, 1200, 300)   // box 2, by its right edge
@@ -688,7 +690,7 @@ await idle(page)
     await click_at(page, 1500, 100)
     same("nothing selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
     await click_at(page, 900, 550)
-    same("a box selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
+    same("a box selected: the hint names g and x", ["g move · x delete", "canvas"], [await hint(), await text_of("#status-context")])
     await key(page, "l")
     await drag(page, [[200, 200], [350, 200], [500, 200]])
     near("line 2 is drawn", [200, 200, 300, 200, 400, 200, 500, 200], points(await line()))
@@ -717,11 +719,11 @@ await idle(page)
 
     // the hint of one selected line, and Shift
     same("one line selected: the line context, four handles", ["line", [4, 2, 2]], [await text_of("#status-context"), await handles()])
-    same("the hint: Shift as a key cap, not lit, then the line's keys (no open: it points at no file)", ["Shift whole line · TAB label · f file", "Shift", 0, false],
-        [await hint(), await text_of("#status-hint .badge"), await count("#status-hint .badge.on"), (await gui()).shift])
+    same("the hint: the line's keys, each a key cap and a verb, Shift last and not lit (no open: it points at no file)", ["g move · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end", "Shift", 0, false],
+        [await hint(), await page.locator("#status-hint .badge").last().textContent(), await count("#status-hint .badge.on"), (await gui()).shift])
     await page.keyboard.down("Shift")
     await page.waitForTimeout(50)
-    same("Shift held: guiState knows, the cap is lit, only the two ends have handles; the backend heard nothing", [true, 1, "Shift whole line: drag an end", [2, 0, 0], [2]],
+    same("Shift held: guiState knows, the cap is lit, only the two ends have handles; the backend heard nothing", [true, 1, "Shift swing: drag an end · S straighten", [2, 0, 0], [2]],
         [(await gui()).shift, await count("#status-hint .badge.on"), await hint(), await handles(), (await state()).canvas.selected])
     await page.keyboard.up("Shift")
     await page.waitForTimeout(50)
@@ -774,13 +776,13 @@ await idle(page)
     await page.waitForTimeout(50)
     {
         const l = await line()
-        same("shift drag let go on the box: the end is on it, the other end is free; its handle is filled", [1, null, 1, 0], [l.to_box, l.from_box, await count("#overlay circle.handle.on"), await count("#overlay .link-target")])
+        same("shift drag let go on the box: the end is on it, the other end is free; its handle is filled, its box tagged", [1, null, 1, ["to"]], [l.to_box, l.from_box, await count("#overlay circle.handle.on"), await page.locator("#overlay .link-tag").evaluateAll(els => els.map(el => el.textContent))])
         near("the end is on the box's edge and the far end stayed", [200, 200, 900, 600], [l.p0.x, l.p0.y, l.p3.x, l.p3.y])
     }
 
     // Shift keeps what it meant: a shift click toggles, a shift marquee adds
     await click_at(page, 1200, 550, ["Shift"])   // the box, by its right edge
-    same("shift click on the box: added to the line; two selected, so no hint", [[1, 2], ""], [[...(await state()).canvas.selected].sort(), await hint()])
+    same("shift click on the box: added to the line; two selected: only what any selection has", [[1, 2], "g move · x delete"], [[...(await state()).canvas.selected].sort(), await hint()])
     await click_at(page, 1200, 550, ["Shift"])
     same("shift click again: out", [2], (await state()).canvas.selected)
     await page.keyboard.down("Shift")
@@ -820,7 +822,7 @@ await idle(page)
     same("RET: the line points at the file (the path as typed, trimmed), one step", ["egstagram.json", "undo: set file", null], [(await line()).file, await page.locator("#undo").getAttribute("title"), (await gui()).dialog])
     same("the label is a link now: underlined, the class file, the path as its title", ["reads from", "underline", "el lbl file", "egstagram.json"],
         [await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration"), await label.getAttribute("class"), await label.locator("title").textContent()])
-    same("the pointer over it is a hand; the hint has o now", ["pointer", "Shift whole line · TAB label · f file · o open"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
+    same("the pointer over it is a hand; the hint has o now", ["pointer", "g move · x delete · TAB edit label · f set file · o open file · S straighten · Shift swing: drag an end"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
     await key(page, "Tab")
     await page.locator("#dialog-input").fill("")
     await key(page, "Enter")
@@ -916,6 +918,271 @@ await idle(page)
         await key(page, "Alt+n")
         same("and a new diagram after it has the ten again", 10, await count(".swatch"))
     }
+}
+
+// ---- the follow-up: nearest border, from / to, the key hint, Shift+S, the palette edited
+{
+    const targets = () => page.locator("#overlay .link-target").evaluateAll(els => els.map(el => el.getAttribute("data-id")))
+    const tags = () => page.locator("#overlay .link-tag").evaluateAll(els => els.map(el => el.textContent))
+    const hint = async () => (await page.locator("#status-hint").textContent()).trim()
+    const el = async (id) => (await state()).canvas.elements[id]
+    const points = (l) => [l.p0.x, l.p0.y, l.c1.x, l.c1.y, l.c2.x, l.c2.y, l.p3.x, l.p3.y]
+    const undo_title = () => page.locator("#undo").getAttribute("title")
+    const dialog = async () => (await gui()).dialog
+    const field = page.locator("#dialog-input")
+    const draw_box = async (x, y, x2, y2) => { await key(page, "r"); await drag(page, [[x, y], [(x + x2) / 2, (y + y2) / 2], [x2, y2]]) }
+    const draw_line = async (x, y, x2, y2) => { await key(page, "l"); await drag(page, [[x, y], [(x + x2) / 2, (y + y2) / 2], [x2, y2]]) }
+
+    await key(page, "Alt+n")
+    await key(page, "Enter")   // discard what the last part left, if it left anything
+    same("follow-up: a new diagram", [], (await state()).canvas.order)
+
+    // -- an end is on the box whose border is nearest, within 24px; being inside a box counts for nothing
+    await draw_box(200, 200, 600, 500)      // 1: a frame, 400 x 300
+    await draw_box(1000, 300, 1200, 400)    // 2
+    await draw_line(700, 700, 1220, 350)    // 3: ends 20px right of box 2
+    same("an end let go 20px outside a box is on it", [null, 2], [(await el(3)).from_box, (await el(3)).to_box])
+    await draw_line(700, 750, 1230, 350)    // 4: ends 30px right of box 2
+    same("an end let go 30px outside a box is free", [null, null], [(await el(4)).from_box, (await el(4)).to_box])
+    await key(page, "l")
+    await press_and_drag(page, [[700, 800], [500, 500], [400, 350]])
+    same("line tool, the mouse in the middle of the 400 x 300 frame: no box is outlined", [], await targets())
+    await page.mouse.up()
+    await idle(page)
+    same("an end let go in the middle of the frame is free", [null, null], [(await el(5)).from_box, (await el(5)).to_box])
+    await draw_box(300, 300, 380, 360)      // 6: a small box inside the frame
+    await key(page, "l")
+    await press_and_drag(page, [[700, 850], [500, 500], [390, 330]])
+    same("line tool, the mouse 10px outside the small box, inside the frame: the small box is outlined, not the frame", ["6"], await targets())
+    await page.mouse.up()
+    await idle(page)
+    same("a small box inside a frame takes the end near its border", [null, 6], [(await el(7)).from_box, (await el(7)).to_box])
+    // an end handle dragged from the small box deep into the frame: no outline, and let go it is free
+    await press_and_drag(page, [[390, 330], [450, 380], [480, 400]])
+    same("end handle mid drag, deep in the frame: nothing is outlined", [[], 0], [await targets(), await count("#overlay circle.handle.on")])
+    await page.mouse.up()
+    await idle(page)
+    same("the end let go deep in the frame is free", null, (await el(7)).to_box)
+    await key(page, "Control+z")
+    same("undone: it is on the small box again", 6, (await el(7)).to_box)
+
+    // -- from / to: one selected line shows the box of each of its ends
+    same("line 7 selected (to the small box, from nowhere): one outline, tagged to", [[7], ["6"], ["to"]], [(await state()).canvas.selected, await targets(), await tags()])
+    await draw_line(600, 250, 1000, 350)    // 8: from the frame's right side to box 2's left side
+    same("a line from box to box, selected: both boxes outlined, tagged from and to", [1, 2, ["1", "2"], ["from", "to"]], [(await el(8)).from_box, (await el(8)).to_box, await targets(), await tags()])
+    {
+        const geo = await page.evaluate(() => {
+            const tag = document.querySelector('#overlay .link-tag[data-id="1"] rect')
+            const outline = document.querySelector('#overlay .link-target[data-id="1"]')
+            const probe = document.createElement("i")
+            probe.style.color = "var(--link)"
+            document.body.append(probe)
+            const link = getComputedStyle(probe).color
+            probe.remove()
+            const t = tag.getBoundingClientRect()
+            const o = outline.getBoundingClientRect()
+            return [t.bottom <= o.top + 1, Math.abs(t.left - o.left) < 4, getComputedStyle(tag).fill === link, getComputedStyle(outline).stroke === link, getComputedStyle(tag.parentElement).pointerEvents]
+        })
+        same("the tag sits above the outline's top left corner, in the theme's --link like the outline, and takes no clicks", [true, true, true, true, "none"], geo)
+    }
+    await draw_line(200, 250, 250, 200)     // 9: from the frame's left side to its top side
+    same("both ends on one box: one outline, tagged from · to", [1, 1, ["1"], ["from · to"]], [(await el(9)).from_box, (await el(9)).to_box, await targets(), await tags()])
+    await click_at(page, 965, 550)          // line 4, half way along it
+    same("a line with both ends free, selected: handles, no outline", [[4], 4, [], []], [(await state()).canvas.selected, await count("#overlay circle.handle"), await targets(), await tags()])
+    await click_at(page, 800, 300, ["Shift"])   // line 8, half way along it
+    same("two lines selected: no outline and no tag", [[4, 8], [], []], [[...(await state()).canvas.selected].sort(), await targets(), await tags()])
+
+    // -- the key hint: first in the status bar, after the context chip
+    same("two selected: the hint is what any selection has", "g move · x delete", await hint())
+    await click_at(page, 1500, 100)
+    same("nothing selected: no hint, and it takes no room", ["", false], [await hint(), await page.locator("#status-hint").isVisible()])
+    await click_at(page, 1100, 400)         // box 2, by its bottom side
+    same("a box selected: g move · x delete, each key a key cap", ["g move · x delete", ["g", "x"]], [await hint(), await page.locator("#status-hint .badge").allTextContents()])
+    {
+        const bar = await page.evaluate(() => {
+            const r = (id) => document.getElementById(id).getBoundingClientRect()
+            const h = document.getElementById("status-hint")
+            return [h.previousElementSibling.id, r("status-hint").left < r("status-tool").left, r("status-context").right <= r("status-hint").left,
+                getComputedStyle(h).fontSize, Math.round(r("status").height)]
+        })
+        same("the hint is right after the context chip, left of the tool, 13px in a bar of 32px", ["status-context", true, true, "13px", 32], bar)
+        const probe = await page.evaluate(() => {
+            const i = document.createElement("i")
+            i.style.color = "var(--text)"
+            document.body.append(i)
+            const text = getComputedStyle(i).color
+            i.remove()
+            return getComputedStyle(document.getElementById("status-hint")).color === text
+        })
+        same("the hint is in the text color", true, probe)
+    }
+    await key(page, "t")
+    await click_at(page, 900, 780)
+    await page.keyboard.type("note")
+    await key(page, "Enter")
+    await key(page, "v")
+    await click_at(page, 920, 780)
+    same("a text selected: its TAB too", "g move · x delete · TAB edit text", await hint())
+    await click_at(page, 800, 300)          // line 8
+    same("a line selected: its keys", ["line", "g move · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end"], [await text_of("#status-context"), await hint()])
+    await key(page, "g")
+    same("a grab shows its keys in the same place", [true, "status-context"], [(await hint()).startsWith("grab"), await page.locator("#status-hint").evaluate(h => h.previousElementSibling.id)])
+    await key(page, "Escape")
+    await page.setViewportSize({ width: 1000, height: 1000 })
+    await page.waitForTimeout(50)
+    {
+        const narrow = await page.evaluate(() => {
+            const h = document.getElementById("status-hint").getBoundingClientRect()
+            const bar = document.getElementById("status")
+            return [h.right <= innerWidth - 16, h.width > 300, bar.scrollWidth <= bar.clientWidth + 1 || getComputedStyle(bar).overflow === "hidden"]
+        })
+        same("a 1000px window: the line's whole hint is there; what is right of it gives way", [true, true, true], narrow)
+    }
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await page.waitForTimeout(50)
+
+    // -- Shift+S makes the selected line straight: one step, none when it is straight already
+    await drag(page, [[733.3, 283.3], [733.3, 200], [733.3, 150]])   // line 8's c1, up
+    near("line 8 is bent", [600, 250, 733.3, 150, 866.7, 316.7, 1000, 350], points(await el(8)))
+    await key(page, "Shift+S")
+    near("S: straight again, its ends where they were", [600, 250, 733.3, 283.3, 866.7, 316.7, 1000, 350], points(await el(8)))
+    same("S: still on its boxes, one step named so, the line still selected", [1, 2, "undo: straighten line", [8], "straighten-line"],
+        [(await el(8)).from_box, (await el(8)).to_box, await undo_title(), (await state()).canvas.selected, (await gui()).last_key.command])
+    await key(page, "Shift+S")
+    same("S again: it is straight, so there is no new step", ["undo: straighten line", "nothing to redo"], [await undo_title(), await page.locator("#redo").getAttribute("title")])
+    await key(page, "Control+z")
+    near("one undo: bent as it was", [733.3, 150], [(await el(8)).c1.x, (await el(8)).c1.y])
+    same("and the step before it is the bend", "undo: bend line", await undo_title())
+    await key(page, "Control+Shift+z")
+    await key(page, "Control+s")
+    same("C-s still saves (never saved: it asks for a name)", "save", (await dialog()).kind)
+    await key(page, "Escape")
+    await key(page, "Control+Shift+s")
+    same("C-S-s is still save as", ["save", "undo: straighten line"], [(await dialog()).kind, await undo_title()])
+    await key(page, "Escape")
+    await click_at(page, 1000, 380)         // box 2
+    await key(page, "Shift+S")
+    same("S on a box: nothing (the line's keys are the line's)", ["undo: select", null], [await undo_title(), (await gui()).last_key.command])
+
+    // -- the palette is edited: a "+" tile, a double click on a swatch, the color dialog
+    await key(page, "Alt+n")
+    await key(page, "Enter")
+    const palette = async () => (await state()).palette
+    same("the + tile comes after the last swatch, with its key", ["swatch-add", "C", 10], [await page.locator("#palette > :last-child").getAttribute("class"), await text_of(`[data-cmd="add-color"] .badge`), await count(".swatch[data-color]")])
+    same("a swatch's title says how to edit it", "#000000 · double-click to edit", await page.locator(`[data-color="0"]`).getAttribute("title"))
+    await page.locator(`[data-cmd="add-color"]`).click()
+    await idle(page)
+    same("+: the color dialog for a new color, starting from the color in hand; nothing sent", ["color", null, "#000000", "dialog", 10, 0],
+        [(await dialog()).kind, (await dialog()).index, await field.inputValue(), await text_of("#status-context"), (await palette()).colors.length, await count("#color-remove")])
+    same("the dialog has the text, the browser's color well and an alpha slider, showing one value", ["color", "#000000", "range", "100", "100%"],
+        [await page.locator("#color-well").getAttribute("type"), await page.locator("#color-well").inputValue(), await page.locator("#color-alpha").getAttribute("type"), await page.locator("#color-alpha").inputValue(), await text_of("#color-alpha-value")])
+    await field.fill("#FF88")
+    same("what is no Hex: the dialog says so", [1, true], [await count("#dialog.invalid"), (await text_of("#dialog-hint")).startsWith("not a color")])
+    await key(page, "Enter")
+    same("RET on what is no Hex: nothing is sent, the dialog stays", ["color", 10, "nothing to undo"], [(await dialog()).kind, (await palette()).colors.length, await undo_title()])
+    await field.fill(" #FF8800 ")
+    same("capitals are taken: the well and the preview show it", ["#ff8800", 0, "#ff8800"],
+        [await page.locator("#color-well").inputValue(), await count("#dialog.invalid"), await page.locator("#color-preview").evaluate(e => e.style.getPropertyValue("--c"))])
+    await key(page, "Enter")
+    same("RET: the color is the last swatch and in hand, one step, the diagram dirty", [11, "#ff8800", "#ff8800", "undo: add color", true, null],
+        [(await palette()).colors.length, (await palette()).colors[10], (await palette()).current, await undo_title(), (await state()).file.dirty, await dialog()])
+    same("the eleventh swatch has no key cap, and is the one marked", [0, "10", 10], [await count(`[data-color="10"] .badge`), await page.locator(".swatch.cur").getAttribute("data-color"), await count(".swatch .badge")])
+    await page.locator(`[data-color="0"]`).click()
+    await idle(page)
+    await page.waitForTimeout(450)   // not the first click of a double click
+    await page.locator(`[data-color="10"]`).click()
+    await idle(page)
+    same("the eleventh swatch is taken by a click", ["#ff8800", null], [(await palette()).current, await dialog()])
+    await page.waitForTimeout(450)
+
+    await page.locator(`[data-color="10"]`).dblclick()
+    await idle(page)
+    same("a double click on a swatch: its dialog, with Remove", ["color", 10, "#ff8800", 1], [(await dialog()).kind, (await dialog()).index, await field.inputValue(), await count("#color-remove")])
+    await page.locator("#color-alpha").fill("50")
+    same("the alpha slider at 50: eight digits", ["#ff880080", "50%"], [await field.inputValue(), await text_of("#color-alpha-value")])
+    await page.locator("#color-well").fill("#112233")
+    same("the color well gives the six digits; the alpha stays", ["#11223380", "50"], [await field.inputValue(), await page.locator("#color-alpha").inputValue()])
+    await page.locator("#color-alpha").fill("100")
+    same("the slider at 100: no alpha byte", "#112233", await field.inputValue())
+    await page.locator("#color-alpha").fill("25")
+    await page.locator(`[data-cmd="dlg-confirm"]`).click()
+    await idle(page)
+    same("Set: the swatch is that color, and so is the color in hand (it was the swatch's); one step", ["#11223340", "#11223340", "undo: change color", 11, null],
+        [(await palette()).colors[10], (await palette()).current, await undo_title(), (await palette()).colors.length, await dialog()])
+    await key(page, "Control+z")
+    same("undo: the swatch is back; the color in hand is never undone", ["#ff8800", "#11223340", 0], [(await palette()).colors[10], (await palette()).current, await count(".swatch.cur")])
+    await key(page, "Alt+c")
+    same("M-c with a color in hand that no swatch has: no dialog", null, await dialog())
+    await key(page, "2")
+    await key(page, "Alt+c")
+    same("M-c: the dialog of the swatch of the color in hand", ["color", 1, "#ffffff"], [(await dialog()).kind, (await dialog()).index, await field.inputValue()])
+    await key(page, "Escape")
+    same("ESC: nothing is sent", [null, "undo: add color"], [await dialog(), await undo_title()])
+    await key(page, "Shift+C")
+    same("S-c: the dialog for a new color, from the color in hand", ["color", null, "#ffffff"], [(await dialog()).kind, (await dialog()).index, await field.inputValue()])
+    await key(page, "Escape")
+
+    await page.locator(`[data-color="10"]`).dblclick()
+    await idle(page)
+    await page.locator("#color-remove").click()
+    await idle(page)
+    same("Remove: the swatch is gone, one step", [10, false, "undo: remove color", null], [(await palette()).colors.length, (await palette()).colors.includes("#ff8800"), await undo_title(), await dialog()])
+    await key(page, "Control+z")
+    same("undo: it is back", [11, "#ff8800"], [(await palette()).colors.length, (await palette()).colors[10]])
+
+    // saved and opened again, the palette is as it was
+    await key(page, "Control+s")
+    await field.fill("e2e_palette")
+    await key(page, "Enter")
+    same("saved with eleven colors", [true, false], [fs.existsSync(path.join(dir, "e2e_palette.json")), (await state()).file.dirty])
+    same("the file has the palette", 11, JSON.parse(fs.readFileSync(path.join(dir, "e2e_palette.json"), "utf8")).palette.length)
+    await key(page, "Alt+n")
+    same("a new diagram has ten", 10, (await palette()).colors.length)
+    await key(page, "Control+o")
+    await page.keyboard.type("e2e_palette")
+    await key(page, "Enter")
+    same("opened again: eleven, the last the one added", ["e2e_palette", 11, "#ff8800"], [(await state()).file.name, (await palette()).colors.length, (await palette()).colors[10]])
+
+    // the rail shows that it scrolls when the window is too low for it, and no swatch is cut
+    for (const hex of ["#aa0000", "#00aa00", "#0000aa"]) {
+        await key(page, "Shift+C")
+        await field.fill(hex)
+        await key(page, "Enter")
+    }
+    same("fourteen swatches", 14, await count(".swatch[data-color]"))
+    const rail = () => page.locator(".sidebar").evaluate(el => {
+        const r = el.getBoundingClientRect()
+        const inside = [...el.querySelectorAll(".swatch, .swatch-add, .tool")].every(b => { const q = b.getBoundingClientRect(); return q.left >= r.left && q.right <= r.left + el.clientLeft + el.clientWidth })
+        const before = el.scrollTop
+        el.scrollTop = 10000
+        const scrolled = el.scrollTop
+        el.scrollTop = before
+        return { overflows: el.scrollHeight > el.clientHeight, bar: el.offsetWidth - el.clientWidth, style: getComputedStyle(el).scrollbarWidth, inside, scrolled: scrolled > 0 }
+    })
+    same("at 1000px high the rail holds them all: nothing to scroll", [false, true], [(await rail()).overflows, (await rail()).inside])
+    await page.setViewportSize({ width: 1600, height: 500 })
+    await page.waitForTimeout(50)
+    {
+        const r = await rail()
+        same("at 500px high: it overflows, scrolls, has a scrollbar of its own width beside the swatches, and none is cut by it", [true, true, true, "auto", true], [r.overflows, r.scrolled, r.bar >= 6, r.style, r.inside])
+    }
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await page.waitForTimeout(50)
+
+    // the palette's only color cannot be removed: its dialog has no Remove
+    fs.writeFileSync(path.join(dir, "one_color.json"), JSON.stringify({ format: "diagrammer", version: 2, page: { w: 1600, h: 900 }, palette: ["#123456"], current: 0, snap_counter: 1, next_id: 1,
+        snapshots: [{ id: 0, name: "snapshot_0", elements: [] }] }))
+    await key(page, "Control+o")
+    await key(page, "Enter")   // discard
+    await page.keyboard.type("one_color")
+    await key(page, "Enter")
+    same("a file with one color", ["one_color", ["#123456"]], [(await state()).file.name, (await palette()).colors])
+    await page.locator(`[data-color="0"]`).dblclick()
+    await idle(page)
+    same("the only color: its dialog has no Remove", ["color", 0, 0], [(await dialog()).kind, (await dialog()).index, await count("#color-remove")])
+    await key(page, "Escape")
+    await key(page, "Alt+n")
+    same("and a new diagram after it has the ten again", 10, await count(".swatch[data-color]"))
 }
 
 same("no page error and no console error", [], errors)

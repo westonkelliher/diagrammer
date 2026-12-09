@@ -64,13 +64,21 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---- main ---- */
 .main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 12px 12px; }
-/* the rail scrolls when the window is too low for it (ten colors and five tools, or a file with more colors) */
-.sidebar { flex: none; width: 76px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 3px; }
+/* the rail scrolls when the window is too low for it (ten colors and five tools, or a palette with more colors), and shows
+   that it does: a thin scrollbar whenever there is more than fits. Its 10px are kept free at all times (the gutter and
+   2px of air) and taken back from the gap to the stage, so no swatch is cut by it and nothing shifts when it comes */
+.sidebar { flex: none; width: 86px; margin-right: -10px; padding-right: 2px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding-bottom: 3px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--textMuted); }
 .sidebar > .panel { flex: none; }
 .palette { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; }
 .swatch { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(var(--checkA) 0 25%, var(--checkB) 0 50%) 0 0 / 8px 8px; }
 .swatch { position: relative; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--border); cursor: pointer; padding: 0; }
 .swatch.cur { outline: 2px solid var(--info); outline-offset: 2px; }
+/* the tile after the last swatch: a new color */
+.swatch-add { position: relative; width: 24px; height: 24px; border-radius: 6px; border: 2px dashed var(--border); background: transparent; color: var(--textDim); cursor: pointer; padding: 0;
+  display: grid; place-items: center; }
+.swatch-add:hover { background: var(--rowHover); color: var(--text); border-color: var(--textDim); }
+.swatch-add svg { width: 12px; height: 12px; }
 .tools { padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .tool { position: relative; width: 44px; height: 40px; border: none; border-radius: 8px; background: transparent; color: var(--textDim); cursor: pointer; display: grid; place-items: center; }
 .tool:hover { background: var(--rowHover); color: var(--text); }
@@ -100,6 +108,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .handle.ctrl { fill: var(--select); }
 .handle.on { fill: var(--link); stroke: var(--link); }
 .link-target { fill: var(--linkFill); stroke: var(--link); stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* which box a selected line comes from and goes to: a word on a small tag at the outline of each */
+.link-tag { pointer-events: none; }
+.link-tag rect { fill: var(--link); }
+.link-tag text { fill: var(--linkText); font-family: 'DM Sans', sans-serif; font-weight: 700; }
 .handle-guide { stroke: var(--select); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 .text-editor { position: absolute; margin: 0; padding: 0; border: none; outline: 1px dashed var(--select); outline-offset: 3px; background: transparent; resize: none; overflow: hidden;
@@ -110,8 +122,15 @@ button, input, textarea { font: inherit; color: inherit; }
 .input:focus { border-color: var(--info); }
 
 /* ---- status bar ---- */
-.status { flex: none; height: 26px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--surface); font: 11px var(--mono); color: var(--textDim); white-space: nowrap; }
-#status-hint { color: var(--text); }
+.status { flex: none; height: 32px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--surface); font: 11px var(--mono); color: var(--textDim); white-space: nowrap; overflow: hidden; }
+/* the key hint: first after the context chip, in the text color and bigger than the rest, so the keys are not missed.
+   It keeps its width: when the bar is too narrow, what is right of it is cut first */
+#status-context { flex: none; }
+#status-hint { flex: none; color: var(--text); font: 13px var(--sans); }
+#status-hint:empty { display: none; }
+#status-hint .badge { font-size: 11px; padding: 3px 5px; }
+#status-hint .sep { color: var(--textMuted); margin: 0 2px; }
+.status-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip { font: 700 11px var(--mono); padding: 1px 6px; border-radius: 6px; color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
 .chip.na { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .chip.ctx-grab, .chip.ctx-text-edit, .chip.ctx-dialog { color: var(--pending); background: color-mix(in srgb, var(--pending) 16%, transparent); }
@@ -121,6 +140,18 @@ button, input, textarea { font: inherit; color: inherit; }
 .dialog { width: 420px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 0 1px 0 var(--edgeLit), 0 3px 0 var(--edgeShadow); }
 .dialog .input { width: 100%; }
 .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+/* the color dialog: the color over the checker, as text, the browser's color well, and a slider for alpha */
+.color-row { display: flex; align-items: center; gap: 10px; }
+.color-row .input { flex: 1; width: auto; }
+.color-preview { flex: none; width: 44px; height: 28px; cursor: default; }
+.color-well { flex: none; width: 44px; height: 28px; padding: 0; border: 2px solid var(--border); border-radius: 8px; background: var(--surfaceInset); cursor: pointer; }
+.color-well::-webkit-color-swatch-wrapper { padding: 2px; }
+.color-well::-webkit-color-swatch { border: none; border-radius: 4px; }
+.color-alpha { display: flex; align-items: center; gap: 10px; }
+.color-alpha input { flex: 1; accent-color: var(--info); }
+.color-alpha .mono { width: 40px; text-align: right; color: var(--textDim); font-size: 12px; }
+.dialog.invalid #dialog-hint { color: var(--danger); }
+.dialog.invalid [data-cmd="dlg-confirm"] { opacity: .35; filter: saturate(.25); cursor: default; }
 .dlist { max-height: 300px; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 6px; }
 .drow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font: 12px var(--mono); }
 .drow:hover { background: var(--rowHover); }

@@ -4,7 +4,7 @@
 //   GET  /health                  { ok, app, pid, port, diagrams_dir }
 //   GET  / and the page's files   web/index.html, theme.css, app.css, dist/app.js, the DM Sans files
 //   POST /events/page_load        Gui.page_load, then { ok: Gui.get_full_vsj() }
-//   POST /events/<event>          one of Gui's other 28 endpoint events, then { ok: Gui.get_pending_diff() }
+//   POST /events/<event>          one of Gui's other 32 endpoint events, then { ok: Gui.get_pending_diff() }
 // An err of the backend is always a bug (of the page or of the backend): it is answered { err } with status 500.
 // Every proto call goes through logged_call, which writes it to this run's session log (logs/<time>.ces):
 //   cd vibes/backend && ceb --test . --script <log>       replays it
@@ -70,7 +70,7 @@ function logged_call(proto: string, args: Json | null): Result {
     return result
 }
 
-// the one place that names Gui's protos: the 29 endpoint events, the boot event, the four receivers, the two reads
+// the one place that names Gui's protos: the 33 endpoint events, the boot event, the four receivers, the two reads
 function call_gui(proto: string, a: Json | null): Result {
     const args = a as any
     if (proto === "startup") return Gui.startup(args)
@@ -109,6 +109,10 @@ function call_gui(proto: string, a: Json | null): Result {
     else if (proto === "set_file") return Gui.set_file(args)
     else if (proto === "open_pointed_file") return Gui.open_pointed_file(args)
     else if (proto === "pointed_file_opened") return Gui.pointed_file_opened(args)
+    else if (proto === "straighten_line") return Gui.straighten_line(args)
+    else if (proto === "add_color") return Gui.add_color(args)
+    else if (proto === "change_color") return Gui.change_color(args)
+    else if (proto === "remove_color") return Gui.remove_color(args)
     else return { err: `no proto Gui.${proto}` }
 }
 
@@ -117,7 +121,8 @@ function call_gui(proto: string, a: Json | null): Result {
 const NO_ARGS = ["select_all", "delete_selection", "new_snapshot", "undo", "redo", "new_diagram", "list_diagrams", "save"]
 const WITH_ARGS = ["take_tool", "pick_color", "select", "select_touching", "add_box", "add_line", "add_brush", "add_text",
     "move_selection", "resize_box", "set_line_point", "set_text", "select_snapshot", "save_as",
-    "swing_line", "export", "set_label", "set_file", "open_pointed_file"]
+    "swing_line", "export", "set_label", "set_file", "open_pointed_file",
+    "straighten_line", "add_color", "change_color", "remove_color"]
 
 // a name the page may ask to open: what Gui.save_as takes as a file name (specs/gui.ts), so never a path
 function is_file_name(name: unknown): name is string {

@@ -1,49 +1,106 @@
-# Links.box_at: the box a point is on: the topmost whose rect, grown by 12px on every side, holds it
+# Links.box_at: the box a point is on: the one whose border is nearest, when that is no further than 24px.
+# 09-Dec weston: being in a box is irrelevant; arrows touch the edge of the box they point to, or are very near it.
+# The first box is x 100..300, y 100..200; the second x 600..800, y 100..200.
 
-# inside the box, on its edge, and up to 12px outside it
-Links.box_at {"point": {"x": 200, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
-> 1
+# on the border: a side, a corner
 Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 1
+Links.box_at {"point": {"x": 100, "y": 100}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+# outside it: up to 24px from the border, and no further
 Links.box_at {"point": {"x": 312, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 1
-Links.box_at {"point": {"x": 313, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
-> null
-# the corners of the grown rect are held, a pixel beyond is not
-Links.box_at {"point": {"x": 88, "y": 88}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 324, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 1
-Links.box_at {"point": {"x": 87, "y": 88}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 325, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > null
-Links.box_at {"point": {"x": 88, "y": 87}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
-> null
-Links.box_at {"point": {"x": 312, "y": 212}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 200, "y": 76}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 1
-Links.box_at {"point": {"x": 312, "y": 213}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 200, "y": 75}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > null
+# inside it, the same measure: up to 24px from the nearest side, and no further
+Links.box_at {"point": {"x": 124, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+Links.box_at {"point": {"x": 125, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+Links.box_at {"point": {"x": 200, "y": 176}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+Links.box_at {"point": {"x": 200, "y": 175}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+# the middle of the box is 50 from its border: on no box. Being inside counts for nothing
+Links.box_at {"point": {"x": 200, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+# off a corner the distance is the straight one: 12 right and 16 down is 20; 15 and 20 is 25; 7 and 24 is 25.
+# 24 right and 24 down (a corner the old grown rect held, had it grown by 24) is 33.9
+Links.box_at {"point": {"x": 312, "y": 216}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+Links.box_at {"point": {"x": 315, "y": 220}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+Links.box_at {"point": {"x": 307, "y": 224}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+Links.box_at {"point": {"x": 324, "y": 224}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+Links.box_at {"point": {"x": 88, "y": 84}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
 # the other box; between the two; no boxes at all
 Links.box_at {"point": {"x": 650, "y": 90}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 2
 Links.box_at {"point": {"x": 450, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > null
-Links.box_at {"point": {"x": 200, "y": 150}, "boxes": []}
+Links.box_at {"point": {"x": 300, "y": 150}, "boxes": []}
 > null
 
-# two boxes over one point: the last of the list (the latest added, the topmost) has it
-Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 280, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
-> 4
-Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 4, "type": "box", "x": 280, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+# a frame round everything: a point deep inside it is far from its border, and not on it, whichever was added first
+Links.box_at {"point": {"x": 450, "y": 400}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+Links.box_at {"point": {"x": 450, "y": 400}, "boxes": [{"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+# a box inside the frame has the point that is on its border, though the frame was added later and lies over it
+Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 1
-# the 12px round the top box count as much as its inside: 270 is outside it and inside the first box
-Links.box_at {"point": {"x": 270, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 280, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
-> 4
-# it is the topmost, not the smallest: a big box added after the small one inside it has the point
-Links.box_at {"point": {"x": 120, "y": 120}, "boxes": [{"id": 4, "type": "box", "x": 100, "y": 100, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+# and the frame has what is near its own border
+Links.box_at {"point": {"x": 10, "y": 400}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 5
-Links.box_at {"point": {"x": 120, "y": 120}, "boxes": [{"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 100, "y": 100, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 1000, "y": 400}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 5
+# both borders in reach: the nearer has it, in either order. (20, 50) is 20 from the frame's left side and 10 from the small box's;
+# (12, 50) is 12 from the frame's and 18 from the small box's
+Links.box_at {"point": {"x": 20, "y": 50}, "boxes": [{"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 4
+Links.box_at {"point": {"x": 20, "y": 50}, "boxes": [{"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 4
+Links.box_at {"point": {"x": 12, "y": 50}, "boxes": [{"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 5
+Links.box_at {"point": {"x": 12, "y": 50}, "boxes": [{"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 5
+# equally near (15 from each): the last of the list, the latest added, the topmost
+Links.box_at {"point": {"x": 15, "y": 50}, "boxes": [{"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 4
+Links.box_at {"point": {"x": 15, "y": 50}, "boxes": [{"id": 4, "type": "box", "x": 30, "y": 30, "w": 50, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 5, "type": "box", "x": 0, "y": 0, "w": 1000, "h": 800, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 5
+# two borders through one point: the same
+Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 300, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 4
+Links.box_at {"point": {"x": 300, "y": 150}, "boxes": [{"id": 4, "type": "box", "x": 300, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
+# a point inside one box and outside another: only the distances count. (290, 150) is 10 inside the first box and 10 left of the later one: equally near, the later;
+# (290, 110) is 10 inside the first and 14.1 off the later one's corner: the first
+Links.box_at {"point": {"x": 290, "y": 150}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 300, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 4
+Links.box_at {"point": {"x": 290, "y": 110}, "boxes": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "box", "x": 300, "y": 120, "w": 60, "h": 60, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 1
 
-# a box of no size still has its 12px
-Links.box_at {"point": {"x": 19, "y": 19}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+# a box of no size is a point, and has what is within 24px of it
+Links.box_at {"point": {"x": 7, "y": 31}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > 6
-Links.box_at {"point": {"x": 20, "y": 19}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+Links.box_at {"point": {"x": 7, "y": 32}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
 > null
+Links.box_at {"point": {"x": 19, "y": 23}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> 6
+Links.box_at {"point": {"x": 22, "y": 27}, "boxes": [{"id": 6, "type": "box", "x": 7, "y": 7, "w": 0, "h": 0, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]}
+> null
+# what is refused: no point; what is no list of whole boxes
+Links.box_at {"point": {"x": 1}, "boxes": []}
+! *
+Links.box_at {"point": {"x": 1, "y": 1}, "boxes": [{"id": 9, "type": "text", "x": 0, "y": 0, "text": "hi", "color": "#000000", "size": 38, "bold": true}]}
+! *

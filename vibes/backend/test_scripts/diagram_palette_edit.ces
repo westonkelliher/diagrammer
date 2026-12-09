@@ -1,0 +1,101 @@
+# Diagram, 09-Dec: a change of the palette is a step like any other: one undo, a new revision (the diagram is dirty),
+# and the selection stays. Run from backend/.
+
+Diagram.add_color {"hex": "#ff8800"}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#d93a2b"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/colors.json"}
+Diagram.can_remove_color
+> true
+
+Diagram.add_color {"hex": "#ff8800"}
+Diagram.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+Diagram.undo_label
+> "add color"
+Diagram.is_dirty
+> true
+Diagram.selected
+> [1]
+Diagram.undo
+Diagram.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "add color"
+Diagram.redo
+
+Diagram.change_color {"index": 3, "hex": "#00aa00"}
+Diagram.palette
+> ["#000000", "#ffffff", "#6b7280", "#00aa00", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+Diagram.undo_label
+> "change color"
+# the box drawn in the color that was there keeps it
+Diagram.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#d93a2b", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# changed to what it is: no step
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/colors.json"}
+Diagram.change_color {"index": 3, "hex": "#00aa00"}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "change color"
+
+Diagram.remove_color {"index": 0}
+Diagram.palette
+> ["#ffffff", "#6b7280", "#00aa00", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+Diagram.undo_label
+> "remove color"
+Diagram.is_dirty
+> true
+Diagram.selected
+> [1]
+# the steps come back one by one
+Diagram.undo
+Diagram.undo
+Diagram.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+Diagram.undo
+Diagram.palette
+> ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
+Diagram.redo
+Diagram.redo
+Diagram.redo
+Diagram.palette
+> ["#ffffff", "#6b7280", "#00aa00", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800"]
+
+# refused, and nothing recorded
+Diagram.add_color {"hex": "#AABBCC"}
+! *
+Diagram.change_color {"index": 99, "hex": "#aabbcc"}
+! *
+Diagram.remove_color {"index": 99}
+! *
+Diagram.undo_label
+> "remove color"
+
+# the palette is in the file: saved with one color more, the file text has it (11 colors here, the last the new one)
+Diagram.new_diagram
+Diagram.add_color {"hex": "#ff8800"}
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\",\n  \"#ff8800\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 1,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"elements\": []\n  }\n ]\n}\n"
+
+# a file with two colors: down to one, and no further
+Diagram.load_diagram {"diagram_fixture": "fixtures/empty_v2.json", "hash": "f3f34c5e21e6a102e8ba592e7406c6423e0798a1ff2f9d4c7531d5241d69fe14"}
+Diagram.remove_color {"index": 1}
+Diagram.palette
+> ["#000000"]
+Diagram.can_remove_color
+> false
+Diagram.remove_color {"index": 0}
+! *
+Diagram.undo_label
+> "remove color"
+Diagram.undo
+Diagram.palette
+> ["#000000", "#ffffff"]
+Diagram.is_dirty
+> false

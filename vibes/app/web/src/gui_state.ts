@@ -33,10 +33,11 @@ export type Typing = { id: ElementId | null, x: number, y: number, text: string,
 
 // an open dialog. open: the list of vsj.diagrams with a filter and a cursor. save: a name. discard: the question
 // before unsaved work is dropped, and what was asked for (then). label, file: one field (name) for the label of
-// the line <id>, or the file it points at
+// the line <id>, or the file it points at. color: the color being chosen, as text (name: what is typed so far,
+// what the color well and the alpha slider write too), for the palette's swatch <index>, or a new color (index null)
 export type Dialog = {
-    kind: "open" | "save" | "discard" | "label" | "file",
-    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: ElementId | null, sent: boolean,
+    kind: "open" | "save" | "discard" | "label" | "file" | "color",
+    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: ElementId | null, index: number | null, sent: boolean,
 }
 
 export type Toast = { key: number, text: string, kind: "info" | "done" | "danger" }
@@ -52,6 +53,7 @@ export type GuiState = {
     keybinds_open: boolean,
     mouse: Point,                             // the last place of the mouse on the page: a grab starts from it
     last_press: { time: number, id: ElementId | null, at: Point },   // for a double click: the canvas is drawn anew between the two
+    last_swatch: { time: number, index: number },                    // for a double click on a swatch: the palette is drawn anew between the two
     last_key: { combo: string, command: string | null } | null,   // shown in the status bar
     toasts: Toast[],                          // the notifs on screen: each leaves after 3s
     next_toast: number,
@@ -69,6 +71,7 @@ export function new_gui_state(theme: "dark" | "light"): GuiState {
         keybinds_open: false,
         mouse: { x: 0, y: 0 },
         last_press: { time: 0, id: null, at: { x: 0, y: 0 } },
+        last_swatch: { time: 0, index: -1 },
         last_key: null,
         toasts: [],
         next_toast: 1,

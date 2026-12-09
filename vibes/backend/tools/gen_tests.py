@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
+# 09-Dec follow-up (vibes/TODO_followup_attach_hotkeys.md): an end is on the box whose border is nearest, within 24px (it was: the topmost box whose rect,
+# grown by 12px, holds it). links_box_at is rewritten; links_linked, links_followed, doc_links_attach, doc_links_follow, doc_swing, gui_links, diagram_links_load,
+# diagram_load_v1 changed where that rule shows (a point deep inside a box is on no box now). New: fixtures/kept_links.json, and the scripts at the end
+# ("follow-up" below): a line made straight, the palette changed. Every older fixture is byte for byte what it was.
 # 09-Dec +3 (vibes/TODO_plus3_export.md): its scripts are at the end ("+3" below). 20 older scripts changed only in that a whole line has file (whole()); shapes_line_geom, render and
 # diagram_links_load changed where the spec did (a line's edge, label_text; linked.json written back has the new key). fixtures/linked.json and stale_links.json are kept byte for byte as +2 wrote them.
 # 09-Dec +2 (vibes/TODO_plus2_links.md): the scripts of +2 are at the end ("+2" below). Of the core's 44 scripts 11 changed, and only where the
@@ -88,8 +92,8 @@ V1_MIN_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
                 "elements": {"by_snapshot": {
                     "0": [box(1, 10, 20, 100, 50, color="#112233"), line(2, (0, 0), (20, 10), (80, 30), (100, 50), width=4, label="calls", label_off=P(5, -7))],
                     "1": [box(1, 10, 220, 100, 50, color="#112233"), text(3, 5, 6, "hi")]}, "next_id": 4}}
-# +2: loaded, its line is looked up: p0 (0, 0) is on no box, p3 (100, 50) is in the box. The file's own from_box 1, to_box null were stale, and are dropped
-V1_MIN_LINKED = json.loads(json.dumps(V1_MIN_STATE)); V1_MIN_LINKED["elements"]["by_snapshot"]["0"][1] = whole(V1_MIN_STATE["elements"]["by_snapshot"]["0"][1], None, 1)
+# +2: loaded, its line is looked up, and the file's own from_box 1, to_box null are not read. 09-Dec: p0 (0, 0) is 22.4 from the box's corner (10 left of it, 20 above), p3 (100, 50) is 10 inside its right side: both on box 1 (under the rule before, p0 was on none)
+V1_MIN_LINKED = json.loads(json.dumps(V1_MIN_STATE)); V1_MIN_LINKED["elements"]["by_snapshot"]["0"][1] = whole(V1_MIN_STATE["elements"]["by_snapshot"]["0"][1], 1, 1)
 V1_MIN_AS_V2 = text_of(file_of(V1_MIN_LINKED))
 
 # weston's real version 1 file, copied byte for byte
@@ -2098,7 +2102,7 @@ Diagram.undo
 # loading does not make it dirty, though the file on disk is still version 1
 Diagram.is_dirty
 > false
-# written back it is version 2, with nothing left of m, c3, c4, labelOff, snapCounter, nextId (+2: nor of the file's stale from_box 1, to_box null: looked up, they are null and 1)
+# written back it is version 2, with nothing left of m, c3, c4, labelOff, snapCounter, nextId (+2: nor of the file's own from_box 1, to_box null: looked up, both ends are on box 1)
 Diagram.file_text
 > {json.dumps(V1_MIN_AS_V2)}
 # the next ids come after what the file had
@@ -2730,68 +2734,136 @@ Gui.get_full_vsj
 # ================================================================ +2: lines know their boxes (specs/links.ts)
 # The scene of most of these: two boxes side by side and a line from the right edge of the first to the left edge of the second.
 # Every number is whole and every proportion a half or a quarter, so the answers are exact.
-LA = box(1, 100, 100, 200, 100)          # x 100..300, y 100..200; grown by 12: 88..312, 88..212
-LB = box(2, 600, 100, 200, 100)          # x 600..800; grown: 588..812
+LA = box(1, 100, 100, 200, 100)          # x 100..300, y 100..200
+LB = box(2, 600, 100, 200, 100)          # x 600..800
 LL = line(3, (300, 150), (400, 150), (500, 150), (600, 150))
 L12 = whole(LL, 1, 2)
-LTOP = box(4, 280, 120, 60, 60)          # a box over the line's p0, added later: the topmost there
-LIN = line(5, (120, 120), (150, 140), (180, 160), (210, 180))   # a line inside the first box
+LTOP = box(4, 280, 120, 60, 60)          # a box over the line's p0, added later. Before 09-Dec the topmost there; now its border is 20 from p0 and the first box's 0. It is in fixtures/linked.json
+LTIE = box(4, 300, 120, 60, 60)          # 09-Dec: a later box whose left side runs through the line's p0: as near as the first box's border, and on top
+LIN = line(5, (120, 120), (150, 140), (180, 160), (210, 180))   # a line inside the first box, each end 20 from its border
+FRAME = box(5, 0, 0, 1000, 800)          # a big frame round everything
+SMALL = box(4, 30, 30, 50, 50)           # a small box inside the frame, 30 from its left and top sides
 def at(x, y, boxes): return f'Links.box_at {{"point": {c(P(x, y))}, "boxes": {c(boxes)}}}'
+def py_box_at(x, y, boxes):   # box_at as specs/links.ts gives it, for the expectations of weston's real file (EG_LINKS). The scripts' own cases are worked out by hand
+    found, best = None, None
+    for b in boxes:
+        l, r, t, m = x - b["x"], b["x"] + b["w"] - x, y - b["y"], b["y"] + b["h"] - y
+        if min(l, r, t, m) >= 0: d = min(l, r, t, m)
+        else: d = (max(-l, 0, -r) ** 2 + max(-t, 0, -m) ** 2) ** 0.5
+        if d <= 24 and (best is None or d <= best): found, best = b["id"], d
+    return found
 script("links_box_at", f"""
-# Links.box_at: the box a point is on: the topmost whose rect, grown by 12px on every side, holds it
+# Links.box_at: the box a point is on: the one whose border is nearest, when that is no further than 24px.
+# 09-Dec weston: being in a box is irrelevant; arrows touch the edge of the box they point to, or are very near it.
+# The first box is x 100..300, y 100..200; the second x 600..800, y 100..200.
 
-# inside the box, on its edge, and up to 12px outside it
-{at(200, 150, [LA, LB])}
-> 1
+# on the border: a side, a corner
 {at(300, 150, [LA, LB])}
 > 1
+{at(100, 100, [LA, LB])}
+> 1
+# outside it: up to 24px from the border, and no further
 {at(312, 150, [LA, LB])}
 > 1
-{at(313, 150, [LA, LB])}
-> null
-# the corners of the grown rect are held, a pixel beyond is not
-{at(88, 88, [LA, LB])}
+{at(324, 150, [LA, LB])}
 > 1
-{at(87, 88, [LA, LB])}
+{at(325, 150, [LA, LB])}
 > null
-{at(88, 87, [LA, LB])}
-> null
-{at(312, 212, [LA, LB])}
+{at(200, 76, [LA, LB])}
 > 1
-{at(312, 213, [LA, LB])}
+{at(200, 75, [LA, LB])}
 > null
+# inside it, the same measure: up to 24px from the nearest side, and no further
+{at(124, 150, [LA, LB])}
+> 1
+{at(125, 150, [LA, LB])}
+> null
+{at(200, 176, [LA, LB])}
+> 1
+{at(200, 175, [LA, LB])}
+> null
+# the middle of the box is 50 from its border: on no box. Being inside counts for nothing
+{at(200, 150, [LA, LB])}
+> null
+# off a corner the distance is the straight one: 12 right and 16 down is 20; 15 and 20 is 25; 7 and 24 is 25.
+# 24 right and 24 down (a corner the old grown rect held, had it grown by 24) is 33.9
+{at(312, 216, [LA, LB])}
+> 1
+{at(315, 220, [LA, LB])}
+> null
+{at(307, 224, [LA, LB])}
+> null
+{at(324, 224, [LA, LB])}
+> null
+{at(88, 84, [LA, LB])}
+> 1
 # the other box; between the two; no boxes at all
 {at(650, 90, [LA, LB])}
 > 2
 {at(450, 150, [LA, LB])}
 > null
-{at(200, 150, [])}
+{at(300, 150, [])}
 > null
 
-# two boxes over one point: the last of the list (the latest added, the topmost) has it
-{at(300, 150, [LA, LTOP])}
-> 4
-{at(300, 150, [LTOP, LA])}
+# a frame round everything: a point deep inside it is far from its border, and not on it, whichever was added first
+{at(450, 400, [LA, LB, FRAME])}
+> null
+{at(450, 400, [FRAME, LA, LB])}
+> null
+# a box inside the frame has the point that is on its border, though the frame was added later and lies over it
+{at(300, 150, [LA, LB, FRAME])}
 > 1
-# the 12px round the top box count as much as its inside: 270 is outside it and inside the first box
-{at(270, 150, [LA, LTOP])}
-> 4
-# it is the topmost, not the smallest: a big box added after the small one inside it has the point
-{at(120, 120, [box(4, 100, 100, 50, 50), box(5, 0, 0, 1000, 800)])}
+# and the frame has what is near its own border
+{at(10, 400, [LA, LB, FRAME])}
 > 5
-{at(120, 120, [box(5, 0, 0, 1000, 800), box(4, 100, 100, 50, 50)])}
+{at(1000, 400, [LA, LB, FRAME])}
+> 5
+# both borders in reach: the nearer has it, in either order. (20, 50) is 20 from the frame's left side and 10 from the small box's;
+# (12, 50) is 12 from the frame's and 18 from the small box's
+{at(20, 50, [FRAME, SMALL])}
 > 4
+{at(20, 50, [SMALL, FRAME])}
+> 4
+{at(12, 50, [FRAME, SMALL])}
+> 5
+{at(12, 50, [SMALL, FRAME])}
+> 5
+# equally near (15 from each): the last of the list, the latest added, the topmost
+{at(15, 50, [FRAME, SMALL])}
+> 4
+{at(15, 50, [SMALL, FRAME])}
+> 5
+# two borders through one point: the same
+{at(300, 150, [LA, LTIE])}
+> 4
+{at(300, 150, [LTIE, LA])}
+> 1
+# a point inside one box and outside another: only the distances count. (290, 150) is 10 inside the first box and 10 left of the later one: equally near, the later;
+# (290, 110) is 10 inside the first and 14.1 off the later one's corner: the first
+{at(290, 150, [LA, LTIE])}
+> 4
+{at(290, 110, [LA, LTIE])}
+> 1
 
-# a box of no size still has its 12px
-{at(19, 19, [box(6, 7, 7, 0, 0)])}
+# a box of no size is a point, and has what is within 24px of it
+{at(7, 31, [box(6, 7, 7, 0, 0)])}
 > 6
-{at(20, 19, [box(6, 7, 7, 0, 0)])}
+{at(7, 32, [box(6, 7, 7, 0, 0)])}
 > null
+{at(19, 23, [box(6, 7, 7, 0, 0)])}
+> 6
+{at(22, 27, [box(6, 7, 7, 0, 0)])}
+> null
+# what is refused: no point; what is no list of whole boxes
+Links.box_at {{"point": {{"x": 1}}, "boxes": []}}
+! *
+Links.box_at {{"point": {c(P(1, 1))}, "boxes": [{c(text(9, 0, 0, "hi"))}]}}
+! *
 """)
 
 def linked(l, afresh, boxes): return f'Links.linked {{"line": {c(l)}, "afresh": {c(afresh)}, "boxes": {c(boxes)}}}'
 LFAR = line(3, (0, 0), (100, 0), (200, 0), (300, 0))
-LTOP3 = box(6, 580, 120, 60, 60)         # a box over the line's p3, added later
+LTOP3 = box(6, 540, 120, 60, 60)         # a later box whose right side runs through the line's p3
 LDRESSED = line(3, (300, 150), (360, 90), (440, 210), (600, 150), color="#11223380", width=2, kickback=True, dashed=True, label="calls", label_off=P(0, -30))
 script("links_linked", f"""
 # Links.linked: a line with from_box and to_box as they are among the boxes of its snapshot.
@@ -2800,7 +2872,7 @@ script("links_linked", f"""
 # a free line across two boxes: p0 is on the first, p3 on the second
 {linked(whole(LL), [], [LA, LB])}
 > {c(L12)}
-# both ends on one box; on none
+# both ends on one box (each 20 inside its border); on none
 {linked(whole(LIN), [], [LA, LB])}
 > {c(whole(LIN, 1, 1))}
 {linked(whole(LL), [], [])}
@@ -2809,24 +2881,24 @@ script("links_linked", f"""
 {linked(whole(LDRESSED), [], [LA, LB])}
 > {c(whole(LDRESSED, 1, 2))}
 
-# an end that is on a box stays on it, though a later box lies over it: only the free end is looked up
-{linked(whole(LL, 1, None), [], [LA, LB, LTOP])}
+# an end that is on a box stays on it, though the border of a later box is as near (and on top): only the free end is looked up
+{linked(whole(LL, 1, None), [], [LA, LB, LTIE])}
 > {c(whole(LL, 1, 2))}
 # afresh: the end the user has just put there is looked up, and the topmost box has it
-{linked(whole(LL, 1, None), ["p0"], [LA, LB, LTOP])}
+{linked(whole(LL, 1, None), ["p0"], [LA, LB, LTIE])}
 > {c(whole(LL, 4, 2))}
 # afresh p3, where there is no box: free. p0 is not looked up
-{linked(whole(LL, 1, 2), ["p3"], [LA, LTOP])}
+{linked(whole(LL, 1, 2), ["p3"], [LA, LTIE])}
 > {c(whole(LL, 1, None))}
 # both afresh
-{linked(whole(LL, 1, 2), ["p0", "p3"], [LA, LB, LTOP])}
+{linked(whole(LL, 1, 2), ["p0", "p3"], [LA, LB, LTIE])}
 > {c(whole(LL, 4, 2))}
 # p3 the same: it stays on its box under a later one, until it is named afresh; and p0 afresh leaves p3 alone
-{linked(whole(LL, 1, 2), [], [LA, LB, LTOP, LTOP3])}
+{linked(whole(LL, 1, 2), [], [LA, LB, LTIE, LTOP3])}
 > {c(whole(LL, 1, 2))}
-{linked(whole(LL, 1, 2), ["p0"], [LA, LB, LTOP, LTOP3])}
+{linked(whole(LL, 1, 2), ["p0"], [LA, LB, LTIE, LTOP3])}
 > {c(whole(LL, 4, 2))}
-{linked(whole(LL, 1, 2), ["p3"], [LA, LB, LTOP, LTOP3])}
+{linked(whole(LL, 1, 2), ["p3"], [LA, LB, LTIE, LTOP3])}
 > {c(whole(LL, 1, 6))}
 
 # a box that is gone: that end is looked up, and is on a box still under it, or free
@@ -2836,6 +2908,13 @@ script("links_linked", f"""
 > {c(whole(LL, None, 2))}
 {linked(whole(LL, 1, 2), [], [])}
 > {c(whole(LL))}
+
+# a line from the middle of one box to the middle of the other (as the build before 09-Dec linked them): looked up, both ends are free;
+# on their boxes already, they stay on them
+{linked(whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150))), [], [LA, LB])}
+> {c(whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150))))}
+{linked(whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150)), 1, 2), [], [LA, LB])}
+> {c(whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150)), 1, 2))}
 
 # linked does not ask where an end that is on a box lies: it stays on its box (that it lies there is Doc's doing, with followed)
 {linked(whole(LFAR, 2, None), [], [LA, LB])}
@@ -2875,7 +2954,10 @@ script("links_followed", f"""
        ((100, 100), (100, 100), "the top left corner stays the corner"),
        ((150, 125), (200, 150), "a quarter in from the left and from the top: still a quarter in"),
        ((312, 150), (512, 200), "12px right of the box: still 12px right of it"),
-       ((88, 212), (88, 312), "12px left of it and 12px below it: the same distances from the new edges")], (100, 100, 400, 200))}
+       ((324, 150), (524, 200), "24px right of it, at the end of the reach: still 24px right of it"),
+       ((88, 212), (88, 312), "12px left of it and 12px below it: the same distances from the new edges"),
+       ((120, 150), (140, 200), "20 inside its left side: 40 inside now, further than the reach (24). followed does not ask: the end is on its box"),
+       ((200, 150), (300, 200), "the middle of the box (an end the build before 09-Dec put there) is the middle still")], (100, 100, 400, 200))}
 
 # --- resized from its top left corner: the left and top edges move too
 {rays([((300, 150), (450, 160), "on the right edge, half way down"),
@@ -2911,9 +2993,11 @@ def dmove(ids, dx, dy): return f'Doc.move {{"ids": {c(ids)}, "dx": {dx}, "dy": {
 def dresize(id, r): return f'Doc.resize_box {{"id": {id}, "rect": {c(R(*r))}}}'
 L4 = line(4, (300, 400), (400, 400), (500, 400), (600, 400))
 L5 = line(5, (120, 120), (150, 140), (180, 160), (210, 180))
-L6 = line(6, (312, 212), (479, 212), (646, 212), (813, 212))
+L6 = line(6, (201, 224), (409, 200), (617, 176), (825, 152))
 B7 = box(7, 250, 380, 100, 100)
-B8 = box(8, 280, 120, 60, 60)
+B8 = box(8, 300, 120, 60, 60)
+B9 = box(9, 400, 300, 400, 300)
+B10 = box(10, 590, 380, 40, 40)
 script("doc_links_attach", f"""
 # Doc, +2: an end is on a box from the moment it is put there, or a box is put under it
 
@@ -2925,10 +3009,10 @@ Doc.elements
 > [{c(LA)}, {c(LB)}, {c(L12)}]
 # drawn on empty paper: both ends free
 {dline((300, 400), (600, 400))}
-# drawn inside one box: both ends on it
+# drawn inside one box, each end 20 from its border: both ends on it
 {dline((120, 120), (210, 180))}
-# 12px outside a box (here its grown corner) is on it; 13px outside is not
-{dline((312, 212), (813, 212))}
+# 24px outside a box (here below the first) is on it; 25px outside (right of the second) is not
+{dline((201, 224), (825, 152))}
 Doc.elements
 > [*, *, *, {c(whole(L4))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}]
 
@@ -2936,10 +3020,15 @@ Doc.elements
 {dpoint(4, "p3", (650, 205))}
 Doc.elements
 > [*, *, *, {c(whole(line(4, (300, 400), (400, 400), (550, 205), (650, 205)), None, 2))}, *, *]
-# let go elsewhere on the box: still on it; let go off it: free
-{dpoint(4, "p3", (700, 150))}
+# let go elsewhere near its border, here 10 inside the bottom side: still on it
+{dpoint(4, "p3", (700, 190))}
 Doc.elements
 > [*, *, *, {{"id": 4, "from_box": null, "to_box": 2}}, *, *]
+# let go in the middle of the box, 50 from its border: free. Being inside a box counts for nothing
+{dpoint(4, "p3", (700, 150))}
+Doc.elements
+> [*, *, *, {{"id": 4, "p3": {c(P(700, 150))}, "from_box": null, "to_box": null}}, *, *]
+# let go off it: free
 {dpoint(4, "p3", (600, 400))}
 Doc.elements
 > [*, *, *, {c(whole(L4))}, *, *]
@@ -2954,12 +3043,12 @@ Doc.elements
 > [*, *, {c(whole(line(3, (300, 150), (400, 50), (500, 150), (600, 150)), 1, 2))}, ...]
 {dpoint(3, "c1", (400, 150))}
 
-# add_box: a box drawn under a free end takes it
+# add_box: a box drawn with its border in reach of a free end takes it (the end is 20 inside its top side)
 Doc.add_box {{"rect": {c(R(250, 380, 100, 100))}, "color": "#000000"}}
 Doc.elements
 > [*, *, *, {c(whole(L4, 7, None))}, *, *, {c(B7)}]
-# a box drawn over an end that is on a box does not: the line stays on the first box, though the new one is on top
-Doc.add_box {{"rect": {c(R(280, 120, 60, 60))}, "color": "#000000"}}
+# a box drawn with its border through an end that is on a box does not: the line stays on the first box, though the new one is as near and on top
+Doc.add_box {{"rect": {c(R(300, 120, 60, 60))}, "color": "#000000"}}
 Doc.elements
 > [*, *, {c(L12)}, *, *, *, *, {c(B8)}]
 # nor when the line's other end is let go somewhere: only the end that was put is looked up
@@ -2967,16 +3056,16 @@ Doc.elements
 Doc.elements
 > [*, *, {c(whole(line(3, (300, 150), (400, 150), (510, 150), (610, 150)), 1, 2))}, ...]
 {dpoint(3, "p3", (600, 150))}
-# until the user lets that end go there again: now the topmost box has it
+# until the user lets that end go there again: now, of two borders as near, the topmost box has it
 {dpoint(3, "p0", (300, 150))}
 Doc.elements
 > [*, *, {c(whole(LL, 8, 2))}, ...]
 
-# remove: the box on top is gone, and the end is on the box still under it. The line stays where it is
+# remove: the box on top is gone, and the end is on the box it is still in reach of. The line stays where it is
 Doc.remove {{"ids": [8]}}
 Doc.elements
 > [*, *, {c(L12)}, *, *, *, *]
-# no box under it: free
+# no box in reach: free
 Doc.remove {{"ids": [2]}}
 Doc.elements
 > [{c(LA)}, {c(whole(LL, 1, None))}, {c(whole(L4, 7, None))}, {c(whole(L5, 1, 1))}, {c(whole(L6, 1, None))}, {c(B7)}]
@@ -2984,6 +3073,19 @@ Doc.elements
 Doc.remove {{"ids": [1, 5]}}
 Doc.elements
 > [{c(whole(LL))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}]
+
+# a frame drawn round a free end takes nothing: the end of line 4 at (600, 400) is 100 inside its top side
+Doc.add_box {{"rect": {c(R(400, 300, 400, 300))}, "color": "#000000"}}
+Doc.elements
+> [{c(whole(LL))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}, {c(B9)}]
+# a small box drawn inside the frame, its left side 10 from that end, takes it
+Doc.add_box {{"rect": {c(R(590, 380, 40, 40))}, "color": "#000000"}}
+Doc.elements
+> [*, {c(whole(L4, 7, 10))}, *, *, {c(B9)}, {c(B10)}]
+# the small box removed: the end is free again, in the middle of the frame
+Doc.remove {{"ids": [10]}}
+Doc.elements
+> [*, {c(whole(L4, 7, None))}, *, *, {c(B9)}]
 """)
 
 script("doc_links_follow", f"""
@@ -3023,7 +3125,7 @@ Doc.elements
 Doc.elements
 > [{c(box(1, 100, 260, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, None))}, {c(whole(L4))}]
 
-# a box moved under a free end takes it
+# a box moved to where a free end is on its border takes it
 {dmove([2], 0, 100)}
 Doc.elements
 > [*, {c(box(2, 600, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (500, 250), (600, 250)), 1, 2))}, {c(whole(L4))}]
@@ -3032,12 +3134,12 @@ Doc.elements
 Doc.elements
 > [*, {c(box(2, 650, 200, 200, 100))}, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4))}]
 
-# a box moved over an end that is on another box does not take it, and does not move it when it goes
+# a box moved to where its border runs through an end that is on another box does not take it, and does not move it when it goes
 Doc.add_box {{"rect": {c(R(0, 0, 40, 40))}, "color": "#000000"}}
-{dmove([5], 280, 290)}
+{dmove([5], 300, 290)}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 280, 290, 40, 40))}]
-# the line moved together with its boxes stays on them, though other boxes lie over both its ends where they land
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 300, 290, 40, 40))}]
+# the line moved together with its boxes stays on them, though the borders of other boxes are in reach of both its ends where they land
 Doc.add_box {{"rect": {c(R(630, 240, 40, 40))}, "color": "#000000"}}
 {dmove([1, 2, 3], 0, 10)}
 Doc.elements
@@ -3045,17 +3147,17 @@ Doc.elements
 {dmove([1, 2, 3], 0, -10)}
 {dmove([5], 0, -200)}
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 280, 90, 40, 40))}, {c(box(6, 630, 240, 40, 40))}]
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, *, {c(box(5, 300, 90, 40, 40))}, {c(box(6, 630, 240, 40, 40))}]
 
-# resize_box: the end on the right edge, half way down, is there still when the box is twice the size.
-# And the bigger box now lies under the free line's p0, and takes it
-{dresize(1, (100, 260, 400, 200))}
+# resize_box: the end on the right edge, half way down, is there still when the box is bigger.
+# And the bigger box's bottom side is now 20 below the free line's p0 (300, 400), and the box takes it
+{dresize(1, (100, 260, 400, 160))}
 Doc.elements
-> [{c(box(1, 100, 260, 400, 200))}, *, {c(whole(line(3, (500, 360), (600, 360), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4, 1, None))}, *, *]
+> [{c(box(1, 100, 260, 400, 160))}, *, {c(whole(line(3, (500, 340), (600, 340), (550, 250), (650, 250)), 1, 2))}, {c(whole(L4, 1, None))}, *, *]
 # resized back: the first line's end is back, and the line the box took follows it too: its p0 keeps its place in the box
 {dresize(1, (100, 260, 200, 100))}
 Doc.elements
-> [{c(box(1, 100, 260, 200, 100))}, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 330), (300, 330), (500, 400), (600, 400)), 1, None))}, *, *]
+> [{c(box(1, 100, 260, 200, 100))}, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 347.5), (300, 347.5), (500, 400), (600, 400)), 1, None))}, *, *]
 
 # what is refused changes no line
 {dmove([1, 99], 5, 5)}
@@ -3063,7 +3165,20 @@ Doc.elements
 {dresize(3, (0, 0, 10, 10))}
 ! *
 Doc.elements
-> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 330), (300, 330), (500, 400), (600, 400)), 1, None))}, *, *]
+> [*, *, {c(whole(line(3, (300, 310), (400, 310), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 347.5), (300, 347.5), (500, 400), (600, 400)), 1, None))}, *, *]
+
+# a box that grows leaves an end inside it further from its border than the reach: line 4's p0, 12.5 above the bottom side, is 50 above it
+# when the box is four times as high. It is on the box all the same, and goes along when the box moves
+{dresize(1, (100, 260, 200, 400))}
+Doc.elements
+> [{c(box(1, 100, 260, 200, 400))}, *, {c(whole(line(3, (300, 460), (400, 460), (550, 250), (650, 250)), 1, 2))}, {c(whole(line(4, (200, 610), (300, 610), (500, 400), (600, 400)), 1, None))}, *, *]
+{dmove([1], 10, 0)}
+Doc.elements
+> [*, *, {{"id": 3, "p0": {c(P(310, 460))}, "from_box": 1}}, {c(whole(line(4, (210, 610), (310, 610), (500, 400), (600, 400)), 1, None))}, *, *]
+# until the user lets that end go where it is: it is looked up, and is free
+{dpoint(4, "p0", (210, 610))}
+Doc.elements
+> [*, *, *, {c(whole(line(4, (210, 610), (310, 610), (500, 400), (600, 400))))}, *, *]
 """)
 
 # set_state: a document with what only a history or a file can hold
@@ -3214,11 +3329,20 @@ LINKED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"
 LINKED_TEXT = text_of(file_of(LINKED_STATE))                    # +3: what loading that file and writing it again gives: every line has file null
 LINKED_TEXT_PLUS2 = text_of(file_of(as_plus2(LINKED_STATE)))    # the file as +2 wrote it: no file key. Kept byte for byte: an old file that must still open
 write(FX + "/linked.json", LINKED_TEXT_PLUS2)
+# kept_links.json (09-Dec): a file as the build before the follow-up wrote it, with links the nearest-border rule would not give: line 3 runs from the middle
+# of box 1 to the middle of box 2 (50 from either border: looked up, both ends would be free), line 4 says it is on box 2 though its p0 is on box 1's border.
+# A stored link is not looked up again: the file opens as it was saved
+KL3 = whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150)), 1, 2)
+KL4 = whole(line(4, (300, 150), (350, 250), (400, 300), (450, 400)), 2, None)
+KEPT_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+              "elements": {"by_snapshot": {"0": [LA, LB, KL3, KL4]}, "next_id": 5}}
+KEPT_TEXT = text_of(file_of(KEPT_STATE))
+write(FX + "/kept_links.json", KEPT_TEXT)
 # stale_links.json: a version 2 file changed by hand: its line says it is on a text and on a box that is not there. Both ends lie on box 1
 STALE = file_of({"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
                  "elements": {"by_snapshot": {"0": [LA, text(2, 120, 300, "hello"), whole(line(3, (120, 120), (150, 140), (180, 160), (210, 180)), 2, 9)]}, "next_id": 4}})
 write(FX + "/stale_links.json", text_of(as_plus2(STALE)))
-for n in ("linked.json", "stale_links.json"): H[n] = sha(FX + "/" + n)
+for n in ("linked.json", "stale_links.json", "kept_links.json"): H[n] = sha(FX + "/" + n)
 
 # ---------------------------------------------------------------- Diagram
 GADD = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
@@ -3319,7 +3443,10 @@ Diagram.elements
 """)
 
 eg_lines = [e for e in eg_s0 if e["type"] == "line"]
-EG_LINKS = ", ".join(c({"id": e["id"], "from_box": e["from_box"], "to_box": e["to_box"]}) if e["type"] == "line" else "*" for e in eg_s0)
+EG_BOXES = [e for e in eg_s0 if e["type"] == "box"]
+EG_LINKS = ", ".join(c({"id": e["id"], "from_box": py_box_at(e["p0"]["x"], e["p0"]["y"], EG_BOXES), "to_box": py_box_at(e["p3"]["x"], e["p3"]["y"], EG_BOXES)}) if e["type"] == "line" else "*" for e in eg_s0)
+EG_CHANGED = sum(1 for e in eg_s0 if e["type"] == "line" and (e["from_box"], e["to_box"]) != (py_box_at(e["p0"]["x"], e["p0"]["y"], EG_BOXES), py_box_at(e["p3"]["x"], e["p3"]["y"], EG_BOXES)))
+EG_NOTE = "every line gets what v1 wrote: each of its ends is on a border or near one, or far from any" if EG_CHANGED == 0 else f"{EG_CHANGED} of its lines come out otherwise than v1 wrote them"
 script("diagram_links_load", f"""
 # Diagram.load_diagram, +2: every kind of file opens with its lines on their boxes.
 # Run from backend/.
@@ -3346,33 +3473,52 @@ Diagram.is_dirty
 > false
 Diagram.elements
 > {c(LK1)}
-# the stored link is kept where a look-up would say otherwise: line 3 is on box 1, though box 4 lies over its p0. A free line stays free
+# the stored links are kept, and a free line stays free. (Under the rule before 09-Dec a look-up put line 3 on box 4, which lies over its p0; now box 1's border is the nearer anyway: fixtures/kept_links.json, below, has links that a look-up would not give)
 Diagram.select_snapshot {{"id": 0}}
 Diagram.elements
 > {c(LK0)}
 # so box 4 moved leaves the line alone, and box 1 moved takes it (and the line inside it) along
-Diagram.move {{"ids": [4], "dx": 0, "dy": 300}}
+Diagram.move {{"ids": [4], "dx": 0, "dy": 400}}
 Diagram.elements
-> [*, *, {c(L12)}, {c(box(4, 280, 420, 60, 60))}, *, *]
+> [*, *, {c(L12)}, {c(box(4, 280, 520, 60, 60))}, *, *]
 Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
 Diagram.elements
 > [*, *, {c(whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2))}, *, {c(whole(line(5, (120, 180), (150, 200), (180, 220), (210, 240)), 1, 1))}, {c(LK6)}]
 
 # --- a version 2 file changed by hand (fixtures/stale_links.json): its line says it is on a text and on a box that is not there.
-# It opens, and both ends are looked up: they lie on box 1
+# It opens, and both ends are looked up: each is 20 inside box 1's border, and on it
 Diagram.fixture_problem {fx("stale_links.json")}
 > null
 Diagram.load_diagram {fx("stale_links.json")}
 Diagram.elements
 > [*, *, {{"id": 3, "from_box": 1, "to_box": 1}}]
 
-# --- version 1 (fixtures/v1_minimal.json): the file's own from_box 1, to_box null are stale and dropped: p0 is on no box, p3 is in box 1
+# --- a file whose stored links a look-up would not give (fixtures/kept_links.json: a line from the middle of one box to the middle of the other,
+# as the build before 09-Dec linked it; a line that says it is on box 2 with its end on box 1's border): it opens as it was saved
+Diagram.load_diagram {fx("kept_links.json")}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(KL3)}, {c(KL4)}]
+Diagram.file_text
+> {json.dumps(KEPT_TEXT)}
+Diagram.is_dirty
+> false
+# and the links hold: box 1 moved takes line 3's end along, 50 inside it as it was, and leaves line 4, which is on box 2
+Diagram.move {{"ids": [1], "dx": 0, "dy": 60}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (200, 210), (350, 210), (550, 150), (700, 150)), 1, 2))}, {c(KL4)}]
+# only when the user lets such an end go again is it looked up: let go where it is, in the middle of the box, it is free
+Diagram.set_line_point {{"id": 3, "point": "p0", "to": {c(P(200, 210))}}}
+Diagram.elements
+> [*, *, {c(whole(line(3, (200, 210), (350, 210), (550, 150), (700, 150)), None, 2))}, {c(KL4)}]
+
+# --- version 1 (fixtures/v1_minimal.json): the file's own from_box 1, to_box null are not read: both ends are looked up. p0 is 22.4 from the box's corner, p3 is 10 inside its right side
 Diagram.load_diagram {fx("v1_minimal.json")}
 Diagram.select_snapshot {{"id": 0}}
 Diagram.elements
-> [*, {{"id": 2, "from_box": null, "to_box": 1}}]
+> [*, {{"id": 2, "from_box": 1, "to_box": 1}}]
 
-# --- weston's real version 1 diagram: v1 wrote from_box and to_box when it saved, by the same rule. Looked up here, every line gets what v1 wrote
+# --- weston's real version 1 diagram: v1 wrote from_box and to_box when it saved, by the rule before 09-Dec, and they are not read.
+# Looked up here by the nearest border, {EG_NOTE}
 Diagram.load_diagram {fx("v1_egstagram.json")}
 Diagram.elements
 > [{EG_LINKS}]
@@ -3434,10 +3580,10 @@ Gui.undo
 Gui.get_full_vsj
 > {{"canvas": {{"order": [1, 2, 3], "elements": {{"3": {{"from_box": 1, "to_box": 2}}}}, "selected": [1]}}}}
 
-# a box drawn under a free end takes it, in the one step of the box
+# a box drawn with its border in reach of a free end (its left side 10 from it) takes it, in the one step of the box
 Gui.set_line_point {{"id": 3, "point": "p3", "x": 900, "y": 500}}
 Gui.take_tool {{"tool": "box"}}
-Gui.add_box {{"x": 850, "y": 450, "w": 100, "h": 100}}
+Gui.add_box {{"x": 890, "y": 450, "w": 100, "h": 100}}
 Gui.get_full_vsj
 > {{"canvas": {{"order": [1, 2, 3, 4], "elements": {{"3": {{"from_box": 1, "to_box": 4}}}}, "selected": [4]}}, "history": {{"undo_label": "add box"}}}}
 Gui.undo
@@ -3629,23 +3775,28 @@ Doc.elements
 {dswing(3, "p3", (300, 450))}
 Doc.elements
 > [{c(LA)}, {c(LB)}, {c(l3((300, 150), (300, 250), (300, 350), (300, 450), 1, None))}]
-# let go on the other box (a turn back and a stretch, 300 to 350): it is on it
-{dswing(3, "p3", (650, 150))}
+# let go on the other box, 20 inside its left side (a turn back and a stretch, 300 to 320): it is on it
+{dswing(3, "p3", (620, 150))}
 Doc.elements
-> [*, *, {c(l3((300, 150), (416.7, 150), (533.3, 150), (650, 150), 1, 2))}]
+> [*, *, {c(l3((300, 150), (406.7, 150), (513.3, 150), (620, 150), 1, 2))}]
 # the end on the first box dragged away: free, and the other end stays on the second
-{dswing(3, "p0", (650, 500))}
+{dswing(3, "p0", (620, 500))}
 Doc.elements
-> [*, *, {c(l3((650, 500), (650, 383.3), (650, 266.7), (650, 150), None, 2))}]
-# within reach of a box's edge (12px) it lands on it
+> [*, *, {c(l3((620, 500), (620, 383.3), (620, 266.7), (620, 150), None, 2))}]
+# within reach of a box's border (24px) it lands on it
 {dswing(3, "p0", (310, 150))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(650, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(620, 150))}, "from_box": 1, "to_box": 2}}]
 # put on its other end: nothing changes
 Doc.get_state
-{dswing(3, "p0", (650, 150.5))}
+{dswing(3, "p0", (620, 150.5))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(650, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(620, 150))}, "from_box": 1, "to_box": 2}}]
+# let go in the middle of the first box, 50 from its border: free
+{dswing(3, "p0", (200, 150))}
+Doc.elements
+> [*, *, {{"id": 3, "p0": {c(P(200, 150))}, "p3": {c(P(620, 150))}, "from_box": null, "to_box": 2}}]
+{dswing(3, "p0", (310, 150))}
 # the boxes did not move for any of it
 Doc.elements
 > [{c(LA)}, {c(LB)}, *]
@@ -4178,6 +4329,15 @@ Vsj.is_event_allowed {{"event_name": "set_file"}}
 > true
 Vsj.is_event_allowed {{"event_name": "open_pointed_file"}}
 > true
+# 09-Dec, the follow-up: a line made straight, the palette changed
+Vsj.is_event_allowed {{"event_name": "straighten_line"}}
+> true
+Vsj.is_event_allowed {{"event_name": "add_color"}}
+> true
+Vsj.is_event_allowed {{"event_name": "change_color"}}
+> true
+Vsj.is_event_allowed {{"event_name": "remove_color"}}
+> true
 # the answers of the outside world and the reads are no events of the page; what was +1's is not there
 Vsj.is_event_allowed {{"event_name": "exported"}}
 > false
@@ -4189,9 +4349,14 @@ Vsj.is_event_allowed {{"event_name": "set_prop"}}
 > false
 Vsj.is_event_allowed {{"event_name": "move_label"}}
 > false
+Vsj.is_event_allowed {{"event_name": "rename_snapshot"}}
+> false
+Vsj.is_event_allowed {{"event_name": "can_remove_color"}}
+> false
 Vsj.get_full_vsj
 > {{"file": {{"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "set_label", "set_file", "open_pointed_file"]}}}}
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file"]}},
+> "palette": {{"_events": ["pick_color", "add_color", "change_color", "remove_color"]}}}}
 
 Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, PT4])}, "selected": []}}
 Vsj.get_full_vsj
@@ -4384,6 +4549,504 @@ Gui.pointed_file {{"id": 4}}
 > {{"file": "~/dev/app/README.md", "base": "fixtures"}}
 Gui.pointed_file {{"id": 5}}
 > null
+""")
+
+# ================================================================ follow-up of 09-Dec (vibes/TODO_followup_attach_hotkeys.md): a line made straight, the palette changed
+# (the nearest-border rule is in the scripts of +2 above, where the old rule was)
+# ---------------------------------------------------------------- a line made straight (weston: Shift+S)
+DRESSED3 = dict(line(3, (300, 150), (360, 90), (440, 210), (600, 150), color="#11223380", width=2, kickback=True, dashed=True, label="calls", label_off=P(0, -30)))
+def st_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+                           "elements": {"by_snapshot": {"0": els}, "next_id": 7}}
+ST3 = whole(DRESSED3, 1, 2, file="src/main.ts")                                    # bent, with everything a line can have, on both boxes
+ST4 = whole(line(4, (10, 500), (90, 400), (20, 650), (110, 550)))                  # free, and its thirds are no whole numbers
+ST5 = whole(line(5, (0, 700), (100, 800), (200, 100), (300, 150)), 2, None)        # its p0 says box 2, far from it; its p3 is free on box 1's border
+ST6 = whole(line(6, (700, 700), (650, 600), (750, 800), (700, 700)))               # both ends at one place
+def straight3(l):
+    r = lambda v: __import__("math").floor(v * 10 + 0.5) / 10
+    f = lambda t: P(*(r(l["p0"][k] + (l["p3"][k] - l["p0"][k]) * t) for k in ("x", "y")))
+    return dict(l, c1=f(1 / 3), c2=f(2 / 3))
+def clean(v): return json.loads(json.dumps(v).replace(".0,", ",").replace(".0}", "}"))   # 400.0 is 400 in a script
+ST3S = whole(dict(DRESSED3, c1=P(400, 150), c2=P(500, 150)), 1, 2, file="src/main.ts")
+ST4S = dict(ST4, c1=P(43.3, 516.7), c2=P(76.7, 533.3))
+ST5S = dict(ST5, c1=P(100, 516.7), c2=P(200, 333.3))
+ST6S = dict(ST6, c1=P(700, 700), c2=P(700, 700))
+assert clean(straight3(ST4)) == ST4S and clean(straight3(ST5)) == ST5S and clean(straight3(ST3)) == ST3S, (straight3(ST4), straight3(ST5))
+def dstr(id): return f'Doc.straighten_line {{"id": {id}}}'
+script("doc_straighten", f"""
+# Doc.straighten_line (09-Dec weston: Shift+S on a line): the line becomes the straight line between its two ends,
+# its control points as a line just drawn has them (Shapes.straight: a third and two thirds of the way, to one decimal).
+# Nothing else of it changes, and nothing is looked up: no end moved.
+
+Doc.set_state {{"state": {c(st_state([LA, LB, ST3, ST4, ST5, ST6]))}}}
+
+# a bent line with everything a line can have: only c1 and c2 change. It keeps its ends, the boxes they are on, its label,
+# where the label sits, its file, color, width, dashes and kickback
+{dstr(3)}
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(ST3S)}, {c(ST4)}, {c(ST5)}, {c(ST6)}]
+# thirds that are no whole numbers are rounded to one decimal: from (10, 500) to (110, 550)
+{dstr(4)}
+Doc.elements
+> [*, *, *, {c(ST4S)}, *, *]
+# nothing is looked up: an end that says it is on a far box stays on it, and a free end on a box's border stays free
+{dstr(5)}
+Doc.elements
+> [*, *, *, *, {c(ST5S)}, *]
+# both ends at one place: the control points are there too
+{dstr(6)}
+Doc.elements
+> [*, *, *, *, *, {c(ST6S)}]
+# a line that is straight already is left as it is
+{dstr(3)}
+{dstr(4)}
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(ST3S)}, {c(ST4S)}, {c(ST5S)}, {c(ST6S)}]
+
+# only the current snapshot's line: the copy in another snapshot stays bent
+{dpoint(3, "c1", (400, 50))}
+Doc.new_snapshot
+{dstr(3)}
+Doc.elements
+> [*, *, {{"id": 3, "c1": {c(P(400, 150))}}}, ...]
+Doc.elements_of {{"snapshot": 0}}
+> [*, *, {{"id": 3, "c1": {c(P(400, 50))}}}, ...]
+
+# refused, and nothing changes: a box; no such element; no id; a line only another snapshot has
+{dstr(1)}
+! *
+{dstr(99)}
+! *
+Doc.straighten_line {{"id": "3"}}
+! *
+Doc.remove {{"ids": [4]}}
+Doc.select_snapshot {{"id": 0}}
+Doc.remove {{"ids": [3]}}
+{dstr(3)}
+! *
+# (the removes linked the lines again, as every remove does: line 5's free end on box 1's border is on that box now)
+Doc.elements
+> [{c(LA)}, {c(LB)}, {c(ST4S)}, {c(dict(ST5S, to_box=1))}, {c(ST6S)}]
+
+# a line made straight has the control points of a line just drawn between the same two ends
+Doc.add_line {{"p0": {c(P(10, 500))}, "p3": {c(P(110, 550))}, "color": "#000000"}}
+Doc.elements
+> [*, *, {{"id": 4, "c1": {c(ST4S["c1"])}, "c2": {c(ST4S["c2"])}}}, *, *, {{"id": 7, "c1": {c(ST4S["c1"])}, "c2": {c(ST4S["c2"])}}}]
+""")
+
+def gstr(id): return f'Diagram.straighten_line {{"id": {id}}}'
+BENT3 = whole(line(3, (300, 150), (400, 50), (500, 150), (600, 150)), 1, 2)
+script("diagram_straighten", f"""
+# Diagram.straighten_line (09-Dec): one undo step, "straighten line"; a line that is straight already is no step.
+# Run from backend/.
+
+{gstr(3)}
+! *no diagram yet*
+
+Diagram.new_diagram
+{GADD}
+Diagram.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}
+Diagram.set_line_point {{"id": 3, "point": "c1", "to": {c(P(400, 50))}}}
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/straight.json"}}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(BENT3)}]
+
+{gstr(3)}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+Diagram.undo_label
+> "straighten line"
+Diagram.is_dirty
+> true
+# the selection is as it was: the line need not be selected
+Diagram.selected
+> [1]
+# one undo: bent again
+Diagram.undo
+Diagram.elements
+> [*, *, {c(BENT3)}]
+Diagram.undo_label
+> "select"
+Diagram.redo_label
+> "straighten line"
+Diagram.is_dirty
+> false
+Diagram.redo
+Diagram.elements
+> [*, *, {c(L12)}]
+
+# straight already: nothing is recorded, and the diagram is no dirtier
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/straight.json"}}
+Diagram.undo
+Diagram.redo
+{gstr(3)}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "straighten line"
+Diagram.undo
+Diagram.undo_label
+> "select"
+# it did not cut off what could be redone, either
+Diagram.can_redo
+> true
+Diagram.redo
+
+# refused, and nothing recorded: a box; no such element
+{gstr(1)}
+! *
+{gstr(9)}
+! *
+Diagram.undo_label
+> "straighten line"
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(L12)}]
+""")
+
+GSTR_LINE = whole(dict(LL, label="calls"), 1, 2, file="src/main.ts")
+script("gui_straighten", f"""
+# Gui.straighten_line (09-Dec weston): Shift+S with one line selected. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GSLINE}
+Gui.set_label {{"id": 3, "text": "calls"}}
+Gui.set_file {{"id": 3, "path": "src/main.ts"}}
+Gui.set_line_point {{"id": 3, "point": "c1", "x": 400, "y": 50}}
+Gui.set_line_point {{"id": 3, "point": "c2", "x": 520, "y": 260}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(dict(GSTR_LINE, c1=P(400, 50), c2=P(520, 260)))}}}, "selected": [3]}}}}
+
+# one event, one step: both control points are back where a line just drawn has them. Ends, boxes, label and file are as they were
+Gui.straighten_line {{"id": 3}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(GSTR_LINE)}}}, "selected": [3]}}, "history": {{"undo_label": "straighten line", "can_redo": false}}, "file": {{"dirty": true}}}}
+Gui.get_pending_diff
+> [{op("/history/undo_label", "straighten line")}, {{"op": "replace", "path": "/snapshots/by_id/0/svg", "value": *}},
+> {op("/canvas/elements/3/c1/y", 150)}, {op("/canvas/elements/3/c2/x", 500)}, {op("/canvas/elements/3/c2/y", 150)}]
+# again: it is straight, so nothing changes and there is nothing to patch
+Gui.straighten_line {{"id": 3}}
+Gui.get_pending_diff
+> []
+# one undo takes it back, bent as it was
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {{"c1": {c(P(400, 50))}, "c2": {c(P(520, 260))}}}}}}}, "history": {{"undo_label": "bend line", "redo_label": "straighten line"}}}}
+Gui.redo
+
+# a bug of the page: what is no line; no such element
+Gui.straighten_line {{"id": 1}}
+! *
+Gui.straighten_line {{"id": 9}}
+! *
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"3": {c(GSTR_LINE)}}}}}, "history": {{"undo_label": "straighten line"}}}}
+""")
+
+# ---------------------------------------------------------------- the palette changed (weston: "i cant edit the palette anymore?"; from the dropped +1: add_color, change_color, remove_color)
+def pal(*changes):   # the starting palette with (index, hex) changed, then appended (None, hex)
+    out = list(START_PALETTE)
+    for i, h in changes:
+        if i is None: out.append(h)
+        else: out[i] = h
+    return out
+PA = pal((None, "#ff8800"), (None, "#11223380"), (None, "#000000"))
+PB = pal((None, "#ff8800"), (None, "#11223380"), (None, "#000000"), (0, "#101010"), (12, "#abcdef"))
+RED_BOX = box(1, 100, 100, 200, 100, color="#d93a2b")
+PC = [h for i, h in enumerate(pal((None, "#ff8800"), (None, "#11223380"), (None, "#000000"), (0, "#101010"), (12, "#abcdef"), (3, "#00aa00"))) if i != 3]
+TWO_COLORS = dict(NEW_STATE, palette=["#000000", "#ffffff"])
+script("doc_palette_edit", f"""
+# Doc, 09-Dec: the palette is changed with add_color, change_color, remove_color (they were the dropped +1's).
+# It is never empty, has no upper size, and no element changes with it: an element has its own copy of its color.
+
+Doc.palette
+> {c(START_PALETTE)}
+Doc.can_remove_color
+> true
+
+# add_color: the color goes last. One with alpha; one the palette has already (it may hold a color twice)
+Doc.add_color {{"hex": "#ff8800"}}
+Doc.palette
+> {c(pal((None, "#ff8800")))}
+Doc.add_color {{"hex": "#11223380"}}
+Doc.add_color {{"hex": "#000000"}}
+Doc.palette
+> {c(PA)}
+
+# change_color: the color at that place; the others and the order are as they were. The first and the last
+Doc.change_color {{"index": 0, "hex": "#101010"}}
+Doc.change_color {{"index": 12, "hex": "#abcdef"}}
+Doc.palette
+> {c(PB)}
+
+# an element keeps the color it was drawn in when its swatch is changed, and when it is removed
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#d93a2b"}}
+Doc.change_color {{"index": 3, "hex": "#00aa00"}}
+Doc.elements
+> [{c(RED_BOX)}]
+# remove_color: those after it move up one place
+Doc.remove_color {{"index": 3}}
+Doc.palette
+> {c(PC)}
+Doc.elements
+> [{c(RED_BOX)}]
+# the palette is part of the document's state, and a new snapshot leaves it alone
+Doc.new_snapshot
+Doc.get_state
+> {{"palette": {c(PC)}}}
+
+# refused, and nothing changes. What is no Hex: capitals, a name, too short, a number, nothing
+Doc.add_color {{"hex": "#AABBCC"}}
+! *
+Doc.add_color {{"hex": "red"}}
+! *
+Doc.add_color {{"hex": "#12345"}}
+! *
+Doc.add_color {{"hex": 7}}
+! *
+Doc.change_color {{"index": 0, "hex": "#AABBCC"}}
+! *
+# no color at that place: past the end (there are 12), negative, a fraction, a string
+Doc.change_color {{"index": 12, "hex": "#aabbcc"}}
+! *
+Doc.change_color {{"index": -1, "hex": "#aabbcc"}}
+! *
+Doc.change_color {{"index": 1.5, "hex": "#aabbcc"}}
+! *
+Doc.change_color {{"index": "0", "hex": "#aabbcc"}}
+! *
+Doc.remove_color {{"index": 12}}
+! *
+Doc.remove_color {{"index": -1}}
+! *
+Doc.palette
+> {c(PC)}
+
+# never empty: the last color cannot be removed
+Doc.set_state {{"state": {c(TWO_COLORS)}}}
+Doc.remove_color {{"index": 0}}
+Doc.palette
+> ["#ffffff"]
+Doc.can_remove_color
+> false
+Doc.remove_color {{"index": 0}}
+! *
+Doc.palette
+> ["#ffffff"]
+# it can still be changed, and another added
+Doc.change_color {{"index": 0, "hex": "#fefefe"}}
+Doc.add_color {{"hex": "#010101"}}
+Doc.palette
+> ["#fefefe", "#010101"]
+Doc.can_remove_color
+> true
+# a new diagram has the starting palette again
+Doc.reset
+Doc.palette
+> {c(START_PALETTE)}
+""")
+
+script("diagram_palette_edit", f"""
+# Diagram, 09-Dec: a change of the palette is a step like any other: one undo, a new revision (the diagram is dirty),
+# and the selection stays. Run from backend/.
+
+Diagram.add_color {{"hex": "#ff8800"}}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#d93a2b"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/colors.json"}}
+Diagram.can_remove_color
+> true
+
+Diagram.add_color {{"hex": "#ff8800"}}
+Diagram.palette
+> {c(pal((None, "#ff8800")))}
+Diagram.undo_label
+> "add color"
+Diagram.is_dirty
+> true
+Diagram.selected
+> [1]
+Diagram.undo
+Diagram.palette
+> {c(START_PALETTE)}
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "add color"
+Diagram.redo
+
+Diagram.change_color {{"index": 3, "hex": "#00aa00"}}
+Diagram.palette
+> {c(pal((None, "#ff8800"), (3, "#00aa00")))}
+Diagram.undo_label
+> "change color"
+# the box drawn in the color that was there keeps it
+Diagram.elements
+> [{c(RED_BOX)}]
+# changed to what it is: no step
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/colors.json"}}
+Diagram.change_color {{"index": 3, "hex": "#00aa00"}}
+Diagram.is_dirty
+> false
+Diagram.undo_label
+> "change color"
+
+Diagram.remove_color {{"index": 0}}
+Diagram.palette
+> {c(pal((None, "#ff8800"), (3, "#00aa00"))[1:])}
+Diagram.undo_label
+> "remove color"
+Diagram.is_dirty
+> true
+Diagram.selected
+> [1]
+# the steps come back one by one
+Diagram.undo
+Diagram.undo
+Diagram.palette
+> {c(pal((None, "#ff8800")))}
+Diagram.undo
+Diagram.palette
+> {c(START_PALETTE)}
+Diagram.redo
+Diagram.redo
+Diagram.redo
+Diagram.palette
+> {c(pal((None, "#ff8800"), (3, "#00aa00"))[1:])}
+
+# refused, and nothing recorded
+Diagram.add_color {{"hex": "#AABBCC"}}
+! *
+Diagram.change_color {{"index": 99, "hex": "#aabbcc"}}
+! *
+Diagram.remove_color {{"index": 99}}
+! *
+Diagram.undo_label
+> "remove color"
+
+# the palette is in the file: saved with one color more, the file text has it (11 colors here, the last the new one)
+Diagram.new_diagram
+Diagram.add_color {{"hex": "#ff8800"}}
+Diagram.file_text
+> {json.dumps(text_of(file_of(dict(NEW_STATE, palette=pal((None, "#ff8800"))))))}
+
+# a file with two colors: down to one, and no further
+Diagram.load_diagram {fx("empty_v2.json")}
+Diagram.remove_color {{"index": 1}}
+Diagram.palette
+> ["#000000"]
+Diagram.can_remove_color
+> false
+Diagram.remove_color {{"index": 0}}
+! *
+Diagram.undo_label
+> "remove color"
+Diagram.undo
+Diagram.palette
+> ["#000000", "#ffffff"]
+Diagram.is_dirty
+> false
+""")
+
+GP1 = pal((None, "#ff8800"))
+GP2 = pal((None, "#00ff8880"))
+GP3 = pal((None, "#00ff8880"), (0, "#101010"))
+GP4 = [h for i, h in enumerate(GP3) if i != 1]
+GP5 = GP4[:-1]
+script("gui_palette_edit", f"""
+# Gui, 09-Dec (weston: "i cant edit the palette anymore?"): add_color, change_color, remove_color: what the color dialog
+# of the page ends in. One undo step each; the color in hand follows the swatch it is of, and is itself never undone.
+# Run from backend/.
+
+{START}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(START_PALETTE)}, "current": "#000000"}}}}
+
+# add_color: the new color is the last swatch, and in hand
+Gui.add_color {{"hex": "#ff8800"}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP1)}, "current": "#ff8800"}}, "history": {{"undo_label": "add color"}}, "file": {{"dirty": true}}}}
+Gui.get_pending_diff
+> [{op("/file/dirty", True)}, {op("/history/can_undo", True)}, {op("/history/undo_label", "add color")}, {op("/palette/colors", GP1)}, {op("/palette/current", "#ff8800")}]
+# what is drawn next is in it
+Gui.take_tool {{"tool": "box"}}
+{GB1}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {{"color": "#ff8800"}}}}}}}}
+
+# change_color of the swatch in hand (here with alpha): the new color is in hand. What was drawn keeps its color
+Gui.change_color {{"index": 10, "hex": "#00ff8880"}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP2)}, "current": "#00ff8880"}}, "canvas": {{"elements": {{"1": {{"color": "#ff8800"}}}}, "selected": [1]}}, "history": {{"undo_label": "change color"}}}}
+# of another swatch: the color in hand stays
+Gui.change_color {{"index": 0, "hex": "#101010"}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP3)}, "current": "#00ff8880"}}}}
+# to the color it is: no step, nothing to patch
+Gui.change_color {{"index": 0, "hex": "#101010"}}
+Gui.get_pending_diff
+> []
+
+# remove_color of a swatch that is not in hand: those after it move up, the color in hand stays
+Gui.remove_color {{"index": 1}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP4)}, "current": "#00ff8880"}}, "history": {{"undo_label": "remove color"}}}}
+# of the swatch in hand (it is the tenth now): the first color is in hand
+Gui.remove_color {{"index": 9}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP5)}, "current": "#101010"}}}}
+# the keys take swatches by their place: the second is gray now
+Gui.pick_color {{"index": 1}}
+Gui.get_full_vsj
+> {{"palette": {{"current": "#6b7280"}}}}
+# and there is no tenth any more
+Gui.pick_color {{"index": 9}}
+! *
+
+# undo takes the palette back, one step at a time. The color in hand is not undone
+Gui.undo
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP4)}, "current": "#6b7280"}}, "history": {{"undo_label": "remove color", "redo_label": "remove color"}}}}
+Gui.undo
+Gui.undo
+Gui.undo
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(GP1)}, "current": "#6b7280"}}, "history": {{"undo_label": "add box", "redo_label": "change color"}}}}
+
+# an undo that takes away the swatch of the color in hand leaves that color in hand: no swatch has it until another is taken
+Gui.new_diagram
+Gui.add_color {{"hex": "#ff8800"}}
+Gui.undo
+Gui.get_full_vsj
+> {{"palette": {{"colors": {c(START_PALETTE)}, "current": "#ff8800"}}}}
+Gui.pick_color {{"index": 0}}
+
+# the palette's only color is not removed: a notif, and nothing else changes
+Gui.load_diagram {fx("empty_v2.json")}
+Gui.remove_color {{"index": 0}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": ["#ffffff"], "current": "#ffffff"}}, "history": {{"undo_label": "remove color"}}, "file": {{"dirty": true}}}}
+Gui.remove_color {{"index": 0}}
+Gui.get_full_vsj
+> {{"palette": {{"colors": ["#ffffff"], "current": "#ffffff"}}, "history": {{"undo_label": "remove color"}}, "notif": {{"text": "the palette needs at least one color", "kind": "danger"}}}}
+Gui.get_pending_diff
+> [{{"op": "replace", "path": "/notif/n", "value": *}}, {op("/notif/text", "the palette needs at least one color")}, {op("/notif/kind", "danger")}]
+
+# a bug of the page: no swatch there; what is no Hex
+Gui.remove_color {{"index": 5}}
+! *
+Gui.change_color {{"index": 5, "hex": "#aabbcc"}}
+! *
+Gui.change_color {{"index": 0, "hex": "#AABBCC"}}
+! *
+Gui.add_color {{"hex": "orange"}}
+! *
+Gui.get_full_vsj
+> {{"palette": {{"colors": ["#ffffff"], "current": "#ffffff"}}}}
 """)
 
 
