@@ -341,7 +341,11 @@ export function open_file(msg: { file: string, base: string }): void {
             } else {
                 // a program opening a file in emacs has no tty: a terminal window with tmux and emacs in it
                 const emacs = `emacs -nw ${sh_quote(at)}`
-                child = spawn("gnome-terminal", ["--", "bash", "-c", `tmux new-session ${sh_quote(emacs)}`], { detached: true, stdio: "ignore" })
+                // a server started inside tmux inherits GNOME_TERMINAL_SCREEN of a tab that may be gone:
+                // gnome-terminal then fails ("Failed to get screen") yet exits 0. TMUX would nest tmux
+                const env = { ...process.env }
+                for (const k of ["GNOME_TERMINAL_SCREEN", "GNOME_TERMINAL_SERVICE", "TMUX", "TMUX_PANE"]) delete env[k]
+                child = spawn("gnome-terminal", ["--", "bash", "-c", `tmux new-session ${sh_quote(emacs)}`], { detached: true, stdio: "ignore", env })
             }
             // a program that cannot be started says so later, when this has answered: only the log hears it
             child.on("error", e => log(`open ${at}: ${short(e)}`))
