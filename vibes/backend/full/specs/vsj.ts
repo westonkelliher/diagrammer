@@ -57,7 +57,7 @@ type SnapStrip = {
     by_id: Record<string, SnapThumb>,
     _events: ["new_snapshot", "select_snapshot",
         "rename_snapshot",   // +inc5
-        "delete_snapshot",   // +inc1
+        "delete_snapshot",   // +inc5
     ],
 };
 type SnapThumb = {
@@ -67,6 +67,7 @@ type SnapThumb = {
 // @component SnapStrip
 // a row of thumbnails with their names, scrolls sideways, .current marked; a + at the right end
 // +inc5: a double click on a thumbnail's name, or F2 for .current, opens a dialog of one field that renames it (rename_snapshot)
+// +inc5: the thumbnail of .current has an × in its top right corner, with the key cap of delete-snapshot (S-<delete>, v1's key) beside it, while there is more than one snapshot (the last one is not deleted, so it has none): a click or the key sends delete_snapshot(.current). No question first: it is one undo step
 
 type PaletteBar = {
     colors: Hex[],
@@ -150,7 +151,7 @@ var base: Vsj = {
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
         "rename_snapshot",   // +inc5
-        "delete_snapshot",   // +inc1
+        "delete_snapshot",   // +inc5
     ] },
     palette: { colors: [], current: "#000000", _events: ["pick_color",
         "add_color", "change_color", "remove_color",   // +inc3

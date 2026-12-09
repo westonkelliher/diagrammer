@@ -11,6 +11,7 @@
 //   add_box and add_text find a free place when none is given; add_box centres its text
 //   set is Diagram.set_prop, exposed as it is (no proto of its own); a line's ends and bends are Diagram.set_line_point
 //   load_element is gone (with Doc.put_copies, back under the dropped +inc1): nothing an LLM is asked to do needs an element prepared in a file
+// delete_snapshot and can_delete_snapshot are exposed (09-Dec weston: "make sure we can delete a snapshot"): beside new_snapshot and select_snapshot, as Diagram has them. The last snapshot is not deleted (can_delete_snapshot asks)
 // note: cut from full/specs/llm.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5. What is of another increment (marked +incN there) is left out
 
 /**** Llm ****/
@@ -37,6 +38,7 @@ var file_hash: Sha256 | null = null;   // the sha256 the diagram's file had when
 /* @child Diagram diagram.ts */
 /* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.set_prop Diagram.set_line_point Diagram.remove */
 /* @expose Diagram.new_snapshot Diagram.select_snapshot */
+/* @expose Diagram.delete_snapshot Diagram.can_delete_snapshot */
 /* @expose Diagram.last_added Diagram.elements Diagram.can_connect Diagram.prop_fits Diagram.file_text Diagram.export_svg */
 
 /*** protos ***/

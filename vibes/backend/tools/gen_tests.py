@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
+# 09-Dec +5, a snapshot deleted (weston: "make sure we can delete a snapshot"): doc_, diagram_, gui_, llm_delete_snapshot at the end; vsj_plus3 and vsj_plus5 changed (delete_snapshot is an event now).
 # 09-Dec +5 (vibes/TODO_plus5_brainstorm.md, weston's brainstorm): its scripts are at the end ("+5" below). vsj_plus3 changed: set_prop, move_label and rename_snapshot are events now.
 # 09-Dec follow-up (vibes/TODO_followup_attach_hotkeys.md): an end is on the box whose border is nearest, within 24px (it was: the topmost box whose rect,
 # grown by 12px, holds it). links_box_at is rewritten; links_linked, links_followed, doc_links_attach, doc_links_follow, doc_swing, gui_links, diagram_links_load,
@@ -15,7 +16,7 @@
 # The hashes and the exact file texts in the scripts come from the fixtures written here, so they cannot drift apart.
 import json, hashlib, os, shutil, sys
 
-B = "/home/weston/dev/diagrammer/vibes/backend"
+B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # vibes/backend, wherever the checkout is (a worktree too)
 FX, TS = B + "/fixtures", B + "/test_scripts"
 os.makedirs(FX, exist_ok=True); os.makedirs(TS, exist_ok=True)
 
@@ -97,8 +98,8 @@ V1_MIN_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
 V1_MIN_LINKED = json.loads(json.dumps(V1_MIN_STATE)); V1_MIN_LINKED["elements"]["by_snapshot"]["0"][1] = whole(V1_MIN_STATE["elements"]["by_snapshot"]["0"][1], 1, 1)
 V1_MIN_AS_V2 = text_of(file_of(V1_MIN_LINKED))
 
-# weston's real version 1 file, copied byte for byte
-shutil.copyfile("/home/weston/dev/diagrammer/diagrams/egstagram.json", FX + "/v1_egstagram.json")
+# weston's real version 1 file, copied byte for byte once. The fixture is committed and kept: the file in diagrams/ is v2 since weston saved it with v2 (09-Dec)
+if not os.path.exists(FX + "/v1_egstagram.json"): shutil.copyfile("/home/weston/dev/diagrammer/diagrams/egstagram.json", FX + "/v1_egstagram.json")
 EG = json.load(open(FX + "/v1_egstagram.json"))
 
 write(FX + "/not_a_diagram.json", text_of({"hello": 1}))
@@ -4346,10 +4347,10 @@ Vsj.is_event_allowed {{"event_name": "pointed_file_opened"}}
 > false
 Vsj.is_event_allowed {{"event_name": "export_path"}}
 > false
-# (+5 brings back set_prop, move_label and rename_snapshot of the dropped +1: vsj_plus5; nudge, paste and delete_snapshot stay out)
+# (+5 brings back set_prop, move_label, rename_snapshot and delete_snapshot of the dropped +1: vsj_plus5; nudge and paste stay out)
 Vsj.is_event_allowed {{"event_name": "nudge"}}
 > false
-Vsj.is_event_allowed {{"event_name": "delete_snapshot"}}
+Vsj.is_event_allowed {{"event_name": "paste"}}
 > false
 Vsj.is_event_allowed {{"event_name": "can_remove_color"}}
 > false
@@ -6393,8 +6394,226 @@ Gui.rename_snapshot {{"id": 9, "name": "x"}}
 ! *
 """)
 
+# ---------------------------------------------------------------- +5, a snapshot deleted (09-Dec weston: "make sure we can delete a snapshot"; +1's, v1's)
+script("doc_delete_snapshot", f"""
+# Doc.delete_snapshot and can_delete_snapshot (+5; were +1's): the row loses one; the last is never deleted
+
+# a new diagram has one snapshot: it cannot be deleted
+Doc.reset
+Doc.can_delete_snapshot
+> false
+Doc.delete_snapshot {{"id": 0}}
+! *
+Doc.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.new_snapshot
+Doc.new_snapshot
+Doc.rename_snapshot {{"id": 1, "name": "middle"}}
+Doc.can_delete_snapshot
+> true
+# the current one, in the middle: the one after it takes its place and is current
+Doc.select_snapshot {{"id": 1}}
+Doc.delete_snapshot {{"id": 1}}
+Doc.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 2, "name": "snapshot_2"}}]
+Doc.current_snapshot
+> 2
+# its elements are gone with it
+Doc.has_snapshot {{"id": 1}}
+> false
+Doc.elements_of {{"snapshot": 1}}
+! *
+# the current one, the last: the one before it is current
+Doc.new_snapshot
+Doc.current_snapshot
+> 3
+Doc.delete_snapshot {{"id": 3}}
+Doc.current_snapshot
+> 2
+# another than the current one: current stays
+Doc.delete_snapshot {{"id": 0}}
+Doc.current_snapshot
+> 2
+Doc.snapshots
+> [{{"id": 2, "name": "snapshot_2"}}]
+Doc.can_delete_snapshot
+> false
+# the ids are never used again: the counters stay
+Doc.get_state
+> {{"snapshots": {{"order": [2], "current": 2, "counter": 4}}, "elements": {{"next_id": 2}}}}
+Doc.new_snapshot
+Doc.snapshots
+> [*, {{"id": 4, "name": "snapshot_4"}}]
+
+# refused, and nothing changes: no such snapshot; one already deleted; no id; the last one
+Doc.delete_snapshot {{"id": 9}}
+! *
+Doc.delete_snapshot {{"id": 0}}
+! *
+Doc.delete_snapshot {{"id": null}}
+! *
+Doc.delete_snapshot {{"id": 4}}
+Doc.delete_snapshot {{"id": 2}}
+! *
+Doc.snapshots
+> [{{"id": 2, "name": "snapshot_2"}}]
+""")
+
+script("diagram_delete_snapshot", f"""
+# Diagram.delete_snapshot ("delete snapshot", +5): one undo step; dirty; the neighbour is shown. Run from backend/.
+
+Diagram.delete_snapshot {{"id": 0}}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.can_delete_snapshot
+> false
+# the last snapshot: refused, nothing recorded
+Diagram.delete_snapshot {{"id": 0}}
+! *
+Diagram.can_undo
+> false
+
+Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Diagram.new_snapshot
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/del.json"}}
+Diagram.can_delete_snapshot
+> true
+
+# another than the one shown: the one shown and the selection stay; one step; dirty
+Diagram.delete_snapshot {{"id": 0}}
+Diagram.snapshots
+> [{{"id": 1, "name": "snapshot_1"}}]
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "delete snapshot"
+Diagram.is_dirty
+> true
+# one undo: it is back, in its place, with its name; clean again
+Diagram.undo
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}, {{"id": 1, "name": "snapshot_1"}}]
+Diagram.current_snapshot
+> 1
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "delete snapshot"
+
+# the one shown, the last of the row: the one before it is shown, nothing selected
+Diagram.delete_snapshot {{"id": 1}}
+Diagram.snapshots
+> [{{"id": 0, "name": "snapshot_0"}}]
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> []
+Diagram.can_delete_snapshot
+> false
+Diagram.undo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.redo
+
+# refused, and nothing recorded: the last one; no such snapshot
+Diagram.delete_snapshot {{"id": 0}}
+! *
+Diagram.delete_snapshot {{"id": 9}}
+! *
+Diagram.undo_label
+> "delete snapshot"
+""")
+
+script("gui_delete_snapshot", f"""
+# Gui.delete_snapshot (+5; 09-Dec weston: "make sure we can delete a snapshot"): one undo step, dirty; the neighbour is shown;
+# the last one stays, with a notif. The page: the × on the thumbnail shown, or S-<delete>. Run from backend/.
+
+{START}
+{GB1}
+# the only snapshot: not deleted, a notif
+Gui.delete_snapshot {{"id": 0}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0], "current": 0}}, "history": {{"undo_label": "add box"}}, "notif": {{"text": "the last snapshot cannot be deleted", "kind": "danger"}}}}
+
+Gui.new_snapshot
+Gui.select_all
+Gui.move_selection {{"dx": 0, "dy": 300}}
+Gui.new_snapshot
+Gui.rename_snapshot {{"id": 2, "name": "last"}}
+Gui.select_snapshot {{"id": 1}}
+Gui.select_all
+Gui.saved {{"path": "/tmp/diagrammer-test-dir/x.json", "error": null}}
+
+# the one shown, in the middle: the one after it is shown, nothing selected; one step; dirty
+Gui.delete_snapshot {{"id": 1}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 2], "current": 2, "by_id": {{"2": {{"name": "last"}}}}}}, "canvas": {{"selected": []}}, "history": {{"undo_label": "delete snapshot"}}, "file": {{"dirty": true}}}}
+Gui.get_pending_diff
+> [..., {{"op": "remove", "path": "/snapshots/by_id/1"}}, ...]
+# one undo: back in its place and shown, with its selection; clean again
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1, 2], "current": 1}}, "canvas": {{"elements": {{"1": {{"y": 400}}}}, "selected": [1]}}, "history": {{"redo_label": "delete snapshot"}}, "file": {{"dirty": false}}}}
+Gui.redo
+
+# the one shown, the last of the row: the one before it is shown
+Gui.delete_snapshot {{"id": 2}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0], "current": 0}}, "canvas": {{"elements": {{"1": {{"y": 100}}}}}}}}
+
+# another than the one shown: the one shown and the selection stay
+Gui.new_snapshot
+Gui.select_all
+Gui.delete_snapshot {{"id": 0}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [3], "current": 3}}, "canvas": {{"selected": [1]}}, "history": {{"undo_label": "delete snapshot"}}}}
+# the last one again: a notif, nothing else
+Gui.delete_snapshot {{"id": 3}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [3]}}, "history": {{"undo_label": "delete snapshot"}}, "notif": {{"text": "the last snapshot cannot be deleted", "kind": "danger"}}}}
+
+# a bug of the page: no such snapshot
+Gui.delete_snapshot {{"id": 9}}
+! *
+""")
+
+script("llm_delete_snapshot", f"""
+# Llm (+5): delete_snapshot and can_delete_snapshot, passed up from Diagram as new_snapshot and select_snapshot are. Run from backend/.
+
+Llm.new_diagram
+Llm.can_delete_snapshot
+> false
+Llm.delete_snapshot {{"id": 0}}
+! *
+Llm.new_snapshot
+Llm.new_snapshot
+Llm.can_delete_snapshot
+> true
+# the one shown, the last: the one before it is shown
+Llm.delete_snapshot {{"id": 2}}
+Llm.describe
+> ["snapshots: 0 \\"snapshot_0\\", 1 \\"snapshot_1\\" (current)", *]
+# another one: the one shown stays
+Llm.delete_snapshot {{"id": 0}}
+Llm.describe
+> ["snapshots: 1 \\"snapshot_1\\" (current)", *]
+Llm.status
+> {{"dirty": true, "snapshot": 1}}
+Llm.delete_snapshot {{"id": 1}}
+! *
+""")
+
 script("vsj_plus5", f"""
-# Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip)
+# Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip),
+# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot")
 
 Vsj.is_event_allowed {{"event_name": "set_prop"}}
 > true
@@ -6404,13 +6623,15 @@ Vsj.is_event_allowed {{"event_name": "move_label"}}
 > true
 Vsj.is_event_allowed {{"event_name": "rename_snapshot"}}
 > true
+Vsj.is_event_allowed {{"event_name": "delete_snapshot"}}
+> true
 # what else was +1's is not
 Vsj.is_event_allowed {{"event_name": "step_width"}}
 > false
-Vsj.is_event_allowed {{"event_name": "delete_snapshot"}}
+Vsj.is_event_allowed {{"event_name": "paste"}}
 > false
 Vsj.get_full_vsj
-> {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot"]}},
+> {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"]}},
 > "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}}}}
 """)
 

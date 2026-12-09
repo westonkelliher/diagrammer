@@ -12,6 +12,7 @@
 //   add_box and add_text find a free place when none is given; add_box centres its text
 //   set is Diagram.set_prop, exposed as it is (no proto of its own); a line's ends and bends are Diagram.set_line_point
 //   load_element is gone (with Doc.put_copies, back under the dropped +inc1): nothing an LLM is asked to do needs an element prepared in a file
+// +inc5: delete_snapshot and can_delete_snapshot are exposed (09-Dec weston: "make sure we can delete a snapshot"): beside new_snapshot and select_snapshot, as Diagram has them. The last snapshot is not deleted (can_delete_snapshot asks)
 
 /**** Llm ****/
 /* .description: an LLM's verbs on a diagram: read it as boxes and arrows, change it by naming boxes more than coordinates, save it, get its picture. It is one of the two surfaces of the diagrammer (Gui is the other); both are over Diagram, so a diagram means the same to both. It runs as a ce instance built with only this module callable (`ceb --build --expose Llm`), and works on a file: it loads it, changes it, saves it. Never while a person's window has that file open: the two do not hear of each other, and the one that saves last wins. What is checked: a save is refused when the file is no longer what this instance loaded or last saved (state.file_hash; the check is `dg save`'s). It never selects and never undoes: its verbs name their elements by id (describe gives the ids), Diagram's selection is not read, and a wrong step is taken back with `ce <instance> --rollback`. Elements are drawn in the palette's first color; set_prop changes it. It touches no disk but through the fixture a load reads: the command `vibes/backend/dg` is its outside world (vibes/LLM_USAGE.md): `dg load` copies the file and calls load_diagram, `dg save` writes file_text() and answers with saved, `dg export` writes export_svg() as an svg or a png, `dg describe` prints describe() a line to a line. So a replay of the instance's log writes nothing. An err of one of its own verbs says what to do next, in the words its .errors give (the tests match on them); before there is a diagram every one of them but status, new_diagram and load_diagram refuses with "<verb>: no diagram yet: call Llm.new_diagram, or run dg load <instance> <file>". A verb passed up from Diagram errs in Diagram's words. A box's text is a text element of its own, as it is for the page: it does not move with its box, so a move names both ids. Its own state: the hash of the diagram's file. */
@@ -37,6 +38,7 @@ var file_hash: Sha256 | null = null;   // the sha256 the diagram's file had when
 /* @child Diagram diagram.ts */
 /* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.set_prop Diagram.set_line_point Diagram.remove */
 /* @expose Diagram.new_snapshot Diagram.select_snapshot */
+/* @expose Diagram.delete_snapshot Diagram.can_delete_snapshot */   // +inc5
 /* @expose Diagram.last_added Diagram.elements Diagram.can_connect Diagram.prop_fits Diagram.file_text Diagram.export_svg */
 
 /*** protos ***/

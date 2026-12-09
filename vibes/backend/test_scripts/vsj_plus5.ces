@@ -1,4 +1,5 @@
-# Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip)
+# Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip),
+# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot")
 
 Vsj.is_event_allowed {"event_name": "set_prop"}
 > true
@@ -8,11 +9,13 @@ Vsj.is_event_allowed {"event_name": "move_label"}
 > true
 Vsj.is_event_allowed {"event_name": "rename_snapshot"}
 > true
+Vsj.is_event_allowed {"event_name": "delete_snapshot"}
+> true
 # what else was +1's is not
 Vsj.is_event_allowed {"event_name": "step_width"}
 > false
-Vsj.is_event_allowed {"event_name": "delete_snapshot"}
+Vsj.is_event_allowed {"event_name": "paste"}
 > false
 Vsj.get_full_vsj
-> {"snapshots": {"_events": ["new_snapshot", "select_snapshot", "rename_snapshot"]},
+> {"snapshots": {"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"]},
 > "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}}

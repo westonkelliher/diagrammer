@@ -43,7 +43,7 @@ export type SnapStrip = {
     order: SnapshotId[],   // oldest on the left
     current: SnapshotId,
     by_id: Record<string, SnapThumb>,
-    _events: ["new_snapshot", "select_snapshot", "rename_snapshot"],
+    _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"],
 };
 export type SnapThumb = {
     name: string,
@@ -89,7 +89,7 @@ export type { JsonPatchOp, JsonPatch } from "./_util.ts"
 var base: Vsj = {
     file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"] },
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
-    snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot", "rename_snapshot"] },
+    snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"] },
     palette: { colors: [], current: "#000000", _events: ["pick_color", "add_color", "change_color", "remove_color"] },
     tools: { tool: "move", _events: ["take_tool"] },
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"] },

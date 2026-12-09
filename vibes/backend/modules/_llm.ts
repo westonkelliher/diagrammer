@@ -168,6 +168,8 @@ interface _interface {
     remove(...args: Parameters<typeof _exposed_Diagram.remove>): ReturnType<typeof _exposed_Diagram.remove>;
     new_snapshot(...args: Parameters<typeof _exposed_Diagram.new_snapshot>): ReturnType<typeof _exposed_Diagram.new_snapshot>;
     select_snapshot(...args: Parameters<typeof _exposed_Diagram.select_snapshot>): ReturnType<typeof _exposed_Diagram.select_snapshot>;
+    delete_snapshot(...args: Parameters<typeof _exposed_Diagram.delete_snapshot>): ReturnType<typeof _exposed_Diagram.delete_snapshot>;
+    can_delete_snapshot(...args: Parameters<typeof _exposed_Diagram.can_delete_snapshot>): ReturnType<typeof _exposed_Diagram.can_delete_snapshot>;
     last_added(...args: Parameters<typeof _exposed_Diagram.last_added>): ReturnType<typeof _exposed_Diagram.last_added>;
     elements(...args: Parameters<typeof _exposed_Diagram.elements>): ReturnType<typeof _exposed_Diagram.elements>;
     can_connect(...args: Parameters<typeof _exposed_Diagram.can_connect>): ReturnType<typeof _exposed_Diagram.can_connect>;
@@ -189,6 +191,7 @@ export const _muts = [
     "remove",
     "new_snapshot",
     "select_snapshot",
+    "delete_snapshot",
     // <<< @expose
 ];
 
@@ -493,6 +496,8 @@ export const _module: _interface = {
     remove: (...args: Parameters<typeof _exposed_Diagram.remove>) => _exposed_Diagram.remove(...args),
     new_snapshot: (...args: Parameters<typeof _exposed_Diagram.new_snapshot>) => _exposed_Diagram.new_snapshot(...args),
     select_snapshot: (...args: Parameters<typeof _exposed_Diagram.select_snapshot>) => _exposed_Diagram.select_snapshot(...args),
+    delete_snapshot: (...args: Parameters<typeof _exposed_Diagram.delete_snapshot>) => _exposed_Diagram.delete_snapshot(...args),
+    can_delete_snapshot: (...args: Parameters<typeof _exposed_Diagram.can_delete_snapshot>) => _exposed_Diagram.can_delete_snapshot(...args),
     last_added: (...args: Parameters<typeof _exposed_Diagram.last_added>) => _exposed_Diagram.last_added(...args),
     elements: (...args: Parameters<typeof _exposed_Diagram.elements>) => _exposed_Diagram.elements(...args),
     can_connect: (...args: Parameters<typeof _exposed_Diagram.can_connect>) => _exposed_Diagram.can_connect(...args),

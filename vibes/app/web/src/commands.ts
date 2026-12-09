@@ -5,7 +5,10 @@
 // selected line (the context `line`: TAB label, f file, o open the file). The follow-up: S-s straightens that
 // line, and the palette is edited (S-c a new color, M-c the swatch of the color in hand: v1's keys). +5: k turns the
 // kickback arrow of the selected lines on or off, F2 renames the snapshot shown (v1's keys), and a field of the edit
-// pane being typed in is a context of its own, `pane` (RET sets it, ESC puts it back).
+// pane being typed in is a context of its own, `pane` (RET sets it, ESC puts it back). 09-Dec weston ("split up
+// hotkeys into more sections. make sure we can delete a snapshot"): S-<delete> deletes the snapshot shown (v1's key),
+// and the keybind list shows its keys in titled sections (keybind_sections, below): display only, the contexts and
+// so what a key does are as they were.
 import type { Group } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY, moltenkey_bindings } from "../molten-key/command_pane/default_bindings.ts"
 
@@ -27,7 +30,7 @@ export const default_bindings: Group[] = [
         ["6", "color-6"], ["7", "color-7"], ["8", "color-8"], ["9", "color-9"], ["0", "color-10"],
         ["S-n", "new-snapshot"], [",", "prev-snapshot"], [".", "next-snapshot"],
         ["S-c", "add-color"], ["M-c", "edit-color"],
-        ["k", "toggle-kickback"], ["<f2>", "rename-snapshot"],
+        ["k", "toggle-kickback"], ["<f2>", "rename-snapshot"], ["S-<delete>", "delete-snapshot"],
         ["?", "toggle-keybinds"], ["ESC", "escape"],
     ] },
     // the canvas while exactly one line is selected with the move tool: TAB is the line's label here, a text's text in canvas
@@ -68,6 +71,7 @@ export const descriptions: Record<string, string> = {
     "toggle-keybinds": "show / hide keybinds",
     "toggle-kickback": "kickback arrow on / off (selected lines)",
     "rename-snapshot": "rename the snapshot shown…",
+    "delete-snapshot": "delete the snapshot shown",
     "pane-commit": "set the field",
     "pane-cancel": "put the field back",
     "tool-move": "move tool",
@@ -108,3 +112,18 @@ export const descriptions: Record<string, string> = {
     "dlg-up": "previous file",
     "dlg-down": "next file",
 }
+
+// the keybind list's sections, in the order shown, each with its title and its commands in order. Display only:
+// a key works in its context (default_bindings) whatever section it is shown in. A section shows the keys of
+// its commands in the contexts that are live now (the current one up to the top), so `line` shows only while one
+// line is selected. What no section names (grab, a dialog, text being typed) is shown under its context's name
+export const keybind_sections: { title: string, commands: string[] }[] = [
+    { title: "file", commands: ["new-diagram", "open", "save", "save-as", "export-png", "export-svg"] },
+    { title: "tools", commands: ["tool-move", "tool-box", "tool-text", "tool-line", "tool-brush"] },
+    { title: "select", commands: ["select-all", "deselect-all", "select-invert", "box-select", "escape"] },
+    { title: "edit", commands: ["grab", "delete", "edit-text", "toggle-kickback", "undo", "redo"] },
+    { title: "colors", commands: ["color-1", "color-2", "color-3", "color-4", "color-5", "color-6", "color-7", "color-8", "color-9", "color-10", "add-color", "edit-color"] },
+    { title: "snapshots", commands: ["new-snapshot", "prev-snapshot", "next-snapshot", "rename-snapshot", "delete-snapshot"] },
+    { title: "line", commands: ["edit-label", "edit-file", "open-file", "straighten-line"] },
+    { title: "view / help", commands: ["toggle-theme", "toggle-keybinds"] },
+]

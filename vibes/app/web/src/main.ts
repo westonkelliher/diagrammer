@@ -6,7 +6,8 @@
 // molten-key (commands.ts). Mouse rules are v1's (prototype main.js), which follow Blender's for move and select.
 // A gesture that has been let go stays laid over the vsj until its answer is in (`sent`), so nothing jumps back.
 // +5: the edit pane (set_prop; its fields typed in are guiState, gui.pane), k (toggle_kickback), a line's label
-// dragged alone (move_label), a snapshot renamed (rename_snapshot), the color dialog's four sliders.
+// dragged alone (move_label), a snapshot renamed (rename_snapshot), the color dialog's four sliders. 09-Dec: the
+// snapshot shown deleted (delete_snapshot: the × on its thumbnail, S-<delete>).
 import { apply_patch } from "./patch.ts"
 import { draw, dialog_files, selected_fields, field_text } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
@@ -796,6 +797,7 @@ function run_command(command: string) {
     else if (command === "dlg-remove") remove_dialog_color()
     else if (command === "toggle-kickback") { settle_gestures(); fire("toggle_kickback", null, null) }
     else if (command === "rename-snapshot") open_snapshot_dialog(vsj.snapshots.current)
+    else if (command === "delete-snapshot") { settle_gestures(); fire("delete_snapshot", { id: vsj.snapshots.current }, null) }
     else if (command === "pane-commit") commit_pane()
     else if (command === "pane-cancel") cancel_pane()
     else if (command === "toggle-theme") {

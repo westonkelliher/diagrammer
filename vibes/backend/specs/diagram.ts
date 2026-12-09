@@ -44,6 +44,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
+/* @expose Doc.can_delete_snapshot */
 /* @expose Doc.prop_fits Doc.can_remove_color */
 /* @expose Doc.can_connect Doc.bbox Doc.text_block */
 
@@ -191,7 +192,7 @@ interface _interface {
     /* .effect: Doc.connect; the new line alone is selected, as after add_line; recorded as "connect" */
     /* .errors: what Doc.connect refuses */
 
-    /** a line's label put anywhere; a snapshot renamed (weston's brainstorm; both were +inc1's) **/
+    /** a line's label put anywhere; a snapshot renamed (weston's brainstorm); a snapshot deleted (weston, 09-Dec). All three were +inc1's **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: Doc.move_label; recorded as "move label". The selection stays as it was. A label put where it was (label_off already <off>) is no step: nothing is recorded */
@@ -201,5 +202,10 @@ interface _interface {
     /* .effect: Doc.rename_snapshot; recorded as "rename snapshot". The selection and the snapshot shown stay as they were (<id> need not be the one shown). A snapshot given the name it has is no step: nothing is recorded */
     /* .details: a name is part of the document (it is in the file, and the export's file name has it): a rename takes a new revision, so the diagram is dirty, and is undone like any other step */
     /* .errors: what Doc.rename_snapshot refuses */
+
+    delete_snapshot(id: SnapshotId);
+    /* .effect: Doc.delete_snapshot; recorded as "delete snapshot". When it was the one shown, its neighbour is shown (the one after it, or the one before it when it was the last) and nothing is selected; another one deleted: the snapshot shown and the selection stay */
+    /* .details: one step, as any change of the document: it takes a new revision, so the diagram is dirty, and one undo brings the snapshot back with its name, its elements, its place in the row, and the snapshot shown and the selection as they were */
+    /* .errors: what Doc.delete_snapshot refuses (can_delete_snapshot() is false: the last snapshot; no snapshot <id>) */
 
 }

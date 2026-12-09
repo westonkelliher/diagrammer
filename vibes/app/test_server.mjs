@@ -329,6 +329,20 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
         [only.status, op_at(only.body.ok, "/notif/text").value, (await vsj()).palette.colors])
 }
 
+// ---- 09-Dec: a snapshot deleted (weston: "make sure we can delete a snapshot")
+{
+    await event("new_diagram")
+    const last = await event("delete_snapshot", { id: 0 })
+    same("delete_snapshot of the last snapshot: told, it stays", [200, "the last snapshot cannot be deleted", [0]],
+        [last.status, op_at(last.body.ok, "/notif/text").value, (await vsj()).snapshots.order])
+    await event("new_snapshot")
+    const deleted = await event("delete_snapshot", { id: 1 })
+    same("delete_snapshot: gone, its neighbour shown, one step", [200, [0], 0, "delete snapshot"],
+        [deleted.status, (await vsj()).snapshots.order, (await vsj()).snapshots.current, (await vsj()).history.undo_label])
+    const none = await event("delete_snapshot", { id: 7 })
+    same("delete_snapshot of no such snapshot: 500 and { err }", [500, true], [none.status, typeof none.body.err === "string"])
+}
+
 // ---- the session log
 {
     const names = fs.readdirSync(logs).filter(f => f.endsWith(".ces"))

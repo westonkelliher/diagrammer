@@ -1,0 +1,23 @@
+# Llm (+5): delete_snapshot and can_delete_snapshot, passed up from Diagram as new_snapshot and select_snapshot are. Run from backend/.
+
+Llm.new_diagram
+Llm.can_delete_snapshot
+> false
+Llm.delete_snapshot {"id": 0}
+! *
+Llm.new_snapshot
+Llm.new_snapshot
+Llm.can_delete_snapshot
+> true
+# the one shown, the last: the one before it is shown
+Llm.delete_snapshot {"id": 2}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\", 1 \"snapshot_1\" (current)", *]
+# another one: the one shown stays
+Llm.delete_snapshot {"id": 0}
+Llm.describe
+> ["snapshots: 1 \"snapshot_1\" (current)", *]
+Llm.status
+> {"dirty": true, "snapshot": 1}
+Llm.delete_snapshot {"id": 1}
+! *

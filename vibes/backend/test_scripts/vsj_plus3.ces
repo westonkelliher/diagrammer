@@ -26,10 +26,10 @@ Vsj.is_event_allowed {"event_name": "pointed_file_opened"}
 > false
 Vsj.is_event_allowed {"event_name": "export_path"}
 > false
-# (+5 brings back set_prop, move_label and rename_snapshot of the dropped +1: vsj_plus5; nudge, paste and delete_snapshot stay out)
+# (+5 brings back set_prop, move_label, rename_snapshot and delete_snapshot of the dropped +1: vsj_plus5; nudge and paste stay out)
 Vsj.is_event_allowed {"event_name": "nudge"}
 > false
-Vsj.is_event_allowed {"event_name": "delete_snapshot"}
+Vsj.is_event_allowed {"event_name": "paste"}
 > false
 Vsj.is_event_allowed {"event_name": "can_remove_color"}
 > false

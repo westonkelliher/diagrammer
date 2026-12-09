@@ -1,0 +1,63 @@
+# Doc.delete_snapshot and can_delete_snapshot (+5; were +1's): the row loses one; the last is never deleted
+
+# a new diagram has one snapshot: it cannot be deleted
+Doc.reset
+Doc.can_delete_snapshot
+> false
+Doc.delete_snapshot {"id": 0}
+! *
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.new_snapshot
+Doc.new_snapshot
+Doc.rename_snapshot {"id": 1, "name": "middle"}
+Doc.can_delete_snapshot
+> true
+# the current one, in the middle: the one after it takes its place and is current
+Doc.select_snapshot {"id": 1}
+Doc.delete_snapshot {"id": 1}
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 2, "name": "snapshot_2"}]
+Doc.current_snapshot
+> 2
+# its elements are gone with it
+Doc.has_snapshot {"id": 1}
+> false
+Doc.elements_of {"snapshot": 1}
+! *
+# the current one, the last: the one before it is current
+Doc.new_snapshot
+Doc.current_snapshot
+> 3
+Doc.delete_snapshot {"id": 3}
+Doc.current_snapshot
+> 2
+# another than the current one: current stays
+Doc.delete_snapshot {"id": 0}
+Doc.current_snapshot
+> 2
+Doc.snapshots
+> [{"id": 2, "name": "snapshot_2"}]
+Doc.can_delete_snapshot
+> false
+# the ids are never used again: the counters stay
+Doc.get_state
+> {"snapshots": {"order": [2], "current": 2, "counter": 4}, "elements": {"next_id": 2}}
+Doc.new_snapshot
+Doc.snapshots
+> [*, {"id": 4, "name": "snapshot_4"}]
+
+# refused, and nothing changes: no such snapshot; one already deleted; no id; the last one
+Doc.delete_snapshot {"id": 9}
+! *
+Doc.delete_snapshot {"id": 0}
+! *
+Doc.delete_snapshot {"id": null}
+! *
+Doc.delete_snapshot {"id": 4}
+Doc.delete_snapshot {"id": 2}
+! *
+Doc.snapshots
+> [{"id": 2, "name": "snapshot_2"}]

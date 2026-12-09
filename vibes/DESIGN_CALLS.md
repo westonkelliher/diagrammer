@@ -8,6 +8,7 @@ note: 09-Dec +3 designed (TODO_plus3_export.md): the +3 section, drawing, export
 note: 09-Dec follow-up designed (TODO_followup_attach_hotkeys.md): the attach rule in the lines section, and the follow-up section
 note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pattern and process changed where Llm is named
 note: 09-Dec +5 designed (TODO_plus5_brainstorm.md): the +5 section; lines in +3 and the follow-up that +5 overrules are marked
+note: 09-Dec weston's "split up hotkeys into more sections. make sure we can delete a snapshot": two lines of the +5 section (delete a snapshot, keybind list)
 ---
 # v2 design calls
 
@@ -99,6 +100,8 @@ note: 09-Dec +5 designed (TODO_plus5_brainstorm.md): the +5 section; lines in +3
 - Rename: double click a thumbnail's name or `F2` (v1's), a one-field dialog; trimmed; blank is refused with a toast; any snapshot, it is not shown by it. Names may repeat.
 - Color dialog: hex field + four sliders (hue 0-360, luminosity 0-100, chroma 0-100 = c 0-0.37, alpha 0-100), the well dropped. Math in `Shapes.from_oklch` / `to_oklch` (v1's numbers), rounded 5 / 3 decimals so a color survives open and close.
 - `cut_core.py` takes `// -incN`: a line kept only without N (a remark N makes wrong).
+- Delete a snapshot (weston, 09-Dec; +1's `delete_snapshot`, `can_delete_snapshot` marked +5): one step, dirty; the shown one's neighbour is shown (the next, else the one before); the last is refused (Gui: a toast, v1's words). No question first (v1 asked): undo. An × on the thumbnail shown with its cap; `S-<delete>` (v1's key). Llm exposes both.
+- Keybind list: titled sections (file, tools, select, edit, colors, snapshots, line, view / help: `commands.ts` keybind_sections), page-side display groups. Not molten-key contexts: a context is a mode (what a key does), and a chain of them would change dispatch and the context chip. A key no section names shows under its context's name.
 - Not designed (optional, to weston): pan / zoom, layers, snapping, rotate / scale of a selection; `load_element` (his "you can also"), dropped in +4.
 
 ## drawing (coordinator's rulings, 09-Dec)

@@ -125,7 +125,11 @@ await key(page, "v")
 
 await key(page, "?")
 await shot("7_keybinds")
+// one line selected: the line section too (09-Dec, the keybind list in titled sections)
+await click_at(page, 560, 290)
+await shot("7b_keybinds_line_selected")
 await key(page, "?")
+await key(page, "Escape")
 
 // save it, so the open dialog has two files
 await key(page, "Control+Shift+s")

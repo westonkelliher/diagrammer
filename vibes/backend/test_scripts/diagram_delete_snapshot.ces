@@ -1,0 +1,68 @@
+# Diagram.delete_snapshot ("delete snapshot", +5): one undo step; dirty; the neighbour is shown. Run from backend/.
+
+Diagram.delete_snapshot {"id": 0}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.can_delete_snapshot
+> false
+# the last snapshot: refused, nothing recorded
+Diagram.delete_snapshot {"id": 0}
+! *
+Diagram.can_undo
+> false
+
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.new_snapshot
+Diagram.select {"ids": [1], "mode": "set"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/del.json"}
+Diagram.can_delete_snapshot
+> true
+
+# another than the one shown: the one shown and the selection stay; one step; dirty
+Diagram.delete_snapshot {"id": 0}
+Diagram.snapshots
+> [{"id": 1, "name": "snapshot_1"}]
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "delete snapshot"
+Diagram.is_dirty
+> true
+# one undo: it is back, in its place, with its name; clean again
+Diagram.undo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}, {"id": 1, "name": "snapshot_1"}]
+Diagram.current_snapshot
+> 1
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "delete snapshot"
+
+# the one shown, the last of the row: the one before it is shown, nothing selected
+Diagram.delete_snapshot {"id": 1}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0"}]
+Diagram.current_snapshot
+> 0
+Diagram.selected
+> []
+Diagram.can_delete_snapshot
+> false
+Diagram.undo
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.redo
+
+# refused, and nothing recorded: the last one; no such snapshot
+Diagram.delete_snapshot {"id": 0}
+! *
+Diagram.delete_snapshot {"id": 9}
+! *
+Diagram.undo_label
+> "delete snapshot"

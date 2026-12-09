@@ -8,6 +8,7 @@
 /* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", the starting palette of ten colors (state.palette), a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
 // properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM, +inc4, uses all of it: Llm exposes Diagram.set_prop). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
 // the palette is changed with add_color, change_color and remove_color (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md: "i cant edit the palette anymore?"; v1 could, and it went with the dropped +inc1). Pulled in from +inc1 as set_prop was: these three and can_remove_color, nothing else of it
+// delete_snapshot and can_delete_snapshot come back from the dropped +inc1 too (09-Dec weston: "make sure we can delete a snapshot")
 // two verbs of the dropped +inc1 come back for weston's brainstorm (09-Dec: "following initial_brainstorm.txt is a requirement"; vibes/TODO_plus5_brainstorm.md): a line's label is put anywhere without the line moving (move_label: label_off), and a snapshot is renamed (rename_snapshot). The edit pane that +inc1 drew from Doc.fields is drawn by the page from Shapes.fields; a property is changed with set_prop, as since +inc3
 // lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end is in reach of no box (Links.box_at: within 24px of no box's border; it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
 import { type Point, type Rect } from "./bezier.js";
@@ -174,7 +175,7 @@ interface _interface {
     can_connect(from: ElementId, to: ElementId): boolean;
     /* .returns: whether connect(<from>, <to>) would add a line: both are boxes of the current snapshot, they are two boxes and not one, and Links.route does not refuse them (there is room for an arrow between them) */
 
-    /** a line's label put anywhere; a snapshot renamed (both were +inc1's; weston's brainstorm: "can reposition the label anywhere without moving the line", "snapshots are named snapshot_<index> by default but can rename") **/
+    /** a line's label put anywhere; a snapshot renamed or deleted (all were +inc1's; weston's brainstorm: "can reposition the label anywhere without moving the line", "snapshots are named snapshot_<index> by default but can rename") **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: the label_off of the line <id> becomes <off>, as given: the middle of its label is <off> from its anchor (Shapes.line_geom, label_anchor and label_box). Nothing else of the line changes: it does not move, and its from_box, to_box are as they were */
@@ -185,6 +186,14 @@ interface _interface {
     /* .effect: the name of the snapshot <id> becomes <name>, as given; its elements, its place in the row and which snapshot is current are as they were */
     /* .details: names need not differ: two snapshots may have one name. A new snapshot is still named "snapshot_<counter>" (new_snapshot) whatever the others are called */
     /* .errors: no snapshot <id>; <name> is empty or only whitespace */
+
+    delete_snapshot(id: SnapshotId);
+    /* .effect: takes <id> out of the row and forgets its name and its elements. When it was current, the one that takes its place in the row (the one after it) becomes current, or, when it was the last, the one before it. Another snapshot deleted: current stays. counter does not go back: its id is never used again, and neither are the ids of its elements (next_id stays) */
+    /* .details: 09-Dec weston: "make sure we can delete a snapshot". It was +inc1's, as v1's key S-<delete> was (v1 asked first; here it is one undo step, Diagram.delete_snapshot). The row is never empty */
+    /* .errors: can_delete_snapshot() is false; no snapshot <id> */
+
+    can_delete_snapshot(): boolean;
+    /* .returns: whether there is more than one snapshot: the last one is not deleted */
 
     /** reading **/
 

@@ -6,14 +6,16 @@
 // in progress laid over them (gesture.ts), then the application's overlay: selection boxes, handles, the marquee.
 // Layout and looks are v1's (prototype main.js, app.css); a key cap is shown on a control while its key is live.
 // +5: the edit pane on the right of the canvas (Shapes.fields of the selected elements), the color dialog's four
-// sliders, the dialog that renames a snapshot.
+// sliders, the dialog that renames a snapshot. 09-Dec (weston): the × that deletes the snapshot shown, and the
+// keybind list in titled sections.
 import { Render, Shapes, TEXT_SIZE, val_of } from "./backend.ts"
 import type { Vsj, DgElement, DiagramFileInfo, Field } from "./backend.ts"
-import { combos_for, chord_text, get_context, path_of, groups_of, bindings_of } from "../molten-key/command_pane/keys.ts"
+import { combos_for, chord_text, get_context, path_of, bindings_of } from "../molten-key/command_pane/keys.ts"
+import type { Binding } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
 import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, NEW_ID, SLIDERS, SLIDER_RANGE, slider_value, slider_track } from "./gesture.ts"
-import { descriptions } from "./commands.ts"
+import { descriptions, keybind_sections } from "./commands.ts"
 
 function part(id: string): HTMLElement {
     const el = document.getElementById(id)
@@ -113,6 +115,10 @@ function draw_strip(vsj: Vsj) {
         if (i === at - 1) key = badge("prev-snapshot", true)
         else if (i === at + 1) key = badge("next-snapshot", true)
         html += `<div class="${cls}" data-snap="${id}">${key}`
+        // the snapshot shown can be deleted while it is not the last one: an × with its key cap beside it
+        if (i === at && order.length > 1) {
+            html += `<button class="snap-del" data-cmd="delete-snapshot" title="delete this snapshot (undo brings it back)">×${badge("delete-snapshot", true)}</button>`
+        }
         html += `<svg viewBox="0 0 ${vsj.canvas.w} ${vsj.canvas.h}">${snap.svg}</svg>`
         html += `<div class="snap-name" title="${esc(snap.name)} · double-click to rename">${esc(snap.name)}</div></div>`
     }
@@ -578,9 +584,12 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
 }
 
 // -- keybinds, status, toasts -- //
-// the keys that work now: a column per context from the current one up to the top, as v1's pane. A key that a
-// context further down has taken or unbound stays in its column, dimmed. `moltenkey` itself gets no column (as in
+// the keys that work now, in titled sections (commands.ts, keybind_sections): file, tools, select, edit, colors,
+// snapshots, line, view / help. A section shows its commands' keys in every context from the current one up to the
+// top, one row per command with all its keys; a key that a context further down has taken stays, dimmed. What no
+// section names is shown under its context's name (grab, a dialog). `moltenkey` itself is left out (as in
 // molten-key's own command pane): its one key, C-?, is on the status bar
+type KbRow = { command: string, combos: string[], dim: boolean }
 function draw_keybinds(gui: GuiState) {
     const pane = part("keybinds")
     if (!gui.keybinds_open) {
@@ -591,24 +600,37 @@ function draw_keybinds(gui: GuiState) {
     let html = ""
     if (context !== null) {
         const live = bindings_of(context)
-        for (const ctx of path_of(context)) {
-            if (ctx === MOLTENKEY) continue
-            // one row per command, with all its keys
-            const rows: { command: string, combos: string[], dim: boolean }[] = []
-            for (const group of groups_of(ctx)) {
-                for (const b of group) {
-                    let row = rows.find(r => r.command === b.command)
-                    if (row === undefined) {
-                        row = { command: b.command, combos: [], dim: true }
-                        rows.push(row)
+        // each live context's own keys, in the order bound
+        const own: [string, Binding[]][] = path_of(context).filter(ctx => ctx !== MOLTENKEY)
+            .map(ctx => [ctx, bindings_of(ctx).filter(b => b.from === ctx)])
+        const rows_of = (commands: string[]): KbRow[] => {
+            const rows: KbRow[] = []
+            for (const command of commands) {
+                for (const [ctx, bindings] of own) {
+                    for (const b of bindings) {
+                        if (b.command !== command) continue
+                        let row = rows.find(r => r.command === command)
+                        if (row === undefined) {
+                            row = { command, combos: [], dim: true }
+                            rows.push(row)
+                        }
+                        row.combos.push(b.key_combo)
+                        if (live.some(l => l.key_combo === b.key_combo && l.from === ctx)) row.dim = false
                     }
-                    row.combos.push(b.key_combo)
-                    if (live.some(l => l.key_combo === b.key_combo && l.from === ctx)) row.dim = false
                 }
             }
-            if (rows.length === 0) continue
-            html += `<div class="kb-col"><span class="label">${esc(ctx)}</span>`
-            for (const row of rows) {
+            return rows
+        }
+        const sections = keybind_sections.map(section => ({ title: section.title, rows: rows_of(section.commands) }))
+        const named = keybind_sections.flatMap(section => section.commands)
+        for (const [ctx, bindings] of own) {
+            const rest = bindings.map(b => b.command).filter((c, i, all) => !named.includes(c) && all.indexOf(c) === i)
+            sections.push({ title: ctx, rows: rows_of(rest) })
+        }
+        for (const section of sections) {
+            if (section.rows.length === 0) continue
+            html += `<div class="kb-sec"><span class="label">${esc(section.title)}</span>`
+            for (const row of section.rows) {
                 let cls = "kb-row"
                 if (row.dim) cls += " dim"
                 const keys = row.combos.map(chord_text).join(" ")

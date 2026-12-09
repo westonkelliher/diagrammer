@@ -238,6 +238,7 @@ interface _interface {
     toggle_kickback(args: null): MutResult;
     move_label(args: { id: ElementId, x: number, y: number }): MutResult;
     rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
+    delete_snapshot(args: { id: SnapshotId }): MutResult;
 }
 
 export const _muts = [
@@ -247,7 +248,7 @@ export const _muts = [
     "new_diagram", "load_diagram", "list_diagrams", "diagrams_listed", "save", "save_as", "saved",
     "swing_line", "straighten_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
     "add_color", "change_color", "remove_color",
-    "set_prop", "toggle_kickback", "move_label", "rename_snapshot",
+    "set_prop", "toggle_kickback", "move_label", "rename_snapshot", "delete_snapshot",
 ];
 
 export const _module: _interface = {
@@ -937,6 +938,24 @@ export const _module: _interface = {
     },
     /* .endpoint */
     /* .effect: the snapshot <id> is named <name>, with every line break in it a space and no space at either end (Diagram.rename_snapshot: one undo step, "rename snapshot"; none when that is its name). A name that is then empty: nothing changes but the notif "a snapshot needs a name" (danger). It answers */
+    /* .errors: if the vsj does not allow the event; no snapshot <id> */
+
+    delete_snapshot(args: { id: SnapshotId }): MutResult {
+        const allowed = check_event("delete_snapshot")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("delete_snapshot: args must be { id }")
+        const has = Diagram.has_snapshot({ id: args.id })
+        if (isErr(has)) return has
+        if (!val(has)) return err(`delete_snapshot: no snapshot ${JSON.stringify(args.id)}`)
+        const can = Diagram.can_delete_snapshot(null)
+        if (isErr(can)) return can
+        if (!val(can)) return notify_and_answer("the last snapshot cannot be deleted", "danger")
+        const deleted = Diagram.delete_snapshot({ id: args.id })
+        if (isErr(deleted)) return deleted
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the snapshot <id> is taken out of the row (Diagram.delete_snapshot: one undo step, "delete snapshot"; the diagram is dirty). When it was the one shown, its neighbour is shown (the one after it, or the one before it when it was the last) and nothing is selected. The last snapshot is not deleted (Diagram.can_delete_snapshot false): nothing changes but the notif "the last snapshot cannot be deleted" (danger, v1's words). It answers */
     /* .errors: if the vsj does not allow the event; no snapshot <id> */
 
 }

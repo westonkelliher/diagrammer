@@ -198,6 +198,8 @@ interface _interface {
     can_connect(args: { from: ElementId, to: ElementId }): YldResult<boolean>;
     move_label(args: { id: ElementId, off: Point }): MutResult;
     rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
+    delete_snapshot(args: { id: SnapshotId }): MutResult;
+    can_delete_snapshot(args: null): YldResult<boolean>;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -219,7 +221,7 @@ export const _muts = [
     "add_box", "add_text", "add_line", "add_brush", "move", "resize_box", "set_line_point", "set_text", "remove",
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
     "set_prop", "swing_line", "straighten_line", "add_color", "change_color", "remove_color",
-    "connect", "move_label", "rename_snapshot",
+    "connect", "move_label", "rename_snapshot", "delete_snapshot",
 ];
 
 export const _module: _interface = {
@@ -659,6 +661,26 @@ export const _module: _interface = {
     /* .effect: the name of the snapshot <id> becomes <name>, as given; its elements, its place in the row and which snapshot is current are as they were */
     /* .details: names need not differ: two snapshots may have one name. A new snapshot is still named "snapshot_<counter>" (new_snapshot) whatever the others are called */
     /* .errors: no snapshot <id>; <name> is empty or only whitespace */
+
+    delete_snapshot(args: { id: SnapshotId }): MutResult {
+        if (!isObj(args) || !isCount(args.id) || !order.includes(args.id)) return err(`delete_snapshot: no snapshot ${JSON.stringify(args?.id)}`)
+        if (order.length <= 1) return err("delete_snapshot: the last snapshot cannot be deleted (can_delete_snapshot is false)")
+        const at = order.indexOf(args.id)
+        order.splice(at, 1)
+        delete names[args.id]
+        delete by_snapshot[args.id]
+        // the one that takes its place in the row, or the one before it when it was the last
+        if (current === args.id) current = order[Math.min(at, order.length - 1)]
+        return OK
+    },
+    /* .effect: takes <id> out of the row and forgets its name and its elements. When it was current, the one that takes its place in the row (the one after it) becomes current, or, when it was the last, the one before it. Another snapshot deleted: current stays. counter does not go back: its id is never used again, and neither are the ids of its elements (next_id stays) */
+    /* .details: 09-Dec weston: "make sure we can delete a snapshot". It was +inc1's, as v1's key S-<delete> was (v1 asked first; here it is one undo step, Diagram.delete_snapshot). The row is never empty */
+    /* .errors: can_delete_snapshot() is false; no snapshot <id> */
+
+    can_delete_snapshot(args: null): YldResult<boolean> {
+        return ok(order.length > 1)
+    },
+    /* .returns: whether there is more than one snapshot: the last one is not deleted */
 
     /** reading **/
 

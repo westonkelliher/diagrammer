@@ -368,7 +368,9 @@ await key(page, ",")
 
 // ---- the keybind list and the theme
 await key(page, "?")
-same("?: the keybind list is open, with the canvas and global columns", [true, 2], [await page.locator("#keybinds").isVisible(), await count("#keybinds .kb-col")])
+same("?: the keybind list is open, in titled sections (09-Dec weston: \"split up hotkeys into more sections\")", [true, ["file", "tools", "select", "edit", "colors", "snapshots", "view / help"]],
+    [await page.locator("#keybinds").isVisible(), await page.locator("#keybinds .kb-sec > .label").allTextContents()])
+same("the snapshots section has the delete key, S-<delete>", true, (await text_of("#keybinds .kb-sec:nth-child(6)")).includes("S-delete") && (await text_of("#keybinds .kb-sec:nth-child(6)")).includes("delete the snapshot shown"))
 same("the list names undo with its key", true, (await text_of("#keybinds")).includes("C-z") && (await text_of("#keybinds")).includes("undo"))
 await key(page, "Control+Shift+?")
 same("C-?: closed", false, await page.locator("#keybinds").isVisible())
@@ -1320,6 +1322,23 @@ await idle(page)
     same("a blank name: a toast, the name stays", ["overview", "a snapshot needs a name"], [(await state()).snapshots.by_id[0].name, (await page.locator(".toast").last().textContent()).trim()])
     if ((await dialog()) !== null) await key(page, "Escape")
     same("renaming did not show the other snapshot", 1, (await state()).snapshots.current)
+
+    // a snapshot deleted (09-Dec weston: "make sure we can delete a snapshot"): the × on the one shown, or S-<delete>
+    same("the × is on the thumbnail shown only, with its key cap", [1, 1, "S-delete"],
+        [await count(".snap .snap-del"), await count(".snap.sel .snap-del"), (await text_of(".snap.sel .snap-del .badge")).trim()])
+    await page.locator(".snap.sel .snap-del").click()
+    await idle(page)
+    same("a click on ×: deleted, its neighbour shown, one step, dirty", [[0], 0, "undo: delete snapshot", true],
+        [(await state()).snapshots.order, (await state()).snapshots.current, await undo_title(), (await state()).file.dirty])
+    same("the last snapshot has no ×", 0, await count(".snap .snap-del"))
+    await key(page, "Shift+Delete")
+    same("S-<delete> on the last snapshot: a toast, it stays", [[0], "the last snapshot cannot be deleted"],
+        [(await state()).snapshots.order, (await page.locator(".toast").last().textContent()).trim()])
+    await key(page, "Control+z")
+    same("undo: it is back, shown", [[0, 1], 1], [(await state()).snapshots.order, (await state()).snapshots.current])
+    await key(page, "Shift+Delete")
+    same("S-<delete>: the snapshot shown is deleted", [[0], 0, "undo: delete snapshot"], [(await state()).snapshots.order, (await state()).snapshots.current, await undo_title()])
+    await key(page, "Control+z")
     } catch (e) {
         check("+5: the checks ran to their end", false, e.message.split("\n")[0])
         if ((await gui()).dialog !== null) await key(page, "Escape")

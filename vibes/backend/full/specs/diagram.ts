@@ -43,7 +43,7 @@ var saved_rev: number = 0;      // the revision the file holds
 /* @expose Doc.snapshots Doc.current_snapshot Doc.has_snapshot Doc.palette Doc.page */
 /* @expose Selection.selected */
 /* @expose History.can_undo History.can_redo History.undo_label History.redo_label */
-/* @expose Doc.can_delete_snapshot */   // +inc1
+/* @expose Doc.can_delete_snapshot */   // +inc5
 /* @expose Doc.prop_fits Doc.can_remove_color */   // +inc3
 /* @expose Doc.can_connect Doc.bbox Doc.text_block */   // +inc4
 
@@ -153,7 +153,7 @@ interface _interface {
     /* .returns: the picture of the snapshot <id>, for its thumbnail: Render.page_svg of its elements, no click targets, paper from css */
     /* .errors: no snapshot <id> */
 
-    /** +inc1 (dropped): copies, snapshot delete, recovery (the palette's steps were here: they are +inc3's now; a label moved and a snapshot renamed: +inc5's) **/
+    /** +inc1 (dropped): copies, recovery (the palette's steps were here: they are +inc3's now; a label moved, a snapshot renamed and a snapshot deleted: +inc5's) **/
 
     put_copies(elements: Element[], dx: number, dy: number);
     /* .effect: Doc.put_copies; the copies alone are selected; recorded as "paste 1 element" or "paste <n> elements" */
@@ -168,10 +168,6 @@ interface _interface {
     /* .effect: Doc.move. When the step before was a nudge of the same <ids>, the two are one step (the entry is recorded over); otherwise recorded as "nudge" */
     /* .details: holding an arrow key is one undo, not thirty. Needs a History.record_over (replace the present entry), to be added with it */
     /* .errors: what Doc.move refuses */
-
-    delete_snapshot(id: SnapshotId);
-    /* .effect: Doc.delete_snapshot; when it was the one shown, nothing is selected; recorded as "delete snapshot" */
-    /* .errors: what Doc.delete_snapshot refuses */
 
     elements_by_id(ids: ElementId[]): Element[];
     /* .returns: copies of the elements <ids> of the current snapshot, in the order added: what a copy puts on the clipboard */
@@ -223,7 +219,7 @@ interface _interface {
     /* .effect: Doc.connect; the new line alone is selected, as after add_line; recorded as "connect" */
     /* .errors: what Doc.connect refuses */
 
-    /** +inc5: a line's label put anywhere; a snapshot renamed (weston's brainstorm; both were +inc1's) **/
+    /** +inc5: a line's label put anywhere; a snapshot renamed (weston's brainstorm); a snapshot deleted (weston, 09-Dec). All three were +inc1's **/
 
     move_label(id: ElementId, off: Point);
     /* .effect: Doc.move_label; recorded as "move label". The selection stays as it was. A label put where it was (label_off already <off>) is no step: nothing is recorded */
@@ -233,5 +229,10 @@ interface _interface {
     /* .effect: Doc.rename_snapshot; recorded as "rename snapshot". The selection and the snapshot shown stay as they were (<id> need not be the one shown). A snapshot given the name it has is no step: nothing is recorded */
     /* .details: a name is part of the document (it is in the file, and the export's file name has it): a rename takes a new revision, so the diagram is dirty, and is undone like any other step */
     /* .errors: what Doc.rename_snapshot refuses */
+
+    delete_snapshot(id: SnapshotId);
+    /* .effect: Doc.delete_snapshot; recorded as "delete snapshot". When it was the one shown, its neighbour is shown (the one after it, or the one before it when it was the last) and nothing is selected; another one deleted: the snapshot shown and the selection stay */
+    /* .details: one step, as any change of the document: it takes a new revision, so the diagram is dirty, and one undo brings the snapshot back with its name, its elements, its place in the row, and the snapshot shown and the selection as they were */
+    /* .errors: what Doc.delete_snapshot refuses (can_delete_snapshot() is false: the last snapshot; no snapshot <id>) */
 
 }

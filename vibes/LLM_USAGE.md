@@ -3,6 +3,7 @@ created: 2026-12-09
 last_edited: 2026-12-09
 author: claude
 note: not reviewed by weston. For an LLM with a shell: reading and changing a diagram file through `ce` (increment +4, designed and built 09-Dec: TODO_plus4_llm.md; the block below was run as written). `ce` itself: ~/dev/grim/vibes/executor/CE.md
+note: 09-Dec delete_snapshot and can_delete_snapshot exposed (weston: "make sure we can delete a snapshot")
 note: 09-Dec the implementor corrected what `--rollback` counts (every logged call: a refused one and a save's answer too), and added `--force` after a rollback past a save, `dg load --force`, `CE_HOME` / `DIAGRAMMER_LOADED`
 ---
 # diagrams, for an LLM
@@ -25,12 +26,12 @@ ce d1 --rollback 2                              # takes back the last 2 logged c
 ce --close d1
 ```
 
-- `ce d1 --protos` lists every verb; `backend/specs/llm.ts` says what each does. The others: `add_text`, `move`, `resize_box`, `set_text`, `remove`, `set_line_point`, `new_snapshot`, `select_snapshot`, `place_for`, `can_connect`, `status`, `elements`.
+- `ce d1 --protos` lists every verb; `backend/specs/llm.ts` says what each does. The others: `add_text`, `move`, `resize_box`, `set_text`, `remove`, `set_line_point`, `new_snapshot`, `select_snapshot`, `delete_snapshot`, `place_for`, `can_connect`, `status`, `elements`.
 - Every argument is named, `null` for none. A mut answers `ok true`; an `err` says what to do, and changed nothing.
 - `set_prop`: `color` (`"#rrggbb"`), `width`, `dashed`; a box's `fill` (`none`, `tint`, `solid`), `radius`; a text's `size`, `bold`; a line's `label`, `file`, `kickback`.
 - A box's text is an element of its own: describe lists it with its box while its middle is in the box. Move both: `Llm.move {"ids":[box, text],"dx":0,"dy":80}`.
 - An arrow stays on its boxes when they move. `set_line_point` puts an end (`p0`, `p3`) or a bend (`c1`, `c2`) at a point; an end within 24px of a box's border is on that box.
-- The verbs work on the snapshot shown: `Llm.select_snapshot {"id":1}`. `dg export --snapshot <id>` pictures another.
+- The verbs work on the snapshot shown: `Llm.select_snapshot {"id":1}`. `dg export --snapshot <id>` pictures another. `Llm.delete_snapshot {"id":1}` takes one out (never the last: `Llm.can_delete_snapshot`); when it was shown, its neighbour is.
 - `dg save` writes nothing when the file changed since you loaded it (a window saved it), and says what you can do. `--rollback` does not unwrite a file: rolled back past a save, the instance is older than its file, and the next save needs `dg save d1 --force`. `dg load` over unsaved changes needs `--force` too.
 - Check with `dg describe` after a `--rollback`: after a refused call (`err`), `--rollback 1` takes back only that call, which changed nothing.
 - `CE_HOME` (default `~/.ce`) is where `ce` keeps instances; `dg load` keeps a copy of each file it loads in `DIAGRAMMER_LOADED` (default `~/.local/state/diagrammer/loaded`), so `--rollback` still works after a save.
