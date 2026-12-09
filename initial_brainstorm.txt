@@ -1,0 +1,104 @@
+
+
+
+a tool similar to Gimp or paint.net, but specifically for drawing diagrams
+
+
+layout:
+- snapshots at the top
+- tools on the left
+- colors on the left, above tools
+- most of the view is the canvas
+  - white canvas
+- edit pane below
+  - when an element is selected
+
+tools:
+- box draw
+- text
+- line draw
+- paint brush
+- move
+
+edit pane:
+- has only properties mutual between all selected elements
+  - so for example color is always there since all elements have color property
+
+colors:
+- you have a pallette with a set of colors
+  - starts with black and white by default
+- button to add a color
+  - brings up 3 sliders for hue, luminosity, and chroma
+
+line draw:
+- click drag to create a straight line
+- has handles to adjust bezier curve
+- lines have a white edge such that it looks like the line goes *over* other elements
+  - not at the endpoints just along the length of the line
+  - same with boxes
+  - same with text
+- lines are one direction but you can toggle it to be "kickback"
+  - a kickback line displays as having a small arrow parallel with the main
+    line near the endpoint of the line that points in the opposite direction
+  - goes from start (drag start) to end. so endpoint has the arrow head
+- lines can have a label which appears next to the line
+  - label is text with a box around it same color as line
+  - has a thin connecting line from label
+    - connect point is near the endpoint of the line
+  - can reposition the label anywhere without moving the line
+- lines are free form (dont attach to elements)
+
+elements:
+- we work in terms of elements not in terms of pixels like in gimp
+- z odering (topmost to bottommost)
+  - text
+  - line labels
+  - lines
+  - paint brush
+  - boxes
+  - (between types, latest added is top)
+- elements are selectable, editable, and deletable
+
+
+snapshots:
+- at the top you have a row of "snapshots"
+  - looks like a row of images where each one is a snapshot
+  - horizontally scrollable once it overflows width
+  - oldest snapshots on the left, newest on the right
+- you click (or hotkey) new snapshot and the currently *selected* (not just
+  newest) snapshot get's copied to a new one
+- you can select any snapshot at any time and edit it without affecting the others
+- snapshots are named snapshot_<index> by default
+  - but can rename
+
+
+state:
+- ability to save and load diagrams from disk
+  - one diagram includes all its snapshots
+
+
+controls:
+- follow blender conventions for move and select
+
+
+not in v1 (maybe in v2):
+- pan / zoom with infinite canvas
+- undo redo
+- layers
+- snapping
+- image export
+- built with grim modules / backend is a CE (~/dev/grim/)
+  - use vsj / driver pattern for backend<->frontend
+  - (v3): frontend agent channel
+- lines can point at files on disc
+  - label acts as a button to open that file in emacs (if you shift click (or equivalent hotekeying))
+
+
+building it:
+- it should be run as a chrome "app" to avoid hotkey collisions
+- use molten key for hotkeying
+  - immitation in v1
+- everything should be possible through hotkeys
+--start-sh
+  - symlink in ./
+--trio
