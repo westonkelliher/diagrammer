@@ -160,7 +160,7 @@ note: 10-Dec +6 (a snapshot points at a file), +7 (S-d duplicates) and the emacs
 - A copied line is on the copies of its boxes when they were copied too; any other end is looked up where it lands, as for a line moved without its box.
 
 ## the emacs window (10-Dec; weston's: "approximately centerd and taking up ~2/7ths width screen and 4/5ths height of screen")
-- `external.ts` places the terminal it opened: what is seen of it (its invisible shadow margin taken off) is 2/7 of the primary monitor wide, 4/5 high, centered; the terminal rounds down to whole character cells (measured: 28.3% x 78.8%). Found by diffing gnome-terminal's windows before and after; best effort (xdotool, X11), a failure is only logged. Not when `DIAGRAMMER_OPENER` is set.
+- `external.ts` places the terminal it opened: what is seen of it (its invisible shadow margin taken off) is 1/3 of the primary monitor wide, 7/8 high, centered (it was 2/7 x 4/5; weston, 10-Dec: "increase emacs window width and height a bit"; the two numbers are claude's); the terminal rounds down to whole character cells (measured at 2/7 x 4/5: 28.3% x 78.8%). Found by diffing gnome-terminal's windows before and after; best effort (xdotool, X11), a failure is only logged. Not when `DIAGRAMMER_OPENER` is set.
 
 ## the launcher restarts (10-Dec; weston's: "running diagrammer on X should kill any server already running for diagrammer on X regardless of when it started", "if i cared about unsaved work i wouldnt be running diagrammer")
 - `diagrammer X` always stops X's server and starts a fresh one on the same port: the window is on the build that is here. Unsaved work in the old one is gone, by his call. Other folders' servers are not touched.

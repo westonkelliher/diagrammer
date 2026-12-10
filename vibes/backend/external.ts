@@ -31,9 +31,10 @@ import * as zlib from "node:zlib"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 // the terminal window open_file starts, as a part of the primary monitor (weston: "~2/7ths width
-// screen and 4/5ths height of screen", "approximately centerd")
-export const EMACS_WIDTH_FRACTION = 2 / 7
-export const EMACS_HEIGHT_FRACTION = 4 / 5
+// screen and 4/5ths height of screen", "approximately centerd"; then, 10-Dec: "let's increase emacs
+// window width and height a bit": 1/3 and 7/8, claude's numbers for "a bit")
+export const EMACS_WIDTH_FRACTION = 1 / 3
+export const EMACS_HEIGHT_FRACTION = 7 / 8
 const PLACE_POLL_MS = 100       // how often the new terminal window is looked for
 const PLACE_GIVE_UP_MS = 5000   // and for how long
 const X_TOOL_TIMEOUT_MS = 2000  // one call of xrandr, xdotool or wmctrl
