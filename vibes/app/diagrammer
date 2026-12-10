@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# created: 2026-12-09, last_edited: 2026-12-09, author: claude
+# note: not reviewed by weston. The command on PATH (~/bin/diagrammer is a symlink to this). One v2 server per
+# folder: a folder that has one already gets a new window on it; otherwise a server is started (start.sh) on the
+# first free port from 3122, so no other folder's server (and its unsaved work) is touched.
+#   diagrammer              the repo's diagrams/
+#   diagrammer <folder>     that folder: the open dialog lists its .json files, saves and exports go there
+#   diagrammer <file>.json  its folder, the window opened on that diagram (?open=<name>)
+# env: NO_BROWSER=1 prints the url instead of opening a window; PORT_FROM (3122) the first port tried (50 are)
+set -euo pipefail
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+REPO="$(dirname "$(dirname "$HERE")")"
+FROM="${PORT_FROM:-3122}"
+red() { echo -e "\e[31m$*\e[0m" >&2; }
+usage() { echo -e "usage: \e[32mdiagrammer\e[0m [<folder> | <file>.json]   env: NO_BROWSER=1, PORT_FROM (3122)"; }
+
+case "$FROM" in ''|*[!0-9]*) red "PORT_FROM must be a number: $FROM"; exit 2 ;; esac
+[ $# -le 1 ] || { usage >&2; exit 2; }
+case "${1:-}" in -h|--help) usage; exit 0 ;; -*) usage >&2; exit 2 ;; esac
+
+name=""
+if [ $# -eq 0 ]; then
+    dir="$REPO/diagrams"
+    mkdir -p "$dir"
+elif [ -d "$1" ]; then
+    dir="$1"
+elif [ -f "$1" ]; then
+    base="$(basename "$1")"
+    case "$base" in *.json) ;; *) red "not a diagram (a .json file): $1"; exit 2 ;; esac
+    name="${base%.json}"
+    # what the server takes as a name (server.ts is_file_name)
+    if ! [[ "$name" =~ ^[A-Za-z0-9\ ._-]{1,100}$ ]] || [[ "$name" == .* ]]; then
+        red "the server cannot open a file named \"$base\" (letters, digits, space . _ - only)"; exit 2
+    fi
+    dir="$(dirname "$1")"
+else
+    red "no such file or folder: $1"; exit 2
+fi
+dir="$(readlink -f "$dir")"
+
+# the diagrams folder the v2 server on <port> serves; nothing when no v2 server answers there
+served_dir() {
+    curl -s --max-time 2 "http://127.0.0.1:$1/health" 2>/dev/null | python3 -c '
+import json, sys
+try:
+    h = json.load(sys.stdin)
+    if h.get("app") == "diagrammer-v2": print(h["diagrams_dir"])
+except Exception: pass' || true
+}
+listening() { [ -n "$(ss -Hltn "sport = :$1" 2>/dev/null)" ]; }
+
+port=""
+free=""
+for p in $(seq "$FROM" $((FROM + 49))); do
+    [ "$p" != 3121 ] || continue   # the prototype's (v1)
+    if listening "$p"; then
+        if [ "$(served_dir "$p")" = "$dir" ]; then port=$p; break; fi
+    elif [ -z "$free" ]; then
+        free=$p
+    fi
+done
+
+if [ -z "$port" ]; then
+    [ -n "$free" ] || { red "no free port from $FROM to $((FROM + 49))"; exit 1; }
+    port=$free
+    PORT=$port DIAGRAMS_DIR="$dir" NO_BROWSER=1 "$HERE/start.sh"
+else
+    echo -e "\e[32mdiagrammer v2\e[0m already serves $dir on http://localhost:$port"
+fi
+
+url="http://localhost:$port/"
+[ -z "$name" ] || url="$url?open=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")"
+if [ -n "${NO_BROWSER:-}" ]; then
+    echo "$url"
+else
+    (google-chrome --app="$url" >/dev/null 2>&1 &)
+fi

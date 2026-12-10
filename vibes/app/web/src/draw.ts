@@ -503,6 +503,7 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
     } else {
         let what = "open another diagram"
         if (dialog.then === "new") what = "start a new diagram"
+        if (dialog.then === "file") what = `open ${esc(dialog.name)}`
         shell = `<span class="label">unsaved changes</span><span id="dialog-text">Discard the unsaved changes and ${what}?</span>` + dialog_buttons("Discard", true)
     }
     if (back.hidden) back.hidden = false

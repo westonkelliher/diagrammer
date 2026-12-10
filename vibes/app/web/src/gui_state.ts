@@ -40,7 +40,7 @@ export type Typing = { id: ElementId | null, x: number, y: number, text: string,
 // the snapshot <id> (+5)
 export type Dialog = {
     kind: "open" | "save" | "discard" | "label" | "file" | "color" | "snapshot",
-    filter: string, cursor: number, name: string, then: "new" | "open" | null, id: number | null, index: number | null, sent: boolean,
+    filter: string, cursor: number, name: string, then: "new" | "open" | "file" | null, id: number | null, index: number | null, sent: boolean,
     oklch: Oklch | null, clipped: boolean,
 }
 

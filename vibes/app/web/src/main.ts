@@ -639,6 +639,9 @@ function confirm_dialog() {
         if (dialog.then === "new") {
             dialog.sent = true
             fire("new_diagram", null, close)
+        } else if (dialog.then === "file") {
+            dialog.sent = true
+            fire("load_diagram", { name: dialog.name }, close)
         } else {
             gui.dialog = null
             open_open_dialog()
@@ -1035,6 +1038,29 @@ async function boot() {
 
     refresh()
     document.fonts.ready.then(refresh)
+    open_from_url()
+}
+
+// ?open=<name>: the launcher (app/diagrammer) asks for the diagram <name>.json of the server's directory. Nothing
+// when it is open already; asked first when unsaved work would be dropped. The query is taken off the address, so
+// a reload does not ask again
+function open_from_url() {
+    const params = new URLSearchParams(location.search)
+    const name = params.get("open")
+    if (name === null) return
+    params.delete("open")
+    const rest = params.toString()
+    history.replaceState(null, "", location.pathname + (rest === "" ? "" : `?${rest}`) + location.hash)
+    if (vsj === null || name === "" || vsj.file.name === name) return
+    if (vsj.file.dirty) {
+        const dialog = new_dialog("discard")
+        dialog.then = "file"
+        dialog.name = name
+        gui.dialog = dialog
+        refresh()
+    } else {
+        fire("load_diagram", { name }, null)
+    }
 }
 
 // for the tests and for debugging: what the page holds, and whether every event has been answered

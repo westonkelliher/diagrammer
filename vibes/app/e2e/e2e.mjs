@@ -1356,6 +1356,40 @@ await idle(page)
     page.setDefaultTimeout(30000)
 }
 
+// ---- ?open=<name>: what the launcher (app/diagrammer) opens a window on
+{
+    const dialog_kind = (p) => p.evaluate(() => { const d = globalThis.__diagrammer.gui().dialog; return d === null ? null : [d.kind, d.then] })
+    // unsaved work first: a new diagram with a box in it
+    const work = await open_page(context, url, errors)
+    if ((await dialog_kind(work)) !== null) await key(work, "Escape")
+    await key(work, "Alt+n")
+    await idle(work)
+    if ((await dialog_kind(work)) !== null) { await key(work, "Enter"); await idle(work) }
+    await key(work, "r")
+    await drag(work, [[100, 100], [160, 140], [220, 180]])
+    await idle(work)
+    same("?open: there is unsaved work to begin with", true, (await state()).file.dirty)
+    await work.close()
+
+    const a = await open_page(context, `${url}/?open=egstagram`, errors)
+    same("?open with unsaved work: the discard question, for that file", [["discard", "file"], true],
+        [await dialog_kind(a), (await a.locator("#dialog-text").textContent()).includes("open egstagram")])
+    same("?open: the query is taken off the address", "", await a.evaluate(() => location.search))
+    await key(a, "Enter")
+    await idle(a)
+    same("?open, discarded: the file is open, not dirty", ["egstagram", false, null], [(await state()).file.name, (await state()).file.dirty, await dialog_kind(a)])
+    await a.close()
+
+    const b = await open_page(context, `${url}/?open=egstagram`, errors)
+    same("?open on the file that is open: nothing asked, nothing changed", [null, "egstagram"], [await dialog_kind(b), (await state()).file.name])
+    await b.close()
+
+    const c = await open_page(context, `${url}/?open=e2e_drawing`, errors)
+    same("?open with nothing unsaved: opened straight away", [null, "e2e_drawing", false], [await dialog_kind(c), (await state()).file.name, (await state()).file.dirty])
+    same("?open: the page shows it", "e2e_drawing.json", await c.locator("#file-name").textContent())
+    await c.close()
+}
+
 same("no page error and no console error", [], errors)
 await browser.close()
 console.log(`\n${n - failed}/${n} passed`)
