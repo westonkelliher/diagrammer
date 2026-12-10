@@ -35,7 +35,6 @@ colors:
 line draw:
 - click drag to create a straight line
 - has handles to adjust bezier curve
-  - two segments, joined at a midpoint handle
 - lines have a white edge such that it looks like the line goes *over* other elements
   - not at the endpoints just along the length of the line
   - same with boxes
@@ -106,7 +105,6 @@ building it:
 - it should be run as a chrome "app" to avoid hotkey collisions
 - use molten key for hotkeying
   - immitation in v1
-- everything should be possible through hotkeys
 --start-sh
   - symlink in ./
 --trio
