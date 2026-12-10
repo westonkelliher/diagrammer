@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# created: 2026-12-09, last_edited: 2026-12-09, author: claude
+# created: 2026-12-09, last_edited: 2026-12-10, author: claude
 # note: not reviewed by weston. The command on PATH (~/bin/diagrammer is a symlink to this). One v2 server per
-# folder: a folder that has one already gets a new window on it; otherwise a server is started (start.sh) on the
-# first free port from 3122, so no other folder's server (and its unsaved work) is touched.
+# folder. A folder that has one already gets a fresh one on the same port: the old one is stopped, whenever it
+# was started, so the window is always on the build that is here now (weston, 10-Dec: "running diagrammer on X
+# should kill any server already running for diagrammer on X regardless of when it started"; what was unsaved
+# in it is gone: "if i cared about unsaved work i wouldnt be running diagrammer"). A folder without one gets a
+# server (start.sh) on the first free port from 3122. No other folder's server is touched.
 #   diagrammer              the repo's diagrams/
 #   diagrammer <folder>     that folder: the open dialog lists its .json files, saves and exports go there
 #   diagrammer <file>.json  its folder, the window opened on that diagram (?open=<name>)
@@ -63,10 +66,9 @@ done
 if [ -z "$port" ]; then
     [ -n "$free" ] || { red "no free port from $FROM to $((FROM + 49))"; exit 1; }
     port=$free
-    PORT=$port DIAGRAMS_DIR="$dir" NO_BROWSER=1 "$HERE/start.sh"
-else
-    echo -e "\e[32mdiagrammer v2\e[0m already serves $dir on http://localhost:$port"
 fi
+# start.sh stops the v2 server on the port first, when there is one: the folder's server is always a fresh one
+PORT=$port DIAGRAMS_DIR="$dir" NO_BROWSER=1 "$HERE/start.sh"
 
 url="http://localhost:$port/"
 [ -z "$name" ] || url="$url?open=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")"

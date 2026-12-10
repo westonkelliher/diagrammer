@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# created: 2026-12-09, last_edited: 2026-12-09, author: claude
+# created: 2026-12-09, last_edited: 2026-12-10, author: claude
 # note: not reviewed by weston. Checks the launcher (app/diagrammer): a folder gets a server of its own, the same
-# folder again reuses it (by a path or by `.`), another folder gets another port and leaves the first alone, a file
-# opens on its folder's server with ?open=<name>, and what it cannot open is refused. Ports from 42500, scratch
+# folder again (by a path or by `.`) gets a fresh server on the same port (10-Dec, weston: the old one is killed),
+# another folder gets another port and leaves the first alone, a file opens on its folder's server with
+# ?open=<name> (a fresh one too), and what it cannot open is refused. Ports from 42500, scratch
 # folders, no browser.
 set -u
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -35,17 +36,21 @@ pid1=$(listener "$p1")
 
 (cd "$work/one" && "$here/diagrammer" . > "$work/out2" 2>&1)
 check "the same folder as \`.\`: exit 0, the same port" "0 $p1" "$? $(port_of "$work/out2")"
-check "the same folder: its server is not restarted" "$pid1" "$(listener "$p1")"
+pid1b=$(listener "$p1")
+check "the same folder: its server is a fresh one (the old one is stopped)" "yes" "$([ -n "$pid1b" ] && [ "$pid1b" != "$pid1" ] && ! kill -0 "$pid1" 2>/dev/null && echo yes || echo no)"
+check "the same folder: the fresh server serves it" "yes" "$(curl -s "http://127.0.0.1:$p1/health" | grep -qF "\"diagrams_dir\":\"$work/one\"" && echo yes || echo no)"
 
 "$here/diagrammer" "$work/two" > "$work/out3" 2>&1
 check "another folder: exit 0" 0 $?
 p2=$(port_of "$work/out3"); ports="$ports $p2"
 check "another folder: another port" "yes" "$([ -n "$p2" ] && [ "$p2" != "$p1" ] && echo yes || echo no)"
-check "another folder: the first server still runs" "$pid1" "$(listener "$p1")"
+check "another folder: the first folder's server is left alone" "$pid1b" "$(listener "$p1")"
 
 "$here/diagrammer" "$work/one/my diagram.json" > "$work/out4" 2>&1
 check "a file: exit 0, its folder's server, ?open=<name>" "0 http://localhost:$p1/?open=my%20diagram" "$? $(tail -n 1 "$work/out4")"
-check "a file: its folder's server is not restarted" "$pid1" "$(listener "$p1")"
+pid1c=$(listener "$p1")
+check "a file: its folder's server is a fresh one" "yes" "$([ -n "$pid1c" ] && [ "$pid1c" != "$pid1b" ] && echo yes || echo no)"
+check "a file: the other folder's server is left alone" "yes" "$([ -n "$(listener "$p2")" ] && echo yes || echo no)"
 
 "$here/diagrammer" "$work/nope" > /dev/null 2>&1
 check "no such path: exit 2" 2 $?

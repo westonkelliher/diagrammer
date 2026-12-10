@@ -31,10 +31,10 @@ description: "Task list for Diagrammer"
 
 **Purpose**: project files, fonts, the two color files
 
-- [ ] T001 Create `package.json` (`"type": "module"`; dev deps `typescript` ~5.9.3, `@types/node`, `playwright-core`), `tsconfig.json` (`strict`, `erasableSyntaxOnly`, `allowImportingTsExtensions`, `noEmit`) and `.gitignore` (`node_modules/`, `.tmp/`, `.run/`); run `npm install` (research.md 2, 12)
-- [ ] T002 [P] Copy DM Sans 400/700 and JetBrains Mono 400/700 latin woff2 files from `@fontsource/*` (unpacked under `.tmp/`, not kept as a dependency) into `web/fonts/` (research.md 13)
-- [ ] T003 [P] Write `web/theme.css`: role-named tokens, a dark block lifted so the UI is not much darker than the page, a light block, and `@font-face` for `web/fonts/` (research.md 10, FR-041)
-- [ ] T004 [P] Write `web/diagram-theme.json`: `page` (off-white), `edge` (white), `label_text_dark`, `label_text_light`, `default_palette` (black, white, gray, red, orange, green, blue, purple, light yellow, light blue), every color in the shape of data-model.md `Palette color.h`, `Palette color.l`, `Palette color.c`, `Palette color.a` (research.md 16)
+- [X] T001 Create `package.json` (`"type": "module"`; dev deps `typescript` ~5.9.3, `@types/node`, `playwright-core`), `tsconfig.json` (`strict`, `erasableSyntaxOnly`, `allowImportingTsExtensions`, `noEmit`) and `.gitignore` (`node_modules/`, `.tmp/`, `.run/`); run `npm install` (research.md 2, 12)
+- [X] T002 [P] Copy DM Sans 400/700 and JetBrains Mono 400/700 latin woff2 files from `@fontsource/*` (unpacked under `.tmp/`, not kept as a dependency) into `web/fonts/` (research.md 13)
+- [X] T003 [P] Write `web/theme.css`: role-named tokens, a dark block lifted so the UI is not much darker than the page, a light block, and `@font-face` for `web/fonts/` (research.md 10, FR-041)
+- [X] T004 [P] Write `web/diagram-theme.json`: `page` (off-white), `edge` (white), `label_text_dark`, `label_text_light`, `default_palette` (black, white, gray, red, orange, green, blue, purple, light yellow, light blue), every color in the shape of data-model.md `Palette color.h`, `Palette color.l`, `Palette color.c`, `Palette color.a` (research.md 16)
 
 ---
 
@@ -44,13 +44,13 @@ description: "Task list for Diagrammer"
 
 **⚠️ CRITICAL**: no story starts before this phase is done
 
-- [ ] T005 Write `server.ts`: listen on 127.0.0.1 only; folder and optional start file from argv; `GET /`, `GET /web/<path>` (`.ts` type-stripped, cached by mtime), `GET /api/info` (contracts/http-api.md, research.md 1)
-- [ ] T006 Write `start.sh` and create `diagrams/`: arguments, pid file, single instance, poll, app window, env vars exactly as contracts/cli.md (research.md 9)
-- [ ] T007 [P] Write the types and `newDiagram(defaultPalette)` in `web/src/model.ts` (data-model.md `Diagram.palette`, `Diagram.snapshots`, `Diagram.next_id`, `Diagram.next_snapshot_index`, `Snapshot.name`, `Snapshot.file`, `Snapshot.elements`) and `oklchToSrgb` in `web/src/geometry.ts` (research.md 5)
-- [ ] T008 Write `render(snapshot, diagramTheme)` in `web/src/render.ts`: a 1600 × 900 SVG string, page rect in the theme's `page` color, everything clipped to the page; pure, no DOM (research.md 3, 16)
-- [ ] T009 Write `web/index.html`, `web/app.css`, `web/src/api.ts`, `web/src/main.ts`: strip on top, palette with tools below at the left, page scaled whole to fit, fixed-width edit pane, status bar; fetch `web/diagram-theme.json`, show a new diagram's blank page (FR-001, FR-002)
-- [ ] T010 Write `test.sh` (steps of contracts/cli.md), `tests/e2e/helpers.ts` (headless Chrome `channel: "chrome"`, open page, pointer and key helpers, screenshot to `.tmp/shots/`) and `tests/unit/colors.test.ts` (fails on any color literal in the files named in the rules above; every `var(--x)` in `web/app.css` is defined in both blocks of `web/theme.css`)
-- [ ] T011 Write `tests/e2e/shell.test.ts` (five regions present, page whole in view, page color equals `page` of `web/diagram-theme.json` in dark and light); run `./test.sh`; look at `.tmp/shots/shell.png` in both themes and tune `web/theme.css` until the UI is not much darker than the page
+- [X] T005 Write `server.ts`: listen on 127.0.0.1 only; folder and optional start file from argv; `GET /`, `GET /web/<path>` (`.ts` type-stripped, cached by mtime), `GET /api/info` (contracts/http-api.md, research.md 1)
+- [X] T006 Write `start.sh` and create `diagrams/`: arguments, pid file, single instance, poll, app window, env vars exactly as contracts/cli.md (research.md 9)
+- [X] T007 [P] Write the types and `newDiagram(defaultPalette)` in `web/src/model.ts` (data-model.md `Diagram.palette`, `Diagram.snapshots`, `Diagram.next_id`, `Diagram.next_snapshot_index`, `Snapshot.name`, `Snapshot.file`, `Snapshot.elements`) and `oklchToSrgb` in `web/src/geometry.ts` (research.md 5)
+- [X] T008 Write `render(snapshot, diagramTheme)` in `web/src/render.ts`: a 1600 × 900 SVG string, page rect in the theme's `page` color, everything clipped to the page; pure, no DOM (research.md 3, 16)
+- [X] T009 Write `web/index.html`, `web/app.css`, `web/src/api.ts`, `web/src/main.ts`: strip on top, palette with tools below at the left, page scaled whole to fit, fixed-width edit pane, status bar; fetch `web/diagram-theme.json`, show a new diagram's blank page (FR-001, FR-002)
+- [X] T010 Write `test.sh` (steps of contracts/cli.md), `tests/e2e/helpers.ts` (headless Chrome `channel: "chrome"`, open page, pointer and key helpers, screenshot to `.tmp/shots/`) and `tests/unit/colors.test.ts` (fails on any color literal in the files named in the rules above; every `var(--x)` in `web/app.css` is defined in both blocks of `web/theme.css`)
+- [X] T011 Write `tests/e2e/shell.test.ts` (five regions present, page whole in view, page color equals `page` of `web/diagram-theme.json` in dark and light); run `./test.sh`; look at `.tmp/shots/shell.png` in both themes and tune `web/theme.css` until the UI is not much darker than the page
 
 **Checkpoint**: `./start.sh -` opens an app window with an empty, themed layout
 
