@@ -35,8 +35,11 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 // screen and 4/5ths height of screen", "approximately centerd"; then, 10-Dec: "let's increase emacs
 // window width and height a bit": 1/3 wide, claude's number for "a bit"; then: "lets go 9/10s height
 // and lets put it on the right side 20 px from right edge")
-export const EMACS_WIDTH_FRACTION = 1 / 3
-export const EMACS_HEIGHT_FRACTION = 9 / 10
+// then: "increase width more and increase height just s little more": 2/5 and 0.94, claude's numbers. At that
+// height the window no longer fits between the top bar and the middle of the screen: it is centered in the
+// work area (the screen without its panels), not the screen
+export const EMACS_WIDTH_FRACTION = 2 / 5
+export const EMACS_HEIGHT_FRACTION = 0.94
 export const EMACS_RIGHT_MARGIN = 20   // px between what is seen of the window and the screen's right edge
 const PLACE_POLL_MS = 100       // how often the new terminal window is looked for
 const PLACE_GIVE_UP_MS = 5000   // and for how long
@@ -343,12 +346,30 @@ function pointed_path(file: string, base: string): string {
 export type ScreenRect = { x: number, y: number, w: number, h: number }
 
 // pure: the window on <screen>: EMACS_WIDTH_FRACTION of its width, EMACS_HEIGHT_FRACTION of its
-// height, each rounded, EMACS_RIGHT_MARGIN from its right edge and centered top to bottom (its offset
-// kept: a monitor need not be at 0,0)
-export function emacs_window_rect(screen: ScreenRect): ScreenRect {
-    const w = Math.round(screen.w * EMACS_WIDTH_FRACTION)
-    const h = Math.round(screen.h * EMACS_HEIGHT_FRACTION)
-    return { x: screen.x + screen.w - w - EMACS_RIGHT_MARGIN, y: screen.y + Math.round((screen.h - h) / 2), w, h }
+// height, each rounded and no more than <area> has (the part of the screen no panel takes; the screen
+// itself when that is not known), EMACS_RIGHT_MARGIN from <area>'s right edge and centered top to bottom
+// in <area> (offsets kept: a monitor need not be at 0,0)
+export function emacs_window_rect(screen: ScreenRect, area: ScreenRect = screen): ScreenRect {
+    const w = Math.min(Math.round(screen.w * EMACS_WIDTH_FRACTION), Math.max(0, area.w - EMACS_RIGHT_MARGIN))
+    const h = Math.min(Math.round(screen.h * EMACS_HEIGHT_FRACTION), area.h)
+    return { x: area.x + area.w - w - EMACS_RIGHT_MARGIN, y: area.y + Math.round((area.h - h) / 2), w, h }
+}
+
+// pure: the work area (the desktop without its panels) in what `xprop -root _NET_WORKAREA` prints
+// ("_NET_WORKAREA(CARDINAL) = 0, 64, 4558, 1844, ...": x, y, w, h of the first desktop); null when it is not that
+export function workarea_from_xprop(text: string): ScreenRect | null {
+    const m = /_NET_WORKAREA\(CARDINAL\) = (\d+), (\d+), (\d+), (\d+)/.exec(text)
+    if (m === null) return null
+    return { x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]) }
+}
+
+// pure: the part of <screen> that is in <area>; <screen> when they do not overlap
+export function within(screen: ScreenRect, area: ScreenRect | null): ScreenRect {
+    if (area === null) return screen
+    const x = Math.max(screen.x, area.x), y = Math.max(screen.y, area.y)
+    const w = Math.min(screen.x + screen.w, area.x + area.w) - x, h = Math.min(screen.y + screen.h, area.y + area.h) - y
+    if (w <= 0 || h <= 0) return screen
+    return { x, y, w, h }
 }
 
 // pure: the primary monitor in what `xrandr --query` prints ("HDMI-0 connected primary
@@ -473,7 +494,11 @@ async function place_terminal(before: string[], file: string): Promise<void> {
     let frame: FrameExtents | null = null
     const xprop = await run_x("xprop", ["-id", id, "_GTK_FRAME_EXTENTS"])
     if (xprop !== null) frame = frame_extents_from_xprop(xprop)
-    const rect = with_frame(emacs_window_rect(screen), frame)
+    // the top bar and any other panel are not the window's to cover
+    let area: ScreenRect | null = null
+    const root = await run_x("xprop", ["-root", "_NET_WORKAREA"])
+    if (root !== null) area = workarea_from_xprop(root)
+    const rect = with_frame(emacs_window_rect(screen, within(screen, area)), frame)
     // a maximized window takes no size; wmctrl may be missing, which only matters then
     await run_x("wmctrl", ["-ir", id, "-b", "remove,maximized_vert,maximized_horz"])
     const sized = await run_x("xdotool", ["windowsize", id, String(rect.w), String(rect.h)])
