@@ -1,0 +1,81 @@
+/* The only file with UI colors. Role-named tokens; dark first, light second.
+   The dark ramp is lifted so the UI is not much darker than the page (FR-041). */
+
+@font-face { font-family: "DM Sans"; font-weight: 400; font-style: normal; font-display: block; src: url("fonts/dm-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-weight: 700; font-style: normal; font-display: block; src: url("fonts/dm-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; font-display: block; src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; font-style: normal; font-display: block; src: url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
+
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #5d6573;
+  --surface: #677080;
+  --surfaceRaised: #727c8d;
+  --surfaceInset: #525a67;
+  --edgeLit: #8791a2;
+  --edgeShadow: #454c57;
+  --border: #818b9c;
+  --rowHover: #7d8798;
+  --text: #f3f5f8;
+  --textDim: #e0e4ea;
+  --textMuted: #bcc4ce;
+  --accent: #7fdc4a;
+  --accentLip: #4a9a24;
+  --accentText: #0d1a06;
+  --secondary: #838d9e;
+  --secondaryLip: #4a515d;
+  --secondaryText: #f3f5f8;
+  --danger: #ffa193;
+  --dangerBg: #6b3a35;
+  --info: #b4d0ff;
+  --infoBg: #46557a;
+  --done: #7fe0a2;
+  --hotkey: #ffe08a;
+  --hotkeyBg: #4d4424;
+  --toastBg: #6a7383;
+  --toastBorder: #8a94a5;
+  --scrim: #14171c99;
+  --pageShadow: #454c57;
+  --select: #1f6fff;
+  --selectFill: #1f6fff22;
+  --handleFill: #ffffff;
+  --attach: #e0661a;
+  --tagText: #ffffff;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #dfe3e9;
+  --surface: #eceff3;
+  --surfaceRaised: #fbfcfd;
+  --surfaceInset: #d3d8e0;
+  --edgeLit: #ffffff;
+  --edgeShadow: #b9c0cb;
+  --border: #c3cad4;
+  --rowHover: #e9edf3;
+  --text: #2a2f37;
+  --textDim: #5f6b7a;
+  --textMuted: #8a94a3;
+  --accent: #58cc02;
+  --accentLip: #46a302;
+  --accentText: #ffffff;
+  --secondary: #ffffff;
+  --secondaryLip: #b9c0cb;
+  --secondaryText: #2a2f37;
+  --danger: #d93a2b;
+  --dangerBg: #fdebe8;
+  --info: #2f7cf6;
+  --infoBg: #eaf1fd;
+  --done: #1f9d55;
+  --hotkey: #7a5500;
+  --hotkeyBg: #fdf0c2;
+  --toastBg: #ffffff;
+  --toastBorder: #c3cad4;
+  --scrim: #2a2f3766;
+  --pageShadow: #b9c0cb;
+  --select: #1f6fff;
+  --selectFill: #1f6fff22;
+  --handleFill: #ffffff;
+  --attach: #e0661a;
+  --tagText: #ffffff;
+}

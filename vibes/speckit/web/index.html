@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
+  <title>Diagrammer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/theme.css">
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <header id="top">
+    <span class="wordmark">Diagrammer</span>
+    <span id="docname" class="docname"></span>
+    <span id="filebar" class="bar"></span>
+  </header>
+  <div id="strip" class="strip" aria-label="snapshots"></div>
+  <main id="work">
+    <aside id="side">
+      <section id="palette" class="panel" aria-label="colors"><h2>Colors</h2><div id="swatches" class="swatches"></div><div id="palettebar" class="bar"></div></section>
+      <section id="tools" class="panel" aria-label="tools"><h2>Tools</h2><div id="toolbar" class="toolbar"></div></section>
+    </aside>
+    <section id="stage" aria-label="page">
+      <div id="page" class="page"><div id="drawing" class="drawing"></div><svg id="overlay" class="overlay" viewBox="0 0 1600 900"></svg></div>
+    </section>
+    <aside id="pane" class="panel" aria-label="edit">
+      <div class="panehead"><h2>Edit</h2><span id="selectbar" class="bar"></span></div>
+      <div id="panebody" class="panebody"></div>
+    </aside>
+  </main>
+  <footer id="status">
+    <span id="hints" class="hints"></span>
+    <span id="statusbar" class="bar"></span>
+  </footer>
+  <div id="toasts" class="toasts"></div>
+  <script type="module" src="/web/src/main.ts"></script>
+</body>
+</html>

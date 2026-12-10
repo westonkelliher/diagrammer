@@ -1,0 +1,32 @@
+{
+  "format": "diagrammer",
+  "version": 1,
+  "palette": [
+    { "h": 0, "l": 0, "c": 0, "a": 1 },
+    { "h": 0, "l": 1, "c": 0, "a": 1 },
+    { "h": 257, "l": 0.58, "c": 0.19, "a": 0.8 }
+  ],
+  "next_id": 7,
+  "next_snapshot_index": 3,
+  "snapshots": [
+    {
+      "name": "snapshot_1",
+      "file": null,
+      "elements": [
+        { "id": "box_1", "kind": "box", "color": { "h": 0, "l": 0, "c": 0, "a": 1 }, "width": 6, "x": 100, "y": 100, "w": 300, "h": 200 },
+        { "id": "box_2", "kind": "box", "color": { "h": 0, "l": 0, "c": 0, "a": 1 }, "width": 6, "x": 700, "y": 100, "w": 300, "h": 200 },
+        { "id": "line_3", "kind": "line", "color": { "h": 257, "l": 0.58, "c": 0.19, "a": 1 }, "width": 6, "from_box": "box_1", "to_box": "box_2", "start": [400, 200], "c1": [500, 200], "c2": [600, 200], "end": [700, 200], "kickback": true, "label": { "text": "calls", "size": 21, "at": [520, 140] }, "file": "src/api.ts" },
+        { "id": "text_4", "kind": "text", "color": { "h": 0, "l": 0, "c": 0, "a": 1 }, "x": 180, "y": 190, "text": "API", "size": 38 },
+        { "id": "stroke_5", "kind": "stroke", "color": { "h": 27, "l": 0.6, "c": 0.21, "a": 1 }, "width": 6, "points": [[10, 10], [12, 14], [30, 40]] },
+        { "id": "line_6", "kind": "line", "color": { "h": 0, "l": 0, "c": 0, "a": 1 }, "width": 6, "from_box": "box_2", "to_box": "box_99", "start": [1000, 200], "c1": [1100, 260], "c2": [1200, 260], "end": [1300, 200], "kickback": false, "label": null, "file": null, "note": "an unknown field, and a to_box that is not there" }
+      ]
+    },
+    {
+      "name": "after the split",
+      "file": "docs/plan.md",
+      "elements": [
+        { "id": "box_1", "kind": "box", "color": { "h": 0, "l": 0, "c": 0, "a": 1 }, "width": 6, "x": 100, "y": 100, "w": 300, "h": 200 }
+      ]
+    }
+  ]
+}

@@ -62,13 +62,13 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: two boxes, a line and a text; move, resize, duplicate, delete; once by controls only, once by keys only
 
-- [ ] T012 [P] [US1] Add pure commands to `web/src/model.ts`: add box / line / text with the FR-006 defaults, move, resize box, duplicate, delete, set text; honor data-model.md `Element.id`, `Element.kind`, `Element.color`, `Box.w`, `Box.h`, `Text.text`; a drag under 4 units makes nothing; nothing ends wholly off the page
-- [ ] T013 [P] [US1] Add to `web/src/geometry.ts`: curve point and hit test, box border hit, text bounds, topmost pick in stacking order (FR-010), marquee rule (a box only by its border, FR-008); cover them and `oklchToSrgb` in `tests/unit/geometry.test.ts`
-- [ ] T014 [P] [US1] Write the key table in `web/src/keys.ts`: every command of contracts/keys.md with key, section, context and control id; one dispatcher, single keys dead while a text or field has focus (research.md 15)
-- [ ] T015 [US1] Draw elements in `web/src/render.ts`: box outline, line with rounded start and open-chevron head, bold DM Sans text, stacking of FR-010, a 2-unit edge in the theme's `edge` color (for a line: shaft and head as one solid shape, not across the start, FR-011)
-- [ ] T016 [US1] Write gestures in `web/src/tools.ts`: draw box and line, place and edit text in place, click / shift-click / marquee select, drag move, `g` grab with confirm and cancel, `S-d` duplicate, box edge and corner handles; selection marks and handles in an overlay group styled by classes (FR-003 to FR-009, FR-036)
-- [ ] T017 [US1] Write `web/src/ui.ts` and wire `web/src/main.ts`: tool buttons with the active one marked, edit-pane buttons (select all / none, grab, duplicate, delete), key badges, status-bar hints by context, `?` list in titled sections, `S-t` theme toggle (FR-037 to FR-039)
-- [ ] T018 [US1] Write `tests/e2e/us1_sketch.test.ts` covering US1 scenarios 1-12 (quickstart.md row US1); run `./test.sh`; look at `.tmp/shots/us1.png`
+- [X] T012 [P] [US1] Add pure commands to `web/src/model.ts`: add box / line / text with the FR-006 defaults, move, resize box, duplicate, delete, set text; honor data-model.md `Element.id`, `Element.kind`, `Element.color`, `Box.w`, `Box.h`, `Text.text`; a drag under 4 units makes nothing; nothing ends wholly off the page
+- [X] T013 [P] [US1] Add to `web/src/geometry.ts`: curve point and hit test, box border hit, text bounds, topmost pick in stacking order (FR-010), marquee rule (a box only by its border, FR-008); cover them and `oklchToSrgb` in `tests/unit/geometry.test.ts`
+- [X] T014 [P] [US1] Write the key table in `web/src/keys.ts`: every command of contracts/keys.md with key, section, context and control id; one dispatcher, single keys dead while a text or field has focus (research.md 15)
+- [X] T015 [US1] Draw elements in `web/src/render.ts`: box outline, line with rounded start and open-chevron head, bold DM Sans text, stacking of FR-010, a 2-unit edge in the theme's `edge` color (for a line: shaft and head as one solid shape, not across the start, FR-011)
+- [X] T016 [US1] Write gestures in `web/src/tools.ts`: draw box and line, place and edit text in place, click / shift-click / marquee select, drag move, `g` grab with confirm and cancel, `S-d` duplicate, box edge and corner handles; selection marks and handles in an overlay group styled by classes (FR-003 to FR-009, FR-036)
+- [X] T017 [US1] Write `web/src/ui.ts` and wire `web/src/main.ts`: tool buttons with the active one marked, edit-pane buttons (select all / none, grab, duplicate, delete), key badges, status-bar hints by context, `?` list in titled sections, `S-t` theme toggle (FR-037 to FR-039)
+- [X] T018 [US1] Write `tests/e2e/us1_sketch.test.ts` covering US1 scenarios 1-12 (quickstart.md row US1); run `./test.sh`; look at `.tmp/shots/us1.png`
 
 **Checkpoint**: a diagram can be sketched end to end
 
@@ -80,11 +80,12 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: draw, save, change, undo to the saved state, redo, reopen and compare
 
-- [ ] T019 [P] [US2] Write `web/src/format.ts` (encode, decode, validate, migrate; load rules of data-model.md, including `Diagram.palette`, `Diagram.snapshots`, `Snapshot.name`, `Line.from_box`, `Line.to_box`, `Stroke.points`), `tests/unit/format.test.ts` and the frozen `tests/unit/fixtures/v1.json` (FR-031, FR-032)
-- [ ] T020 [P] [US2] Write `web/src/history.ts`: stack of `{diagram, shownSnapshot}`, undo, redo, saved reference, unsaved flag; one entry per finished gesture (research.md 6, FR-033)
-- [ ] T021 [P] [US2] Add to `server.ts`: `GET /api/diagrams`, `GET` and `PUT /api/diagrams/<name>` with the name rule and temp file + rename (contracts/http-api.md)
-- [ ] T022 [US2] Wire `web/src/api.ts`, `web/src/ui.ts`, `web/src/main.ts`: every command goes through history; header buttons for new, open (list dialog), save, save as, undo, redo; unsaved mark; ask before dropping changes (new, open, window close) and before replacing a name; invalid-file message; `?open=<name>` (FR-029, FR-030, FR-034)
-- [ ] T023 [US2] Write `tests/e2e/us2_files.test.ts` covering US2 scenarios 1-5 (quickstart.md row US2); run `./test.sh`; look at `.tmp/shots/us2.png`
+- [X] T019 [P] [US2] Write `web/src/format.ts` (encode, decode, validate, migrate; load rules of data-model.md, including `Diagram.palette`, `Diagram.snapshots`, `Snapshot.name`, `Line.from_box`, `Line.to_box`, `Stroke.points`), `tests/unit/format.test.ts` and the frozen `tests/unit/fixtures/v1.json` (FR-031, FR-032)
+- [X] T020 [P] [US2] Write `web/src/history.ts`: stack of `{diagram, shownSnapshot}`, undo, redo, saved reference, unsaved flag; one entry per finished gesture (research.md 6, FR-033)
+- [X] T021 [P] [US2] Add to `server.ts`: `GET /api/diagrams`, `GET` and `PUT /api/diagrams/<name>` with the name rule and temp file + rename (contracts/http-api.md)
+- [X] T022 [US2] Wire `web/src/api.ts`, `web/src/ui.ts`, `web/src/main.ts`: every command goes through history; header buttons for new, open (list dialog), save, save as, undo, redo; unsaved mark; ask before dropping changes (new, open, window close) and before replacing a name; invalid-file message; `?open=<name>` (FR-029, FR-030, FR-034)
+- [X] T023 [US2] Write `tests/e2e/us2_files.test.ts` covering US2 scenarios 1-5 (quickstart.md row US2); run `./test.sh`; look at `.tmp/shots/us2.png`
+  - Note: headless Chrome closes a page without showing the browser's own "leave?" prompt, so the window-close check asserts the page's half (it cancels `beforeunload` exactly when there are unsaved changes).
 
 **Checkpoint**: work survives a restart and any change can be taken back
 
@@ -96,12 +97,13 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: join two boxes, move and resize them, curve and straighten, kickback, label, open a file, read from/to in the file
 
-- [ ] T024 [P] [US3] Add to `web/src/geometry.ts` and `tests/unit/geometry.test.ts`: nearest border point within 24 from inside or outside, re-placing an attached end at the same relative spot of a changed box, rotate and scale about the other end (research.md 14, FR-013, FR-014, FR-016)
-- [ ] T025 [P] [US3] Add to `server.ts` `POST /api/open` (file exists first, 5 s timeout, `{ok:true}` only on exit 0); write `opener.sh` and `tests/e2e/stub-opener.sh` to the opener contract (contracts/cli.md, research.md 7, FR-019)
-- [ ] T026 [US3] Add to `web/src/model.ts`: set a line end (data-model.md `Line.from_box`, `Line.to_box`), box move / resize carries attached ends and their curve handles, deleting a box frees its ends, a line moved alone keeps attached ends, the duplicate rule of the spec's edge cases, straighten, kickback (`Line.kickback`), label (`Line.label`), file (`Line.file`)
-- [ ] T027 [US3] Add to `web/src/render.ts`: kickback arrow with half-chevron head, label box in the line's color with text in the theme's `label_text_dark` or `label_text_light` (whichever reads better), connector, underline when the line has a file, an attached head seated on the border so its edge cuts into it (FR-011, FR-017, FR-018)
-- [ ] T028 [US3] Add to `web/src/tools.ts`, `web/src/ui.ts`, `web/src/main.ts`: end and curve handles, attach-target outline while dragging, attached vs free handle look, "from" / "to" tags, Shift mode with its hint, label drag and edit, `k`, `S-s`, `f`, `o`, `S-`click label, edit-pane line fields, open result as a message (FR-012 to FR-019)
-- [ ] T029 [US3] Write `tests/e2e/us3_lines.test.ts` covering US3 scenarios 1-10 (quickstart.md row US3); run `./test.sh`; look at `.tmp/shots/us3.png`
+- [X] T024 [P] [US3] Add to `web/src/geometry.ts` and `tests/unit/geometry.test.ts`: nearest border point within 24 from inside or outside, re-placing an attached end at the same relative spot of a changed box, rotate and scale about the other end (research.md 14, FR-013, FR-014, FR-016)
+- [X] T025 [P] [US3] Add to `server.ts` `POST /api/open` (file exists first, 5 s timeout, `{ok:true}` only on exit 0); write `opener.sh` and `tests/e2e/stub-opener.sh` to the opener contract (contracts/cli.md, research.md 7, FR-019)
+  - Note: `opener.sh` is written to the contract but was not run (it opens a visible terminal window, which this run was told never to do); the server path is verified with `tests/e2e/stub-opener.sh` for success, missing file and failing opener.
+- [X] T026 [US3] Add to `web/src/model.ts`: set a line end (data-model.md `Line.from_box`, `Line.to_box`), box move / resize carries attached ends and their curve handles, deleting a box frees its ends, a line moved alone keeps attached ends, the duplicate rule of the spec's edge cases, straighten, kickback (`Line.kickback`), label (`Line.label`), file (`Line.file`)
+- [X] T027 [US3] Add to `web/src/render.ts`: kickback arrow with half-chevron head, label box in the line's color with text in the theme's `label_text_dark` or `label_text_light` (whichever reads better), connector, underline when the line has a file, an attached head seated on the border so its edge cuts into it (FR-011, FR-017, FR-018)
+- [X] T028 [US3] Add to `web/src/tools.ts`, `web/src/ui.ts`, `web/src/main.ts`: end and curve handles, attach-target outline while dragging, attached vs free handle look, "from" / "to" tags, Shift mode with its hint, label drag and edit, `k`, `S-s`, `f`, `o`, `S-`click label, edit-pane line fields, open result as a message (FR-012 to FR-019)
+- [X] T029 [US3] Write `tests/e2e/us3_lines.test.ts` covering US3 scenarios 1-10 (quickstart.md row US3); run `./test.sh`; look at `.tmp/shots/us3.png`
 
 **Checkpoint**: arrows stay attached and the save file names each connection
 
@@ -113,11 +115,11 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: add a color by sliders, paint with it, recolor a box and a text together, change the box's width in the pane
 
-- [ ] T030 [US4] Add to `web/src/model.ts`: palette add / edit / remove (not the last; data-model.md `Diagram.palette`, `Palette color.h`, `Palette color.l`, `Palette color.c`, `Palette color.a`), recolor, add stroke (`Stroke.points`, `Stroke.width`), set a property on many elements (`Box.width`, `Line.width`, `Text.size`)
-- [ ] T031 [US4] Add the brush to `web/src/tools.ts`, `web/src/render.ts`, `web/src/geometry.ts`: one stroke per drag, tool stays active, stroke drawn with its edge under lines and over boxes, stroke hit test (FR-005, FR-010)
-- [ ] T032 [US4] Add the palette to `web/src/ui.ts`: swatches with number badges, current color marked, slider dialog (hue, luminosity, chroma, alpha) with live preview as one undo step, `c` / `S-c` / `M-c`, `1`-`9` `0`; a swatch recolors the selection (FR-022, FR-023)
-- [ ] T033 [US4] Add the property fields to the edit pane in `web/src/ui.ts`: exactly the properties every selected element has, "mixed" where values differ, a change applies to all (FR-020, FR-021)
-- [ ] T034 [US4] Write `tests/e2e/us4_color.test.ts` covering US4 scenarios 1-6 (quickstart.md row US4); run `./test.sh`; look at `.tmp/shots/us4.png`
+- [X] T030 [US4] Add to `web/src/model.ts`: palette add / edit / remove (not the last; data-model.md `Diagram.palette`, `Palette color.h`, `Palette color.l`, `Palette color.c`, `Palette color.a`), recolor, add stroke (`Stroke.points`, `Stroke.width`), set a property on many elements (`Box.width`, `Line.width`, `Text.size`)
+- [X] T031 [US4] Add the brush to `web/src/tools.ts`, `web/src/render.ts`, `web/src/geometry.ts`: one stroke per drag, tool stays active, stroke drawn with its edge under lines and over boxes, stroke hit test (FR-005, FR-010)
+- [X] T032 [US4] Add the palette to `web/src/ui.ts`: swatches with number badges, current color marked, slider dialog (hue, luminosity, chroma, alpha) with live preview as one undo step, `c` / `S-c` / `M-c`, `1`-`9` `0`; a swatch recolors the selection (FR-022, FR-023)
+- [X] T033 [US4] Add the property fields to the edit pane in `web/src/ui.ts`: exactly the properties every selected element has, "mixed" where values differ, a change applies to all (FR-020, FR-021)
+- [X] T034 [US4] Write `tests/e2e/us4_color.test.ts` covering US4 scenarios 1-6 (quickstart.md row US4); run `./test.sh`; look at `.tmp/shots/us4.png`
 
 **Checkpoint**: color, brush and the pane work on any selection
 
@@ -129,9 +131,9 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: three snapshots, fork the first, edit the copy, the others unchanged; rename one, delete one
 
-- [ ] T035 [US5] Add to `web/src/model.ts`: new snapshot as a copy of the selected one (`Diagram.next_snapshot_index`), rename (data-model.md `Snapshot.name`), delete (`Diagram.snapshots`), set file (`Snapshot.file`); undo shows the snapshot it changed (FR-025 to FR-028)
-- [ ] T036 [US5] Add the strip to `web/src/ui.ts` and `web/src/main.ts`: one thumbnail per snapshot from the same `render` string, only the changed one re-rendered, names, selected one marked and scrolled into view, `n`, `[`, `]`, `<f2>` rename in place, `S-x` delete (disabled on the last), file chip with `S-f` / `S-o`; switching clears the selection (FR-024)
-- [ ] T037 [US5] Write `tests/e2e/us5_snapshots.test.ts` covering US5 scenarios 1-6 (quickstart.md row US5); run `./test.sh`; look at `.tmp/shots/us5.png`
+- [X] T035 [US5] Add to `web/src/model.ts`: new snapshot as a copy of the selected one (`Diagram.next_snapshot_index`), rename (data-model.md `Snapshot.name`), delete (`Diagram.snapshots`), set file (`Snapshot.file`); undo shows the snapshot it changed (FR-025 to FR-028)
+- [X] T036 [US5] Add the strip to `web/src/ui.ts` and `web/src/main.ts`: one thumbnail per snapshot from the same `render` string, only the changed one re-rendered, names, selected one marked and scrolled into view, `n`, `[`, `]`, `<f2>` rename in place, `S-x` delete (disabled on the last), file chip with `S-f` / `S-o`; switching clears the selection (FR-024)
+- [X] T037 [US5] Write `tests/e2e/us5_snapshots.test.ts` covering US5 scenarios 1-6 (quickstart.md row US5); run `./test.sh`; look at `.tmp/shots/us5.png`
 
 **Checkpoint**: versions sit side by side and edit alone
 
@@ -143,9 +145,9 @@ description: "Task list for Diagrammer"
 
 **Independent Test**: export both ways, open both files, compare with the page
 
-- [ ] T038 [US6] Add to `server.ts` `POST /api/export/<name>.svg|png` writing `<folder>/exports/` (contracts/http-api.md, research.md 8)
-- [ ] T039 [US6] Add export to `web/src/main.ts`, `web/src/api.ts`, `web/src/ui.ts`: SVG = the `render` string with DM Sans Bold embedded; PNG = that SVG → `Image` → 1600 × 900 canvas; file name `<diagram>__<snapshot>`; `C-e` / `C-S-e`, header buttons, a message with the path (research.md 4, FR-035)
-- [ ] T040 [US6] Write `tests/e2e/us6_export.test.ts` covering US6 scenarios 1-2 and that the export is the same in dark and light (quickstart.md row US6); run `./test.sh`; look at the exported PNG
+- [X] T038 [US6] Add to `server.ts` `POST /api/export/<name>.svg|png` writing `<folder>/exports/` (contracts/http-api.md, research.md 8)
+- [X] T039 [US6] Add export to `web/src/main.ts`, `web/src/api.ts`, `web/src/ui.ts`: SVG = the `render` string with DM Sans Bold embedded; PNG = that SVG → `Image` → 1600 × 900 canvas; file name `<diagram>__<snapshot>`; `C-e` / `C-S-e`, header buttons, a message with the path (research.md 4, FR-035)
+- [X] T040 [US6] Write `tests/e2e/us6_export.test.ts` covering US6 scenarios 1-2 and that the export is the same in dark and light (quickstart.md row US6); run `./test.sh`; look at the exported PNG
 
 **Checkpoint**: all six stories work
 
@@ -153,8 +155,9 @@ description: "Task list for Diagrammer"
 
 ## Phase 9: Polish
 
-- [ ] T041 Add `tests/e2e/all_commands.test.ts`: every key-table command has a visible control with its key badge and appears under `?` (SC-005); a generated 200-element, 30-snapshot diagram draws, drags and switches within 100 ms (SC-007)
-- [ ] T042 Run `./test.sh` whole, then the "By hand, once" list of quickstart.md; fix what fails; report each story's e2e result and screenshot (constitution, Development Workflow)
+- [X] T041 Add `tests/e2e/all_commands.test.ts`: every key-table command has a visible control with its key badge and appears under `?` (SC-005); a generated 200-element, 30-snapshot diagram draws, drags and switches within 100 ms (SC-007)
+- [X] T042 Run `./test.sh` whole, then the "By hand, once" list of quickstart.md; fix what fails; report each story's e2e result and screenshot (constitution, Development Workflow)
+  - Note: by-hand list done without windows (`NO_BROWSER=1`, port 3140): `start.sh -` twice leaves one server and one pid file; `start.sh <file>.json` opens that file (`/?open=<name>`); a port held by something else is refused and left alone; ports 3101, 3103, 3121-3123 kept the same listeners and pids. Not done: `o` opening a real emacs terminal through `opener.sh` (visible windows were forbidden for this run) — the stub opener covers success, missing file and failing opener; try it once by hand.
 
 ---
 
