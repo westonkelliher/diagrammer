@@ -16,7 +16,8 @@
 //
 // The emacs window (weston, 10-Dec: "i want emacs to open approximately centerd and taking up ~2/7ths
 // width screen and 4/5ths height of screen"): the terminal open_file starts is placed after it shows,
-// centered on the primary monitor, EMACS_WIDTH_FRACTION of its width and EMACS_HEIGHT_FRACTION of its
+// on the right of the primary monitor (EMACS_RIGHT_MARGIN from its edge, centered top to bottom),
+// EMACS_WIDTH_FRACTION of its width and EMACS_HEIGHT_FRACTION of its
 // height (xrandr, xdotool, xprop, wmctrl; X11). Best effort and in the background: the answer does not wait
 // for it, and what fails is only logged. Not done for DIAGRAMMER_OPENER.
 //
@@ -32,9 +33,11 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 
 // the terminal window open_file starts, as a part of the primary monitor (weston: "~2/7ths width
 // screen and 4/5ths height of screen", "approximately centerd"; then, 10-Dec: "let's increase emacs
-// window width and height a bit": 1/3 and 7/8, claude's numbers for "a bit")
+// window width and height a bit": 1/3 wide, claude's number for "a bit"; then: "lets go 9/10s height
+// and lets put it on the right side 20 px from right edge")
 export const EMACS_WIDTH_FRACTION = 1 / 3
-export const EMACS_HEIGHT_FRACTION = 7 / 8
+export const EMACS_HEIGHT_FRACTION = 9 / 10
+export const EMACS_RIGHT_MARGIN = 20   // px between what is seen of the window and the screen's right edge
 const PLACE_POLL_MS = 100       // how often the new terminal window is looked for
 const PLACE_GIVE_UP_MS = 5000   // and for how long
 const X_TOOL_TIMEOUT_MS = 2000  // one call of xrandr, xdotool or wmctrl
@@ -340,11 +343,12 @@ function pointed_path(file: string, base: string): string {
 export type ScreenRect = { x: number, y: number, w: number, h: number }
 
 // pure: the window on <screen>: EMACS_WIDTH_FRACTION of its width, EMACS_HEIGHT_FRACTION of its
-// height, each rounded, centered on it (its offset kept: a monitor need not be at 0,0)
+// height, each rounded, EMACS_RIGHT_MARGIN from its right edge and centered top to bottom (its offset
+// kept: a monitor need not be at 0,0)
 export function emacs_window_rect(screen: ScreenRect): ScreenRect {
     const w = Math.round(screen.w * EMACS_WIDTH_FRACTION)
     const h = Math.round(screen.h * EMACS_HEIGHT_FRACTION)
-    return { x: screen.x + Math.round((screen.w - w) / 2), y: screen.y + Math.round((screen.h - h) / 2), w, h }
+    return { x: screen.x + screen.w - w - EMACS_RIGHT_MARGIN, y: screen.y + Math.round((screen.h - h) / 2), w, h }
 }
 
 // pure: the primary monitor in what `xrandr --query` prints ("HDMI-0 connected primary
@@ -383,6 +387,20 @@ export function frame_extents_from_xprop(text: string): FrameExtents | null {
 export function with_frame(rect: ScreenRect, frame: FrameExtents | null): ScreenRect {
     if (frame === null) return rect
     return { x: rect.x - frame.left, y: rect.y - frame.top, w: rect.w + frame.left + frame.right, h: rect.h + frame.top + frame.bottom }
+}
+
+// pure: the size in what `xdotool getwindowgeometry --shell <id>` prints ("WIDTH=1392" and "HEIGHT=1608" among
+// its lines); null when it has neither
+export function size_from_geometry(text: string): { w: number, h: number } | null {
+    const w = /^WIDTH=(\d+)$/m.exec(text), h = /^HEIGHT=(\d+)$/m.exec(text)
+    if (w === null || h === null) return null
+    return { w: Number(w[1]), h: Number(h[1]) }
+}
+
+// pure: where a window that was asked to be <rect> and took <size> (never more) goes: its right edge where
+// <rect>'s is, and as far from top as from bottom of <rect>
+export function placed_by_size(rect: ScreenRect, size: { w: number, h: number }): { x: number, y: number } {
+    return { x: rect.x + rect.w - size.w, y: rect.y + Math.round((rect.h - size.h) / 2) }
 }
 
 // <cmd> <args>, without a shell: its stdout, or null when it could not be run or failed
@@ -459,7 +477,15 @@ async function place_terminal(before: string[], file: string): Promise<void> {
     // a maximized window takes no size; wmctrl may be missing, which only matters then
     await run_x("wmctrl", ["-ir", id, "-b", "remove,maximized_vert,maximized_horz"])
     const sized = await run_x("xdotool", ["windowsize", id, String(rect.w), String(rect.h)])
-    const moved = await run_x("xdotool", ["windowmove", id, String(rect.x), String(rect.y)])
+    // a terminal takes whole character cells: it comes out a little smaller than asked. It is put by the size
+    // it took, so its right edge is EMACS_RIGHT_MARGIN from the screen's whatever a cell is
+    let at = { x: rect.x, y: rect.y }
+    const took = await run_x("xdotool", ["getwindowgeometry", "--shell", id])
+    if (took !== null) {
+        const size = size_from_geometry(took)
+        if (size !== null) at = placed_by_size(rect, size)
+    }
+    const moved = await run_x("xdotool", ["windowmove", id, String(at.x), String(at.y)])
     if (sized === null || moved === null) log(`place the window of ${file}: xdotool could not size or move window ${id}`)
 }
 
