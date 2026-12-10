@@ -1,0 +1,35 @@
+# Gui.scale_selection (+8; weston: "scaling (also blender-like)"): the end of a scale (s) confirmed. One undo step; nothing selected,
+# or a factor of 1 both ways: nothing. Run from backend/.
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.add_box {"x": 600, "y": 100, "w": 200, "h": 100}
+Gui.take_tool {"tool": "line"}
+Gui.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}}
+Gui.select {"ids": [1, 2, 3], "mode": "set"}
+
+# twice as big about (450, 150)
+Gui.scale_selection {"x": 450, "y": 150, "sx": 2, "sy": 2}
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": -250, "y": 50, "w": 400, "h": 200, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "2": {"id": 2, "type": "box", "x": 750, "y": 50, "w": 400, "h": 200, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "3": {"id": 3, "type": "line", "p0": {"x": 150, "y": 150}, "c1": {"x": 354, "y": 150}, "c2": {"x": 552, "y": 150}, "p3": {"x": 756, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [1, 2, 3]},
+> "history": {"undo_label": "scale 3 elements"}, "file": {"dirty": true}}
+Gui.undo
+Gui.get_full_vsj
+> {"canvas": {"elements": {"1": {"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "2": {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, "3": {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}}, "selected": [1, 2, 3]}, "history": {"redo_label": "scale 3 elements"}}
+
+# 1 both ways: nothing changes, no step
+Gui.get_pending_diff
+Gui.scale_selection {"x": 450, "y": 150, "sx": 1, "sy": 1}
+Gui.get_pending_diff
+> []
+# nothing selected: nothing
+Gui.select {"ids": [], "mode": "set"}
+Gui.get_pending_diff
+Gui.scale_selection {"x": 450, "y": 150, "sx": 2, "sy": 2}
+Gui.get_pending_diff
+> []
+# a bug of the page: a factor of 0
+Gui.select {"ids": [1], "mode": "set"}
+Gui.scale_selection {"x": 450, "y": 150, "sx": 0, "sy": 2}
+! *

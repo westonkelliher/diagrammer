@@ -1,7 +1,7 @@
 // created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The standard protos and the base/working pair are stocker's (~/dev/grim/vibes/stocker/specs/vsj.ts)
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7 and +inc8. What is of another increment (marked +incN there) is left out
 
 /**** Vsj ****/
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
@@ -102,6 +102,7 @@ type Canvas = {
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
         "set_prop", "toggle_kickback", "move_label",
         "duplicate_selection",
+        "scale_selection",
     ],
 };
 // @component Canvas
@@ -154,6 +155,7 @@ var base: Vsj = {
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
         "set_prop", "toggle_kickback", "move_label",
         "duplicate_selection",
+        "scale_selection",
     ] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },

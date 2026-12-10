@@ -106,6 +106,7 @@ type Canvas = {
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",   // +inc3
         "set_prop", "toggle_kickback", "move_label",   // +inc5
         "duplicate_selection",   // +inc7
+        "scale_selection",   // +inc8
     ],
 };
 // @component Canvas
@@ -168,6 +169,7 @@ var base: Vsj = {
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",   // +inc3
         "set_prop", "toggle_kickback", "move_label",   // +inc5
         "duplicate_selection",   // +inc7
+        "scale_selection",   // +inc8
     ] },
     edit_pane: { title: "", fields: [], _events: ["set_prop"] },   // +inc1
     diagrams: { dir: "", files: [] },

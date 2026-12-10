@@ -427,4 +427,14 @@ interface _interface {
     /* .uses: Vsj.is_event_allowed Diagram.selected Diagram.duplicate Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
     /* .errors: if the vsj does not allow the event; what Diagram.duplicate refuses of <dx>, <dy> (not a finite number) */
 
+
+    /** +inc8: the selection scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale_selection(x: number, y: number, sx: number, sy: number);
+    /* .endpoint */
+    /* .effect: scales the selected elements about <x>, <y> by <sx> across and <sy> down (Diagram.scale: one undo step, "scale 1 element" or "scale <n> elements"); with nothing selected, or both 1, nothing changes. It answers */
+    /* .details: s (Blender's key, the canvas context; the command scale): the page scales the selection about the middle of its bounds (the union of Shapes.bbox of each) by how much nearer to or further from that middle the mouse is than when s was pressed, x and y holding it to an axis (the other factor 1). It is drawn as it goes, with the lines on scaled boxes following. A click, RET or SPC confirms and sends this; ESC or the right button cancels and sends nothing. The key hint names it: "g move · s scale · S-d duplicate · x delete" */
+    /* .uses: Vsj.is_event_allowed Diagram.selected Diagram.scale Diagram.file_path Diagram.is_dirty Vsj.show_file Diagram.can_undo Diagram.can_redo Diagram.undo_label Diagram.redo_label Vsj.show_history Diagram.snapshots Diagram.current_snapshot Diagram.snapshot_svg Vsj.show_snapshots Diagram.palette Vsj.show_palette Vsj.show_tool Diagram.page Diagram.elements Vsj.show_canvas Vsj.get_diff Vsj.settle_diff */
+    /* .errors: if the vsj does not allow the event; <sx> or <sy> is not a number above 0 */
+
 }

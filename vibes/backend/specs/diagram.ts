@@ -7,7 +7,7 @@
 // claude: his words do not say who reads the file and checks the hash, or what a mismatch gives. claude's calls: the hash is sha256, and a mismatch is a BugNotif (vibes/DESIGN_CALLS.md)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): reading a fixture was the module Fixture (one yld); it is now a pure helper file, modules/fixture.ts, described under "the fixture helper" below
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/diagram.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/diagram.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7 and +inc8. What is of another increment (marked +incN there) is left out
 
 /**** Diagram ****/
 /* .description: the diagram being worked on: its document (Doc), what is selected in it (Selection), its history, and the file it came from. Every verb that changes the document, the selection or which snapshot is shown is one step: it makes the change and records a Step (the whole document, the selection, the document's revision) in History with a label, so undo takes back exactly one verb and puts the selection back with it, as Blender does. A verb that leaves all three as they were records nothing. A new or loaded diagram starts a new history with nothing selected: there is no undo into another file. Never undone: loading and saving. The selection is not in the file, and neither selecting nor showing another snapshot makes the diagram dirty: every step that changes the document gets a new revision, undo and redo bring back the revision of the state they bring back, and the diagram is dirty when the present revision is not the one loaded or last saved (so undoing back to the saved state makes it clean again). It reads the disk only through the fixture helper (below), the one place of the backend that does, the wrapper of node's fs and crypto; writing is the outside world and is its callers' (the surfaces send, external.ts writes). Its own state: the file's path and the revisions. */
@@ -221,5 +221,11 @@ interface _interface {
     /* .effect: Doc.duplicate; the copies alone are selected (Doc.last_added); recorded as "duplicate 1 element" or "duplicate <n> elements", <n> the number of copies */
     /* .details: one step, as any change of the document: one undo takes every copy away and puts the selection back on the originals */
     /* .errors: what Doc.duplicate refuses */
+
+    /** elements scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale(ids: ElementId[], center: Point, sx: number, sy: number);
+    /* .effect: Doc.scale; recorded as "scale 1 element" or "scale <n> elements". The selection stays as it was */
+    /* .errors: what Doc.scale refuses */
 
 }

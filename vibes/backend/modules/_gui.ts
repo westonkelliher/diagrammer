@@ -276,6 +276,7 @@ interface _interface {
     open_snapshot_file(args: { id: SnapshotId }): MutResult;
     snapshot_file(args: { id: SnapshotId }): YldResult<{ file: string, base: Path } | null>;
     duplicate_selection(args: { dx: number, dy: number }): MutResult;
+    scale_selection(args: { x: number, y: number, sx: number, sy: number }): MutResult;
 }
 
 export const _muts = [
@@ -286,7 +287,7 @@ export const _muts = [
     "swing_line", "straighten_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
     "add_color", "change_color", "remove_color",
     "set_prop", "toggle_kickback", "move_label", "rename_snapshot", "delete_snapshot",
-    "set_snapshot_file", "open_snapshot_file", "duplicate_selection",
+    "set_snapshot_file", "open_snapshot_file", "duplicate_selection", "scale_selection",
 ];
 
 export const _module: _interface = {
@@ -1059,5 +1060,25 @@ export const _module: _interface = {
     /* .effect: adds copies of the selected elements shifted by <dx>, <dy>, and the copies alone are selected (Diagram.duplicate of the selection: one undo step, "duplicate 1 element" or "duplicate <n> elements"). With nothing selected nothing changes. The tool in hand stays. It answers */
     /* .details: S-d (v1's key, the canvas context; v1: "duplicate and grab"). The page grabs ghost copies of the selection: they are drawn following the mouse, as a grab (g) moves the selection itself, x and y holding them to an axis, while the originals stay where they are. Confirming the grab (a click, RET, SPC) sends this with how far the copies were taken; cancelling it (ESC, the right button) sends nothing, so a duplicate that is cancelled leaves no copies and no step (v1 added the copies first and grabbed them after). Confirmed where it began, <dx> and <dy> are 0: the copies lie on their originals, selected */
     /* .errors: if the vsj does not allow the event; what Diagram.duplicate refuses of <dx>, <dy> (not a finite number) */
+
+    /** the selection scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale_selection(args: { x: number, y: number, sx: number, sy: number }): MutResult {
+        const allowed = check_event("scale_selection")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isNum(args.x) || !isNum(args.y)) return err("scale_selection: x and y must be numbers")
+        if (!isNum(args.sx) || !isNum(args.sy) || !(args.sx > 0) || !(args.sy > 0)) return err("scale_selection: sx and sy must be numbers above 0")
+        const selected = Diagram.selected(null)
+        if (isErr(selected)) return selected
+        if (val(selected).length === 0) return answer()
+        if (args.sx === 1 && args.sy === 1) return answer()
+        const done = Diagram.scale({ ids: val(selected), center: { x: args.x, y: args.y }, sx: args.sx, sy: args.sy })
+        if (isErr(done)) return done
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: scales the selected elements about <x>, <y> by <sx> across and <sy> down (Diagram.scale: one undo step, "scale 1 element" or "scale <n> elements"); with nothing selected, or both 1, nothing changes. It answers */
+    /* .details: s (Blender's key, the canvas context): the page scales the selection about the middle of its bounds as the mouse goes nearer to or further from that middle, x and y holding it to an axis; a click, RET or SPC confirms and sends this, ESC or the right button cancels and sends nothing */
+    /* .errors: if the vsj does not allow the event; <sx> or <sy> is not a number above 0 */
 
 }

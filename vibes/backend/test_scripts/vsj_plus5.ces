@@ -18,4 +18,4 @@ Vsj.is_event_allowed {"event_name": "paste"}
 > false
 Vsj.get_full_vsj
 > {"snapshots": {"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]},
-> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}
+> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"]}}

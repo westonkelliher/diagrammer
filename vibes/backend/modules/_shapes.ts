@@ -240,6 +240,7 @@ interface _interface {
     line_geom(args: { line: Line }): YldResult<LineGeom>;
     straight(args: { p0: Point, p3: Point }): YldResult<Curve>;
     moved(args: { element: Element, dx: number, dy: number }): YldResult<Element>;
+    scaled(args: { element: Element, center: Point, sx: number, sy: number }): YldResult<Element>;
     with_point(args: { line: Line, point: LinePoint, to: Point }): YldResult<Line>;
     rect_of(args: { a: Point, b: Point }): YldResult<Rect>;
     simplified(args: { points: Stroke }): YldResult<Stroke>;
@@ -408,6 +409,40 @@ export const _module: _interface = {
     },
     /* .returns: <element> shifted by <dx>, <dy>: every point of it, each coordinate rounded to one decimal. A line's label keeps its offset from the line */
     /* .details: Shapes knows no boxes under a line's ends: moved and with_point give the line back with the from_box and to_box it came with. Doc keeps them right, with Links */
+
+    scaled(args: { element: Element, center: Point, sx: number, sy: number }): YldResult<Element> {
+        if (!isObj(args)) return err("scaled: args must be { element, center, sx, sy }")
+        const problem = element_problem(args.element)
+        if (problem !== null) return err(`scaled: ${problem}`)
+        if (!isPoint(args.center)) return err("scaled: center must be { x, y }")
+        if (!isNum(args.sx) || !isNum(args.sy) || !(args.sx > 0) || !(args.sy > 0)) return err("scaled: sx and sy must be numbers above 0")
+        const c = args.center
+        const sx = args.sx
+        const sy = args.sy
+        const sp = (p: Point): Point => ({ x: r1(c.x + (p.x - c.x) * sx), y: r1(c.y + (p.y - c.y) * sy) })
+        const el = copy(args.element)
+        if (el.type === "box") {
+            const at = sp({ x: el.x, y: el.y })
+            el.x = at.x
+            el.y = at.y
+            el.w = r1(el.w * sx)
+            el.h = r1(el.h * sy)
+        } else if (el.type === "text") {
+            const at = sp({ x: el.x, y: el.y })
+            el.x = at.x
+            el.y = at.y
+            if (sx === sy) el.size = Math.max(1, r1(el.size * sx))
+        } else if (el.type === "line") {
+            el.p0 = sp(el.p0)
+            el.c1 = sp(el.c1)
+            el.c2 = sp(el.c2)
+            el.p3 = sp(el.p3)
+        } else {
+            el.points = el.points.map(p => { const q = sp({ x: p[0], y: p[1] }); return [q.x, q.y] })
+        }
+        return ok(el)
+    },
+    /* .returns: <element> scaled about <center> by <sx> across and <sy> down (10-Dec weston: "scaling (also blender-like)"): every point P of it goes to center + ((P.x - center.x) x sx, (P.y - center.y) x sy), each coordinate rounded to one decimal. A box: its top left goes so, w x sx and h x sy. A text: its top left goes so; its size x sx when sx = sy (rounded, never under 1), otherwise as it was. A line: its four points; its label keeps its offset. A brush: each point. No stroke's width is scaled */
 
     with_point(args: { line: Line, point: LinePoint, to: Point }): YldResult<Line> {
         if (!isObj(args) || !is_line(args.line)) return err("with_point: line must be a whole line")

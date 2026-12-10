@@ -423,5 +423,36 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     check(`the log replays under ceb (${calls.length} calls)`, replay.status === 0, (replay.stdout + replay.stderr).split("\n").filter(l => !l.startsWith("ok")).slice(0, 5).join("\n  "))
 }
 
+// ---- 10-Dec (weston: "reloading the page should reload the diagram data from disk cus sometimes i edit the json on disk"): a page
+// load finds the open diagram's file changed on disk and loads it again; with unsaved work it says so (disk_changed) and loads nothing.
+// After the replay above: a file changed under the server cannot replay, by the fixture pattern
+{
+    const boxes_x = (v) => Object.values(v.canvas.elements).filter(e => e.type === "box").map(e => e.x)
+    await event("new_diagram")
+    await event("add_box", { x: 100, y: 100, w: 200, h: 100 })
+    await event("save_as", { name: "reload_me" })
+    const file = path.join(dir, "reload_me.json")
+    const first = (await event("page_load")).body
+    same("reload: saved, a page load changes nothing", ["reload_me", false, [100], undefined], [first.ok.file.name, first.ok.file.dirty, boxes_x(first.ok), first.disk_changed])
+    const edit = (by) => {
+        const value = JSON.parse(fs.readFileSync(file, "utf8"))
+        const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v !== null && typeof v === "object") { if (v.type === "box") v.x += by; Object.values(v).forEach(walk) } }
+        walk(value)
+        fs.writeFileSync(file, JSON.stringify(value, null, 1) + "\n")
+    }
+    edit(50)
+    const second = (await event("page_load")).body
+    same("the file edited on disk: a page load loads it again, not dirty", [[150], false, undefined], [boxes_x(second.ok), second.ok.file.dirty, second.disk_changed])
+    const third = (await event("page_load")).body
+    same("loaded once: the next page load changes nothing", [[150], undefined], [boxes_x(third.ok), third.disk_changed])
+    await event("add_box", { x: 500, y: 500, w: 50, h: 50 })
+    edit(7)
+    const fourth = (await event("page_load")).body
+    same("unsaved work, the file edited: nothing loaded, the page is told", [[150, 500], true, "reload_me"], [boxes_x(fourth.ok), fourth.ok.file.dirty, fourth.disk_changed])
+    await event("save")
+    const fifth = (await event("page_load")).body
+    same("saved over it: the page load is quiet again", [[150, 500], false, undefined], [boxes_x(fifth.ok), fifth.ok.file.dirty, fifth.disk_changed])
+}
+
 console.log(`\n${n - failed}/${n} passed`)
 finish(failed === 0 ? 0 : 1)

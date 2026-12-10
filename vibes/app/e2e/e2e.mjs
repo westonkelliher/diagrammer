@@ -86,7 +86,7 @@ await idle(page)
     same("box: one box, selected, the move tool in hand", [1, "box", [1], "move"], [s.canvas.order.length, box.type, s.canvas.selected, s.tools.tool])
     near("box: its rect is the drag", [200, 200, 300, 200], [box.x, box.y, box.w, box.h])
     same("box: defaults (width 6, radius 6, no fill, black)", [6, 6, "none", "#000000"], [box.width, box.radius, box.fill, box.color])
-    same("box: drawn, with a selection box and four handles", [1, 1, 4], [await count(`#diagram g.el[data-id="1"]`), await count("#overlay .sel-box"), await count("#overlay rect.handle")])
+    same("box: drawn, with a selection box and eight handles (four corners, four edges)", [1, 1, 8], [await count(`#diagram g.el[data-id="1"]`), await count("#overlay .sel-box"), await count("#overlay rect.handle")])
     same("box: the gesture is gone from guiState", null, (await gui()).drag)
     same("box: the file is dirty and undo says what", ["dot dirty", "undo: add box"], [await page.locator("#dirty").getAttribute("class"), await page.locator("#undo").getAttribute("title")])
     same("box: the thumbnail shows it", true, (await page.locator(".snap svg").first().innerHTML()).includes("<rect"))
@@ -206,7 +206,7 @@ await key(page, "Control+z")
     const s = await state()
     same("undo: the selection is back with the step", [1], s.canvas.selected)
     near("undo: the box is still where it was moved to", [300, 250], [s.canvas.elements[1].x, s.canvas.elements[1].y])
-    same("undo: the page shows the selection again", [1, 4], [await count("#overlay .sel-box"), await count("#overlay rect.handle")])
+    same("undo: the page shows the selection again", [1, 8], [await count("#overlay .sel-box"), await count("#overlay rect.handle")])
 }
 await key(page, "Control+z")
 {
@@ -712,7 +712,7 @@ await idle(page)
     await click_at(page, 1500, 100)
     same("nothing selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
     await click_at(page, 900, 550)
-    same("a box selected: the hint names g and x", ["g move · D duplicate · x delete", "canvas"], [await hint(), await text_of("#status-context")])
+    same("a box selected: the hint names g and x", ["g move · s scale · D duplicate · x delete", "canvas"], [await hint(), await text_of("#status-context")])
     await key(page, "l")
     await drag(page, [[200, 200], [350, 200], [500, 200]])
     near("line 2 is drawn", [200, 200, 300, 200, 400, 200, 500, 200], points(await line()))
@@ -742,7 +742,7 @@ await idle(page)
 
     // the hint of one selected line, and Shift
     same("one line selected: the line context, four handles", ["line", [4, 2, 2]], [await text_of("#status-context"), await handles()])
-    same("the hint: the line's keys, each a key cap and a verb, Shift last and not lit (no open: it points at no file)", ["g move · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end", "Shift", 0, false],
+    same("the hint: the line's keys, each a key cap and a verb, Shift last and not lit (no open: it points at no file)", ["g move · s scale · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end", "Shift", 0, false],
         [await hint(), await page.locator("#status-hint .badge").last().textContent(), await count("#status-hint .badge.on"), (await gui()).shift])
     await page.keyboard.down("Shift")
     await page.waitForTimeout(50)
@@ -806,7 +806,7 @@ await idle(page)
 
     // Shift keeps what it meant: a shift click toggles, a shift marquee adds
     await click_at(page, 1200, 550, ["Shift"])   // the box, by its right edge
-    same("shift click on the box: added to the line; two selected: only what any selection has", [[1, 2], "g move · D duplicate · x delete"], [[...(await state()).canvas.selected].sort(), await hint()])
+    same("shift click on the box: added to the line; two selected: only what any selection has", [[1, 2], "g move · s scale · D duplicate · x delete"], [[...(await state()).canvas.selected].sort(), await hint()])
     await click_at(page, 1200, 550, ["Shift"])
     same("shift click again: out", [2], (await state()).canvas.selected)
     await page.keyboard.down("Shift")
@@ -846,7 +846,7 @@ await idle(page)
     same("RET: the line points at the file (the path as typed, trimmed), one step", ["egstagram.json", "undo: set file", null], [(await line()).file, await page.locator("#undo").getAttribute("title"), (await gui()).dialog])
     same("the label is a link now: underlined, the class file, the path as its title", ["reads from", "underline", "el lbl file", "egstagram.json"],
         [await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration"), await label.getAttribute("class"), await label.locator("title").textContent()])
-    same("the pointer over it is a hand; the hint has o now", ["pointer", "g move · D duplicate · x delete · TAB edit label · f set file · o open file · S straighten · Shift swing: drag an end"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
+    same("the pointer over it is a hand; the hint has o now", ["pointer", "g move · s scale · D duplicate · x delete · TAB edit label · f set file · o open file · S straighten · Shift swing: drag an end"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
     await key(page, "Tab")
     await page.locator("#dialog-input").fill("")
     await key(page, "Enter")
@@ -1024,11 +1024,11 @@ await idle(page)
     same("two lines selected: no outline and no tag", [[4, 8], [], []], [[...(await state()).canvas.selected].sort(), await targets(), await tags()])
 
     // -- the key hint: first in the status bar, after the context chip
-    same("two selected: the hint is what any selection has", "g move · D duplicate · x delete", await hint())
+    same("two selected: the hint is what any selection has", "g move · s scale · D duplicate · x delete", await hint())
     await click_at(page, 1500, 100)
     same("nothing selected: no hint, and it takes no room", ["", false], [await hint(), await page.locator("#status-hint").isVisible()])
     await click_at(page, 1100, 400)         // box 2, by its bottom side
-    same("a box selected: g move · S-d duplicate · x delete, each key a key cap", ["g move · D duplicate · x delete", ["g", "D", "x"]], [await hint(), await page.locator("#status-hint .badge").allTextContents()])
+    same("a box selected: g move · S-d duplicate · x delete, each key a key cap", ["g move · s scale · D duplicate · x delete", ["g", "s", "D", "x"]], [await hint(), await page.locator("#status-hint .badge").allTextContents()])
     {
         const bar = await page.evaluate(() => {
             const r = (id) => document.getElementById(id).getBoundingClientRect()
@@ -1053,9 +1053,9 @@ await idle(page)
     await key(page, "Enter")
     await key(page, "v")
     await click_at(page, 920, 780)
-    same("a text selected: its TAB too", "g move · D duplicate · x delete · TAB edit text", await hint())
+    same("a text selected: its TAB too", "g move · s scale · D duplicate · x delete · TAB edit text", await hint())
     await click_at(page, 800, 300)          // line 8
-    same("a line selected: its keys", ["line", "g move · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end"], [await text_of("#status-context"), await hint()])
+    same("a line selected: its keys", ["line", "g move · s scale · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end"], [await text_of("#status-context"), await hint()])
     await key(page, "g")
     same("a grab shows its keys in the same place", [true, "status-context"], [(await hint()).startsWith("grab"), await page.locator("#status-hint").evaluate(h => h.previousElementSibling.id)])
     await key(page, "Escape")
@@ -1480,7 +1480,7 @@ await idle(page)
     await drag(page, [[400, 250], [500, 250], [600, 250]])          // line 3, box 1 to box 2
     await key(page, "v")
     await key(page, "a")
-    same("+7 three selected, the line on both boxes; the hint names S-d", [[1, 2, 3], 1, 2, "g move · D duplicate · x delete"],
+    same("+7 three selected, the line on both boxes; the hint names S-d", [[1, 2, 3], 1, 2, "g move · s scale · D duplicate · x delete"],
         [(await state()).canvas.selected, (await state()).canvas.elements[3].from_box, (await state()).canvas.elements[3].to_box, await hint()])
     const box1 = await bbox(1)
     const shown = await count("#diagram g.el")
@@ -1541,6 +1541,69 @@ await idle(page)
     page.setDefaultTimeout(30000)
 }
 
+// ---- +8 (10-Dec weston): "edge grabbers instead of just corner grabbers", "snapping on start point for lines", "scaling (also blender-like)"
+{
+    const dialog = async () => (await gui()).dialog
+    const undo_title = () => page.locator("#undo").getAttribute("title")
+    const hint = async () => (await text_of("#status-hint")).trim()
+    const rect_of = async (id) => { const b = (await state()).canvas.elements[id]; return [b.x, b.y, b.w, b.h] }
+    page.setDefaultTimeout(3000)
+    try {
+    await key(page, "Alt+n")
+    if ((await dialog()) !== null) await key(page, "Enter")
+    await key(page, "r")
+    await drag(page, [[200, 200], [300, 250], [400, 300]])          // box 1: 200, 200, 200 x 100
+    same("+8 a box selected: four corner and four edge handles", [4, 4], [await count("#overlay rect.handle.corner"), await count("#overlay rect.handle.edge")])
+    // the east edge's handle is a bar just outside the right side (6 / 2 + 7 out)
+    await drag(page, [[410, 250], [440, 260], [460, 270]])
+    near("the east edge dragged 50 right: only wider", [200, 200, 250, 100], await rect_of(1))
+    await drag(page, [[325, 190], [325, 170], [325, 150]])
+    near("the north edge dragged 40 up: only taller, the bottom stays", [200, 160, 250, 140], await rect_of(1))
+    same("an edge drag is one resize step", "undo: resize box", await undo_title())
+    await click_at(page, 200, 230)   // the box's left side: a press on its border still selects (and would move) it
+    same("a press on the border's middle is the box, not a handle", [[1], [200, 160, 250, 140]], [(await state()).canvas.selected, await rect_of(1)])
+
+    // a line drawn from 10 inside the box's right side: its start snaps onto the outline
+    await key(page, "l")
+    await drag(page, [[440, 230], [600, 230], [700, 230]])
+    {
+        const line = (await state()).canvas.elements[2]
+        same("a line's start put 10 inside a box: on it, snapped onto its right side", [1, 450, 230], [line.from_box, line.p0.x, line.p0.y])
+    }
+    await key(page, "Control+z")
+
+    // s scales the selection about its middle (325, 230) by how much further the mouse is than when s was pressed
+    await click_at(page, 200, 230)
+    await move_to(page, 375, 230)
+    same("the hint names s", true, (await hint()).includes("s scale"))
+    await key(page, "s")
+    same("s: the grab context, a scale, its hint", ["grab", true, true], [await text_of("#status-context"), (await gui()).grab.scale, (await hint()).startsWith("scale · x/y constrain")])
+    await move_to(page, 425, 230)
+    near("mid scale: the backend's box is as it was", [200, 160, 250, 140], await rect_of(1))
+    same("mid scale: a guide from the middle to the mouse", true, (await count("#overlay line.handle-guide")) >= 1)
+    await click_at(page, 425, 230)
+    near("a click confirms: twice the size about its middle", [75, 90, 500, 280], await rect_of(1))
+    same("one step, the box still selected", ["undo: scale 1 element", [1]], [await undo_title(), (await state()).canvas.selected])
+    await key(page, "Control+z")
+    near("undo: back", [200, 160, 250, 140], await rect_of(1))
+    await move_to(page, 375, 230)
+    await key(page, "s")
+    await key(page, "y")
+    await move_to(page, 425, 230)
+    await key(page, "Enter")
+    near("held to y: only taller", [200, 90, 250, 280], await rect_of(1))
+    await key(page, "Control+z")
+    await key(page, "s")
+    await move_to(page, 600, 230)
+    await key(page, "Escape")
+    same("ESC cancels: nothing changed, no step", [[200, 160, 250, 140], "undo: select", null], [await rect_of(1), await undo_title(), (await gui()).grab])
+    } catch (e) {
+        check("+8: the checks ran to their end", false, e.message.split("\n")[0])
+        if ((await gui()).dialog !== null) await key(page, "Escape")
+    }
+    page.setDefaultTimeout(30000)
+}
+
 // ---- ?open=<name>: what the launcher (app/diagrammer) opens a window on
 {
     const dialog_kind = (p) => p.evaluate(() => { const d = globalThis.__diagrammer.gui().dialog; return d === null ? null : [d.kind, d.then] })
@@ -1573,6 +1636,30 @@ await idle(page)
     same("?open with nothing unsaved: opened straight away", [null, "e2e_drawing", false], [await dialog_kind(c), (await state()).file.name, (await state()).file.dirty])
     same("?open: the page shows it", "e2e_drawing.json", await c.locator("#file-name").textContent())
     await c.close()
+}
+
+// ---- a reload of the page with the open diagram's file changed on disk and unsaved work here: asked first (10-Dec weston:
+// "reloading the page should reload the diagram data from disk"). The reload that loads the file again is test_server.mjs's:
+// a load of a file changed under the server cannot replay. The file is put back after, so this run's log replays
+{
+    const dialog_kind = (p) => p.evaluate(() => { const d = globalThis.__diagrammer.gui().dialog; return d === null ? null : [d.kind, d.then, d.name] })
+    const file = path.join(dir, "e2e_drawing.json")
+    same("reload: e2e_drawing is open, nothing unsaved", ["e2e_drawing", false], [(await state()).file.name, (await state()).file.dirty])
+    const quiet = await open_page(context, url, errors)
+    same("a reload with the file as it was: nothing asked", null, await dialog_kind(quiet))
+    await key(quiet, "r")
+    await drag(quiet, [[1300, 700], [1350, 750], [1400, 800]])
+    await idle(quiet)
+    await quiet.close()
+    const bytes = fs.readFileSync(file)
+    fs.writeFileSync(file, bytes.toString().replace(/\n$/, "\n\n"))
+    const b = await open_page(context, url, errors)
+    same("changed on disk with unsaved work: the discard question, for that file", [["discard", "file", "e2e_drawing"], true], [await dialog_kind(b), (await state()).file.dirty])
+    await key(b, "Escape")
+    await idle(b)
+    same("kept: the unsaved work stays", [null, true], [await dialog_kind(b), (await state()).file.dirty])
+    await b.close()
+    fs.writeFileSync(file, bytes)
 }
 
 same("no page error and no console error", [], errors)

@@ -249,4 +249,11 @@ interface _interface {
     /* .details: one step, as any change of the document: one undo takes every copy away and puts the selection back on the originals */
     /* .errors: what Doc.duplicate refuses */
 
+
+    /** +inc8: elements scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale(ids: ElementId[], center: Point, sx: number, sy: number);
+    /* .effect: Doc.scale; recorded as "scale 1 element" or "scale <n> elements". The selection stays as it was */
+    /* .errors: what Doc.scale refuses */
+
 }

@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Links Implementation //// (spec: specs/links.ts)
 // Which box each end of a line is on, and where an end goes when its box moves or is resized.
 // No state, ylds only, and no module under it: the answers are kept on the lines themselves
@@ -204,6 +204,42 @@ function seat(line: Line, box: Box): Line {
     return out
 }
 
+// the unit direction of <line> at p0, pointing away from the line (out of its tail): p0 - c1; when that is
+// nothing, p0 - p3; when that is nothing too, (-1, 0)
+function start_direction(line: Line): Point {
+    let dx = line.p0.x - line.c1.x
+    let dy = line.p0.y - line.c1.y
+    let n = Math.hypot(dx, dy)
+    if (n < 1e-6) {
+        dx = line.p0.x - line.p3.x
+        dy = line.p0.y - line.p3.y
+        n = Math.hypot(dx, dy)
+    }
+    if (n < 1e-6) return { x: -1, y: 0 }
+    return { x: dx / n, y: dy / n }
+}
+
+// where the tail at <p0>, its line leaving along -<d>, sits on <box>: on the outline of its rect (specs/links.ts,
+// seated_tail). Inside the rect: where the line leaves it; otherwise as a head would sit, at no depth
+function tail_point(p0: Point, d: Point, box: Box): Point {
+    const rect: Rect = { x: box.x, y: box.y, w: box.w, h: box.h }
+    const inside = p0.x >= rect.x && p0.x <= rect.x + rect.w && p0.y >= rect.y && p0.y <= rect.y + rect.h
+    if (inside) {
+        const cross = crossings(p0, d, rect)
+        if (cross !== null && Math.abs(cross[0]) <= SEAT_LIMIT) return { x: p0.x + d.x * cross[0], y: p0.y + d.y * cross[0] }
+    }
+    return seat_point(p0, d, box, 0)
+}
+
+// <line> with its tail on the outline of <box> (specs/links.ts, seated_tail): p0 moved, c1 along with it, each rounded
+function seat_tail(line: Line, box: Box): Line {
+    const out = copy(line)
+    const to = rounded(tail_point(line.p0, start_direction(line), box))
+    out.c1 = rounded({ x: line.c1.x + (to.x - line.p0.x), y: line.c1.y + (to.y - line.p0.y) })
+    out.p0 = to
+    return out
+}
+
 // <p> with each coordinate rounded to one decimal, as the document keeps them (specs/shapes.ts)
 function rounded(p: Point): Point {
     return { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
@@ -224,6 +260,7 @@ interface _interface {
     linked(args: { line: Line, afresh: LineEnd[], boxes: Box[] }): YldResult<Line>;
     followed(args: { lines: Line[], changes: BoxChange[] }): YldResult<Line[]>;
     seated(args: { line: Line, box: Box }): YldResult<Line>;
+    seated_tail(args: { line: Line, box: Box }): YldResult<Line>;
     route(args: { from: Box, to: Box }): YldResult<Point[]>;
 }
 
@@ -249,15 +286,25 @@ export const _module: _interface = {
         const line = copy(args.line)
         if (args.afresh.includes("p0") || !there(line.from_box)) line.from_box = nearest_at(line.p0, boxes)
         if (args.afresh.includes("p3") || !there(line.to_box)) line.to_box = nearest_at(line.p3, boxes)
-        // an arrow's head the user put on a box sits on its border
-        if (args.afresh.includes("p3") && line.to_box !== null) {
-            const box = boxes.find(one => one.id === line.to_box)
-            if (box !== undefined) return ok(seat(line, box))
+        // an end the user put on a box snaps to its border: the head seated in it, the tail onto its outline
+        let out = line
+        if (args.afresh.includes("p3") && out.to_box !== null) {
+            const box = boxes.find(one => one.id === out.to_box)
+            if (box !== undefined) out = seat(out, box)
         }
-        return ok(line)
+        if (args.afresh.includes("p0") && out.from_box !== null) {
+            const box = boxes.find(one => one.id === out.from_box)
+            if (box !== undefined) {
+                // a tail that would land on the head (a box of no size) is left where it was put
+                const tailed = seat_tail(out, box)
+                if (Math.hypot(tailed.p0.x - tailed.p3.x, tailed.p0.y - tailed.p3.y) >= 1) out = tailed
+            }
+        }
+        return ok(out)
     },
     /* .returns: <line> with from_box and to_box as they are among <boxes>, which are all the boxes of its snapshot. An end is looked up (from_box = box_at(p0), to_box = box_at(p3)) when it is one of <afresh>, when it is free, or when its box is not one of <boxes>; any other end stays on its box. Nothing else of the line changes */
     /* .details: <afresh>: the ends the user has just put somewhere. [] for a line the user did not touch: only its free ends, and those whose box is gone, are looked up */
+    /* .details: an end of <afresh> that is on a box snaps to its border (10-Dec weston: "snapping on start point for lines"): a p0 is put on the outline of the box's rect (seated_tail), a p3 is seated in it (seated) */
 
     followed(args: { lines: Line[], changes: BoxChange[] }): YldResult<Line[]> {
         if (!isObj(args) || !Array.isArray(args.lines)) return err("followed: lines must be a list of whole lines")
@@ -297,6 +344,13 @@ export const _module: _interface = {
     /* .details: where the line comes in: d is the line's direction at p3, as Bezier.tangent_at(curve, 1) gives it and the head is drawn along (p3 - c2 made a unit; when c2 is p3, p3 - p0; when that is nothing too, (1, 0)). The straight line through p3 along d, the points p3 + d x s, enters the rect at s = s_in and leaves it at s = s_out. Of the two, the one nearer p3 (the smaller |s|; equal: s_in) is where the line comes in: p3 goes there and then the depth further along d when it was s_in, back along -d when it was s_out (an arrow from inside its box towards its border is stopped inside it the same way). So for a straight line or a curve, p3 slides along the line's own direction at its end: a slanted line comes in at a slant */
     /* .details: when that line misses the rect, only touches it (s_in = s_out), or crosses its outline more than 48px (twice the reach) from p3, the line runs nearly along a side, and following it would carry the head far from where it was put: p3 goes instead to the point of the outline nearest to it, and from there the depth into the rect, square to that side. The side: for a point outside the rect, the one it is beyond (left or right when it is at least as far beyond those as beyond the top or bottom); for a point inside or on the outline, its nearest side (of equal ones the first of left, right, top, bottom). c2 still shifts by as much as p3: the direction at p3 is kept here too */
     /* .details: a box too small for the depth (narrower than twice it) has the head pushed past its middle; it is drawn so, nothing refuses it. A box of no size is a point: p3 goes to it, and no further */
+
+    seated_tail(args: { line: Line, box: Box }): YldResult<Line> {
+        if (!isObj(args) || !is_line(args.line)) return err("seated_tail: line must be a whole line")
+        if (!is_box(args.box)) return err("seated_tail: box must be a whole box")
+        return ok(seat_tail(args.line, args.box))
+    },
+    /* .returns: <line> with its tail on <box>: p0 put on the outline of <box>'s rect where the line leaves it, at no depth; c1 shifted by as much; each rounded to one decimal (specs/links.ts) */
 
     /** for an LLM, which names boxes and no coordinates **/
 

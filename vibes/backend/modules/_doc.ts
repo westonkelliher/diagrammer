@@ -12,6 +12,7 @@
 // +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
 // lines rn)"): the row holds the file each snapshot points at (files), set_snapshot_file sets it.
 // +7 (weston: "also make shift-d duplicate like the prototype"): duplicate copies elements by id.
+// +8 (weston: "scaling (also blender-like)"): scale scales elements by id about a center.
 import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isBool, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
 import { PROPS, type Prop, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, isFileOrNull, state_problem, canon_state, canon_row, arrow_ends } from "./checks.ts"
 import { is_hex } from "./color.ts"
@@ -207,6 +208,7 @@ interface _interface {
     can_delete_snapshot(args: null): YldResult<boolean>;
     set_snapshot_file(args: { id: SnapshotId, file: string | null }): MutResult;
     duplicate(args: { ids: ElementId[], dx: number, dy: number }): MutResult;
+    scale(args: { ids: ElementId[], center: Point, sx: number, sy: number }): MutResult;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -229,7 +231,7 @@ export const _muts = [
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
     "set_prop", "swing_line", "straighten_line", "add_color", "change_color", "remove_color",
     "connect", "move_label", "rename_snapshot", "delete_snapshot",
-    "set_snapshot_file", "duplicate",
+    "set_snapshot_file", "duplicate", "scale",
 ];
 
 export const _module: _interface = {
@@ -843,6 +845,71 @@ export const _module: _interface = {
         return ok({ w: page.w, h: page.h })
     },
     /* .returns: state.page */
+
+    /** elements scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale(args: { ids: ElementId[], center: Point, sx: number, sy: number }): MutResult {
+        if (!isObj(args) || !isIdList(args.ids)) return err("scale: ids must be a list of element ids")
+        if (args.ids.length === 0) return err("scale: ids is empty")
+        if (!isPoint(args.center)) return err("scale: center must be { x, y }")
+        if (!isNum(args.sx) || !isNum(args.sy) || !(args.sx > 0) || !(args.sy > 0)) return err("scale: sx and sy must be numbers above 0")
+        const ids = unique(args.ids)
+        const missing = first_missing(ids)
+        if (missing !== null) return err(`scale: no element ${missing} in the current snapshot`)
+        const list = by_snapshot[current]
+        const next: Element[] = [...list]
+        const changes: BoxChange[] = []
+        const afresh: Record<ElementId, LineEnd[]> = {}
+        for (const id of ids) {
+            const place = place_of(id)
+            const el = list[place]
+            const done = Shapes.scaled({ element: el, center: args.center, sx: args.sx, sy: args.sy })
+            if (isErr(done)) return done
+            const now = val(done)
+            next[place] = now
+            if (el.type === "box" && now.type === "box") {
+                changes.push({ id, before: { x: el.x, y: el.y, w: el.w, h: el.h }, after: { x: now.x, y: now.y, w: now.w, h: now.h } })
+            } else if (el.type === "line") {
+                const ends: LineEnd[] = []
+                if (el.from_box === null || !ids.includes(el.from_box)) ends.push("p0")
+                if (el.to_box === null || !ids.includes(el.to_box)) ends.push("p3")
+                afresh[id] = ends
+            }
+        }
+        // the lines that were not scaled follow the boxes that were
+        const rest: Element[] = next.filter(el => !ids.includes(el.id))
+        const followed = with_followed(rest, changes)
+        if (isErr(followed)) return followed
+        for (const el of val(followed)) {
+            next[place_of(el.id)] = el
+        }
+        // a scaled line stays on a box scaled with it, snapped to its border again
+        for (const id of ids) {
+            const place = place_of(id)
+            let line = next[place]
+            if (line.type !== "line") continue
+            const from = line.from_box !== null && ids.includes(line.from_box) ? next.find(el => el.id === (line as Line).from_box) : undefined
+            const to = line.to_box !== null && ids.includes(line.to_box) ? next.find(el => el.id === (line as Line).to_box) : undefined
+            if (to !== undefined && to.type === "box") {
+                const seated = Links.seated({ line, box: to })
+                if (isErr(seated)) return seated
+                line = val(seated)
+            }
+            if (from !== undefined && from.type === "box" && line.type === "line") {
+                const tailed = Links.seated_tail({ line, box: from })
+                if (isErr(tailed)) return tailed
+                const t = val(tailed)
+                if (Math.hypot(t.p0.x - t.p3.x, t.p0.y - t.p3.y) >= 1) line = t
+            }
+            next[place] = line
+        }
+        const linked = relinked(next, afresh)
+        if (isErr(linked)) return linked
+        by_snapshot[current] = val(linked)
+        return OK
+    },
+    /* .effect: scales the elements <ids> about <center> by <sx>, <sy> (Shapes.scaled). Lines follow as in move: a line not of <ids> follows the boxes that are (Links.followed); a line of <ids> stays on a box of <ids> and is snapped to its border again (Links.seated, seated_tail), and its other ends are looked up afresh where they land. Then the lines are linked again */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; <center> is not a point; <sx> or <sy> is not a number above 0 */
 
     // >>> @expose: generated by ceb --gen from specs/doc.ts; do not edit
     bbox: (...args: Parameters<typeof _exposed_Shapes.bbox>) => _exposed_Shapes.bbox(...args),

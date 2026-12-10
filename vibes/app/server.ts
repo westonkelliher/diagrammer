@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url"
 import { _module as Gui } from "../backend/modules/_gui.ts"
 import { connect } from "../backend/external.ts"
 
-type Result = { ok: unknown } | { err: string }
+type Result = { ok: unknown, disk_changed?: string } | { err: string }
 type Json = Record<string, unknown>
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -124,6 +124,7 @@ function call_gui(proto: string, a: Json | null): Result {
     else if (proto === "set_snapshot_file") return Gui.set_snapshot_file(args)
     else if (proto === "open_snapshot_file") return Gui.open_snapshot_file(args)
     else if (proto === "duplicate_selection") return Gui.duplicate_selection(args)
+    else if (proto === "scale_selection") return Gui.scale_selection(args)
     else return { err: `no proto Gui.${proto}` }
 }
 
@@ -135,7 +136,7 @@ const WITH_ARGS = ["take_tool", "pick_color", "select", "select_touching", "add_
     "swing_line", "export", "set_label", "set_file", "open_pointed_file",
     "straighten_line", "add_color", "change_color", "remove_color",
     "set_prop", "move_label", "rename_snapshot", "delete_snapshot",
-    "set_snapshot_file", "open_snapshot_file", "duplicate_selection"]
+    "set_snapshot_file", "open_snapshot_file", "duplicate_selection", "scale_selection"]
 
 // a name the page may ask to open: what Gui.save_as takes as a file name (specs/gui.ts), so never a path
 function is_file_name(name: unknown): name is string {
@@ -158,7 +159,33 @@ function load_diagram(body: Json): Result {
         return { err: `load_diagram: cannot read ${file}: ${(e as { code?: string }).code ?? e}` }
     }
     const hash = crypto.createHash("sha256").update(bytes).digest("hex")
-    return logged_call("load_diagram", { diagram_fixture: file, hash })
+    const done = logged_call("load_diagram", { diagram_fixture: file, hash })
+    if (!("err" in done)) known.set(file, hash)
+    return done
+}
+
+// 10-Dec (weston: "reloading the page should reload the diagram data from disk cus sometimes i edit the json on disk"):
+// the hash of each diagram file as this server last loaded or saved it. A page load finds the open diagram's file
+// changed on disk when its hash is another (or none was kept): then it is loaded again, or, when there is unsaved
+// work, the page is told (disk_changed) and asks before dropping it
+const known = new Map<string, string>()
+
+function hash_of(file: string): string | null {
+    try {
+        return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+    } catch {
+        return null
+    }
+}
+
+// the name of the open diagram when its file is one of DIAGRAMS_DIR's and has changed on disk since it was loaded or saved; null otherwise
+function changed_on_disk(file: { name: string | null, path: string | null } | undefined): string | null {
+    if (file === undefined || file.name === null || file.path === null) return null
+    const at = path.resolve(file.path)
+    if (path.dirname(at) !== DIAGRAMS_DIR || path.basename(at) !== `${file.name}.json`) return null
+    const now = hash_of(at)
+    if (now === null || now === known.get(at)) return null
+    return file.name
 }
 
 // null: no such event. Otherwise what the page is answered: the full vsj for page_load, the diff for the rest
@@ -166,6 +193,19 @@ function run_event(name: string, body: Json): Result | null {
     if (name === "page_load") {
         const loaded = logged_call("page_load", null)
         if ("err" in loaded) return loaded
+        const full = logged_call("get_full_vsj", null)
+        if ("err" in full) return full
+        const vsj = full.ok as { file?: { name: string | null, path: string | null, dirty: boolean } }
+        const stale = changed_on_disk(vsj.file)
+        if (stale === null) return full
+        if (vsj.file !== undefined && vsj.file.dirty) return { ok: full.ok, disk_changed: stale }
+        const again = load_diagram({ name: stale })
+        if ("err" in again) {
+            console.error(`[diagrammer] reload of ${stale}: ${again.err}`)
+            return full
+        }
+        const shown = logged_call("page_load", null)
+        if ("err" in shown) return shown
         return logged_call("get_full_vsj", null)
     }
     let done: Result
@@ -256,7 +296,13 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
 // -- boot -- //
 // external.ts acts only once it has the receivers; each answer is a Gui call like any other (in the log)
 connect({
-    saved: (file, error) => { logged_call("saved", { path: file, error }) },
+    saved: (file, error) => {
+        logged_call("saved", { path: file, error })
+        if (error === null) {
+            const hash = hash_of(file)
+            if (hash !== null) known.set(path.resolve(file), hash)
+        }
+    },
     diagrams_listed: (files, error) => { logged_call("diagrams_listed", { files, error }) },
     exported: (file, error) => { logged_call("exported", { path: file, error }) },
     pointed_file_opened: (file, error) => { logged_call("pointed_file_opened", { path: file, error }) },

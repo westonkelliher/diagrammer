@@ -287,11 +287,28 @@ function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
             out += `<circle class="${p0_cls}" data-id="${el.id}" data-handle="p0" cx="${el.p0.x}" cy="${el.p0.y}" r="7"/>`
             out += `<circle class="${p3_cls}" data-id="${el.id}" data-handle="p3" cx="${el.p3.x}" cy="${el.p3.y}" r="7"/>`
         } else if (el.type === "box") {
+            // the four edges' handles (10-Dec weston: "edge grabbers instead of just corner grabbers"), then the corners.
+            // An edge's handle is a bar just outside it, so a press on the box's border still moves the box
+            const mx = el.x + el.w / 2
+            const my = el.y + el.h / 2
+            const out_by = el.width / 2 + 7
+            const edges: [string, number, number, number, number][] = [
+                ["n", mx, el.y - out_by, 20, 7], ["s", mx, el.y + el.h + out_by, 20, 7], ["w", el.x - out_by, my, 7, 20], ["e", el.x + el.w + out_by, my, 7, 20],
+            ]
+            for (const [handle, x, y, w, h] of edges) {
+                out += `<rect class="handle edge ${handle}" data-id="${el.id}" data-handle="${handle}" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="2"/>`
+            }
             const corners: [string, number, number][] = [["nw", el.x, el.y], ["ne", el.x + el.w, el.y], ["sw", el.x, el.y + el.h], ["se", el.x + el.w, el.y + el.h]]
             for (const [handle, x, y] of corners) {
-                out += `<rect class="handle" data-id="${el.id}" data-handle="${handle}" x="${x - 6}" y="${y - 6}" width="12" height="12" rx="2"/>`
+                out += `<rect class="handle corner ${handle}" data-id="${el.id}" data-handle="${handle}" x="${x - 6}" y="${y - 6}" width="12" height="12" rx="2"/>`
             }
         }
+    }
+    // a scale (s, +8): a dashed guide from the middle it is about to the mouse, as Blender draws it
+    if (gui.grab !== null && gui.grab.scale) {
+        const c = gui.grab.center
+        out += `<line class="handle-guide" x1="${c.x}" y1="${c.y}" x2="${gui.mouse.x}" y2="${gui.mouse.y}"/>`
+        out += `<circle class="handle ctrl" cx="${c.x}" cy="${c.y}" r="4" pointer-events="none"/>`
     }
     if (gui.drag !== null && gui.drag.kind === "marquee" && gui.drag.moved) {
         const r = marquee_rect(gui.drag)
@@ -713,6 +730,7 @@ function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
         // a grab of copies (S-d) says so: what it confirms is a duplicate
         let what = "grab"
         if (gui.grab !== null && gui.grab.copies) what = "grab copies"
+        if (gui.grab !== null && gui.grab.scale) what = "scale"
         return esc(`${what}${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
     } else if (context === "text-edit") {
         return "RET done · S-RET new line · ESC done"
@@ -734,12 +752,12 @@ function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
             keys.push(swing, keyed("straighten-line", "straighten"))
         } else {
             const line = selected_line(vsj)
-            keys.push(keyed("grab", "move"), keyed("duplicate", "duplicate"), keyed("delete", "delete"), keyed("edit-label", "edit label"), keyed("edit-file", "set file"))
+            keys.push(keyed("grab", "move"), keyed("scale", "scale"), keyed("duplicate", "duplicate"), keyed("delete", "delete"), keyed("edit-label", "edit label"), keyed("edit-file", "set file"))
             if (line !== null && line.file !== null) keys.push(keyed("open-file", "open file"))
             keys.push(keyed("straighten-line", "straighten"), swing)
         }
     } else {
-        keys.push(keyed("grab", "move"), keyed("duplicate", "duplicate"), keyed("delete", "delete"))
+        keys.push(keyed("grab", "move"), keyed("scale", "scale"), keyed("duplicate", "duplicate"), keyed("delete", "delete"))
         if (vsj.canvas.selected.length === 1) {
             const el = vsj.canvas.elements[vsj.canvas.selected[0]]
             if (el !== undefined && el.type === "text") keys.push(keyed("edit-text", "edit text"))

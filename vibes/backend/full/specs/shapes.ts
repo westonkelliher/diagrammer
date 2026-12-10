@@ -86,6 +86,10 @@ interface _interface {
     /* .returns: <element> shifted by <dx>, <dy>: every point of it, each coordinate rounded to one decimal. A line's label keeps its offset from the line */
     /* .details: Shapes knows no boxes under a line's ends: moved and with_point give the line back with the from_box and to_box it came with. Doc keeps them right, with Links */   // +inc2
 
+    scaled(element: Element, center: Point, sx: number, sy: number): Element;   // +inc8
+    /* .returns: <element> scaled about <center> by <sx> across and <sy> down (10-Dec weston: "scaling (also blender-like)"): every point P of it goes to center + ((P.x - center.x) x sx, (P.y - center.y) x sy), each coordinate rounded to one decimal. A box: its top left goes so, w x sx and h x sy (rounded). A text: its top left goes so; its size x sx when sx = sy (rounded, never under 1), otherwise as it was. A line: its four points; label_off, from_box, to_box as they were. A brush: each point. No stroke's width is scaled */   // +inc8
+    /* .errors: <element> is not a whole element; <center> is not { x, y }; <sx> or <sy> is not a number above 0 */   // +inc8
+
     with_point(line: Line, point: LinePoint, to: Point): Line;
     /* .returns: <line> with <point> at <to>, as given. An end takes its control point along by the same shift, rounded to one decimal: p0 carries c1, p3 carries c2. A control point moves alone */
 

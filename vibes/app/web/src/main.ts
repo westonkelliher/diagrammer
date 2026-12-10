@@ -16,7 +16,7 @@ import { apply_patch } from "./patch.ts"
 import { draw, dialog_files, selected_fields, field_text } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line, typed_hex, dragged_label_off, SLIDERS, with_slider, oklch_hex, hex_oklch } from "./gesture.ts"
+import { selection_center, scale_factors, drag_delta, grab_delta, drawn_rect, marquee_rect, resized_rect, dragged_point, is_line_point, is_line_end, is_far, round1, selected_line, typed_hex, dragged_label_off, SLIDERS, with_slider, oklch_hex, hex_oklch } from "./gesture.ts"
 import { default_bindings } from "./commands.ts"
 import { TEXT_SIZE } from "./backend.ts"
 import type { Vsj, JsonPatch, ElementId, Point, Line, PropName, PropValue } from "./backend.ts"
@@ -218,15 +218,27 @@ function on_pane_click(target: Element): boolean {
 }
 
 // -- grab (g), and a grab of copies (S-d, +7) -- //
-function start_grab(copies: boolean) {
+function start_grab(copies: boolean, scale = false) {
     if (vsj === null || vsj.canvas.selected.length === 0 || gui.typing !== null || gui.drag !== null || gui.grab !== null) return
-    gui.grab = { start: gui.mouse, axis: null, sent: false, copies }
+    gui.grab = { start: gui.mouse, axis: null, sent: false, copies, scale, center: selection_center(vsj) }
     refresh()
 }
 
 function confirm_grab() {
     const grab = gui.grab
     if (grab === null || grab.sent) return
+    if (grab.scale) {
+        // a scale (s, +8): one scale_selection; a factor of 1 both ways sends nothing
+        const f = scale_factors(gui)
+        if (f.sx === 1 && f.sy === 1) {
+            gui.grab = null
+            refresh()
+            return
+        }
+        grab.sent = true
+        fire("scale_selection", { x: grab.center.x, y: grab.center.y, sx: f.sx, sy: f.sy }, () => { if (gui.grab === grab) gui.grab = null })
+        return
+    }
     const d = grab_delta(gui)
     if (grab.copies) {
         // the copies are made where they are, also where the grab began (they then lie on their originals)
@@ -848,6 +860,7 @@ function run_command(command: string) {
     else if (command === "tool-line") take_tool("line")
     else if (command === "tool-brush") take_tool("brush")
     else if (command === "grab") start_grab(false)
+    else if (command === "scale") start_grab(false, true)
     else if (command === "select-all") fire("select_all", null, null)
     else if (command === "deselect-all") fire("select", { ids: [], mode: "set" }, null)
     else if (command === "select-invert") {
@@ -1024,6 +1037,8 @@ async function boot() {
     }
     vsj = loaded.ok
     gui.mouse = { x: vsj.canvas.w / 2, y: vsj.canvas.h / 2 }
+    // the open diagram's file was changed on disk while there is unsaved work here: asked before it is loaded again
+    const disk_changed = (loaded as { disk_changed?: string }).disk_changed
 
     canvas.addEventListener("pointerdown", on_pointer_down)
     canvas.addEventListener("contextmenu", e => e.preventDefault())
@@ -1074,6 +1089,13 @@ async function boot() {
 
     refresh()
     document.fonts.ready.then(refresh)
+    if (disk_changed !== undefined && new URLSearchParams(location.search).get("open") === null) {
+        const dialog = new_dialog("discard")
+        dialog.then = "file"
+        dialog.name = disk_changed
+        gui.dialog = dialog
+        refresh()
+    }
     open_from_url()
 }
 

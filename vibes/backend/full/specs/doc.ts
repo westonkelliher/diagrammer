@@ -265,4 +265,12 @@ interface _interface {
     page(): Size;
     /* .returns: state.page */
 
+
+    /** +inc8: elements scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale(ids: ElementId[], center: Point, sx: number, sy: number);
+    /* .effect: scales the elements <ids> about <center> by <sx>, <sy> (Shapes.scaled) */
+    /* .details: lines follow as in move: a line not of <ids> follows the boxes that are (Links.followed); an end of a line of <ids> that is on a box of <ids> stays on it and snaps to its border again (Links.seated for p3, then seated_tail for p0, unless that brings p0 nearer than 1px to p3); its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; <center> is not { x, y }; <sx> or <sy> is not a number above 0 */
+
 }

@@ -73,7 +73,7 @@ export type Canvas = {
     order: ElementId[],                  // the order added
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
-    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"],
+    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"],
 };
 
 export type Diagrams = {
@@ -97,7 +97,7 @@ var base: Vsj = {
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"] },
     palette: { colors: [], current: "#000000", _events: ["pick_color", "add_color", "change_color", "remove_color"] },
     tools: { tool: "move", _events: ["take_tool"] },
-    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"] },
+    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },
 };

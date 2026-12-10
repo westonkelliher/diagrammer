@@ -2,7 +2,7 @@
 // note: not reviewed by weston. The verbs are what v1's main.js did to its doc object; the file's shape is specs/format.ts; the properties table is v1's model.js (PROPS, mutualProps) and main.js (applyProp)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): Elements, Snapshots and Palette (and Props, +inc1) were modules under Doc, which mostly forwarded to them; their state and rules are Doc's own now. The element shapes are in specs/shapes.ts
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/doc.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/doc.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7 and +inc8. What is of another increment (marked +incN there) is left out
 
 /**** Doc ****/
 /* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", the starting palette of ten colors (state.palette), a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
@@ -253,5 +253,12 @@ interface _interface {
 
     page(): Size;
     /* .returns: state.page */
+
+    /** elements scaled (10-Dec weston: "scaling (also blender-like)") **/
+
+    scale(ids: ElementId[], center: Point, sx: number, sy: number);
+    /* .effect: scales the elements <ids> about <center> by <sx>, <sy> (Shapes.scaled) */
+    /* .details: lines follow as in move: a line not of <ids> follows the boxes that are (Links.followed); an end of a line of <ids> that is on a box of <ids> stays on it and snaps to its border again (Links.seated for p3, then seated_tail for p0, unless that brings p0 nearer than 1px to p3); its other ends are looked up afresh where they land (Links.linked with those ends). Then the lines are linked again */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; <center> is not { x, y }; <sx> or <sy> is not a number above 0 */
 
 }

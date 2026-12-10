@@ -3,6 +3,8 @@
 # 10-Dec +6, a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): its scripts are at the end
 # ("+6" below), with fixtures/snapshot_files.json and snapshot_files_odd.json. Older scripts changed only in that a whole row has files (every Row here: "files": {}), Vsj.show_snapshots
 # takes files, and vsj_plus5 lists the strip's two new events.
+# 10-Dec +8 (weston: "snapping on start point for lines", "scaling (also blender-like)"): a line's start put on a box snaps onto its outline (Links.seated_tail): the expectations of
+# lines drawn or dragged from a box changed (EL, L5S, L6S, doc_links_follow, doc_swing); shapes_scaled, doc_scale, gui_scale at the end, the canvas's event lists name scale_selection.
 # 10-Dec +7, S-d duplicates (weston: "also make shift-d duplicate like the prototype"): doc_, diagram_, gui_duplicate and vsj_plus7 at the end; vsj_plus3 and vsj_plus5 list the canvas's new event. Every older fixture is byte for byte what it was: a snapshot that points at no file has no "file" key (snap_of).
 # 09-Dec +5, a snapshot deleted (weston: "make sure we can delete a snapshot"): doc_, diagram_, gui_, llm_delete_snapshot at the end; vsj_plus3 and vsj_plus5 changed (delete_snapshot is an event now).
 # 09-Dec arrow seat (vibes/DESIGN_CALLS.md, arrow seat, weston: "i want arrow endpoint to look more like this in terms of the white around it"): an arrow's head put on a box
@@ -1052,7 +1054,7 @@ Doc.ids_touching {{"rect": {c(R(90, 390, 50, 50))}}}
 # ---- what the modules under Doc tested before they were Doc's own (Elements, Snapshots, Palette; Color.is_hex)
 EB = box(1, 10, 20, 100, 50, color="#112233")
 ET = text(2, 5, 6, "hi", color="#437162")
-EL = line(3, (0, 0), (10, 8.7), (20, 17.3), (30, 26))
+EL = line(3, (10, 20), (16.7, 22), (23.3, 24), (30, 26))   # 10-Dec: p0 snapped onto the box (doc_add)
 ES = brush(4, [[1, 2], [3, 4]], color="#ffffff")
 script("doc_add", f'''
 # Doc: adding, and what a new element starts with (was Elements: add_*, of, get, has, last_added)
@@ -1078,7 +1080,8 @@ Doc.elements
 > [*, {c(ET)}]
 
 # a line: width 6, no kickback, not dashed, no label (and straight: its control points at the thirds). 09-Dec: its p3 is 20 above
-# the box, in reach, so it is seated on the box's top side: square down into it (the line runs past the box), 6 in, and straight to there
+# the box, in reach, so it is seated on the box's top side: square down into it (the line runs past the box), 6 in, and straight to there.
+# 10-Dec (snapping on start point): p0, 22.4 from the box's corner, is on it too and snaps onto its outline: the corner (10, 20)
 Doc.add_line {{"p0": {c(P(0, 0))}, "p3": {c(P(30, 0))}, "color": "#000000"}}
 Doc.elements
 > [*, *, {c(EL)}]
@@ -3101,6 +3104,35 @@ Links.seated {{"line": {c(LL)}, "box": {c(LB)}}}
 ! *
 """)
 
+def tailed(l, b): return f'Links.seated_tail {{"line": {c(l)}, "box": {c(b)}}}'
+def lt(p0, c1, c2, p3): return whole(line(3, p0, c1, c2, p3), 1, None)
+script("links_seated_tail", f"""
+# Links.seated_tail (10-Dec, weston: "snapping on start point for lines"): a line's start put on a box snaps onto its outline,
+# where the line leaves it, at no depth; c1 goes along. The first box is x 100..300, y 100..200.
+
+# 10 right of the right side, the line running right: back onto it
+{tailed(lt((310, 150), (410, 150), (510, 150), (610, 150)), LA)}
+> {c(lt((300, 150), (400, 150), (510, 150), (610, 150)))}
+# 20 inside the right side, the line leaving through it: out onto it
+{tailed(lt((280, 150), (380, 150), (480, 150), (580, 150)), LA)}
+> {c(lt((300, 150), (400, 150), (480, 150), (580, 150)))}
+# on the outline already: where it is
+{tailed(lt((300, 150), (400, 150), (500, 150), (600, 150)), LA)}
+> {c(lt((300, 150), (400, 150), (500, 150), (600, 150)))}
+# slanted, 20 right of the box: along the line to the right side
+{tailed(lt((320, 140), (420, 190), (520, 240), (620, 290)), LA)}
+> {c(lt((300, 130), (400, 180), (520, 240), (620, 290)))}
+# 10 inside the top side, the line running down into the box (where it leaves is 90 away): up onto the top side
+{tailed(lt((200, 110), (200, 140), (200, 170), (200, 200)), LA)}
+> {c(lt((200, 100), (200, 130), (200, 170), (200, 200)))}
+
+# refused: what is no box, what is no line
+{tailed(lt((310, 150), (410, 150), (510, 150), (610, 150)), text(9, 0, 0, "hi"))}
+! *
+Links.seated_tail {{"line": {c(LL)}, "box": {c(LA)}}}
+! *
+""")
+
 # ---------------------------------------------------------------- Doc
 DADD = f'Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDoc.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
 def dline(p0, p3): return f'Doc.add_line {{"p0": {c(P(*p0))}, "p3": {c(P(*p3))}, "color": "#000000"}}'
@@ -3109,8 +3141,9 @@ def dmove(ids, dx, dy): return f'Doc.move {{"ids": {c(ids)}, "dx": {dx}, "dy": {
 def dresize(id, r): return f'Doc.resize_box {{"id": {id}, "rect": {c(R(*r))}}}'
 L4 = line(4, (300, 400), (400, 400), (500, 400), (600, 400))
 L5 = line(5, (120, 120), (150, 140), (180, 160), (210, 180))
-L5S = line(5, (120, 120), (158.3, 145.6), (196.7, 171.1), (235, 196.7))   # 09-Dec: L5 as Doc.add_line makes it: p3 seated 6 before the bottom side, straight to it
+L5S = line(5, (100, 106.7), (145, 136.7), (190, 166.7), (235, 196.7))   # 09-Dec: L5 as Doc.add_line makes it: p3 seated 6 before the bottom side, straight to it. 10-Dec: p0 snapped back along the line onto the left side
 L6 = line(6, (201, 224), (409, 200), (617, 176), (825, 152))
+L6S = line(6, (201, 200), (409, 184), (617, 168), (825, 152))   # 10-Dec: L6 as Doc.add_line makes it: p0 snapped up onto the first box's bottom side
 B7 = box(7, 250, 380, 100, 100)
 B8 = box(8, 300, 120, 60, 60)
 B9 = box(9, 400, 300, 400, 300)
@@ -3132,7 +3165,7 @@ Doc.elements
 # 24px outside a box (here below the first) is on it; 25px outside (right of the second) is not
 {dline((201, 224), (825, 152))}
 Doc.elements
-> [*, *, *, {c(whole(L4))}, {c(whole(L5S, 1, 1))}, {c(whole(L6, 1, None))}]
+> [*, *, *, {c(whole(L4))}, {c(whole(L5S, 1, 1))}, {c(whole(L6S, 1, None))}]
 
 # set_line_point: an end let go on a box is on it; the other end is not touched. Here 5 below the bottom side, the line running along
 # it: seated square into that side, 6 in (09-Dec), c2 along
@@ -3151,10 +3184,10 @@ Doc.elements
 {dpoint(4, "p3", (600, 400))}
 Doc.elements
 > [*, *, *, {c(whole(L4))}, *, *]
-# from one box to the other
+# from one box to the other; it snaps onto the outline (10-Dec): 20 inside the top side, the line running along it, so square up to it
 {dpoint(3, "p0", (700, 120))}
 Doc.elements
-> [*, *, {c(whole(line(3, (700, 120), (802, 120), (504, 150), (606, 150)), 2, 2))}, ...]
+> [*, *, {c(whole(line(3, (700, 100), (802, 100), (504, 150), (606, 150)), 2, 2))}, ...]
 {dpoint(3, "p0", (300, 150))}
 # a control point moves no end: nothing is looked up
 {dpoint(3, "c1", (400, 50))}
@@ -3187,16 +3220,16 @@ Doc.elements
 # no box in reach: free
 Doc.remove {{"ids": [2]}}
 Doc.elements
-> [{c(LA)}, {c(dict(D12C, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L5S, 1, 1))}, {c(whole(L6, 1, None))}, {c(B7)}]
+> [{c(LA)}, {c(dict(D12C, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L5S, 1, 1))}, {c(whole(L6S, 1, None))}, {c(B7)}]
 # a box removed together with a line on it: the other lines that were on it are free
 Doc.remove {{"ids": [1, 5]}}
 Doc.elements
-> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}]
+> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6S))}, {c(B7)}]
 
 # a frame drawn round a free end takes nothing: the end of line 4 at (600, 400) is 100 inside its top side
 Doc.add_box {{"rect": {c(R(400, 300, 400, 300))}, "color": "#000000"}}
 Doc.elements
-> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6))}, {c(B7)}, {c(B9)}]
+> [{c(dict(D12C, from_box=None, to_box=None))}, {c(whole(L4, 7, None))}, {c(whole(L6S))}, {c(B7)}, {c(B9)}]
 # a small box drawn inside the frame, its left side 10 from that end, takes it
 Doc.add_box {{"rect": {c(R(590, 380, 40, 40))}, "color": "#000000"}}
 Doc.elements
@@ -3229,14 +3262,14 @@ Doc.elements
 > [{c(box(1, 100, 160, 200, 100))}, {c(LB)}, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}, {c(whole(L4))}]
 
 # the line moved alone: its ends are looked up where they land. A little: still on the boxes, and the head, put down afresh, is
-# seated again: back to 606, c2 with it
+# seated again: back to 606, c2 with it; the tail snaps back onto the first box's right side (10-Dec): back to 300, c1 with it
 {dmove([3], 5, 0)}
 Doc.elements
-> [*, *, {c(whole(line(3, (305, 210), (407, 210), (504, 150), (606, 150)), 1, 2))}, *]
+> [*, *, {c(whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2))}, *]
 # away: both free
 {dmove([3], 0, 300)}
 Doc.elements
-> [*, *, {c(whole(line(3, (305, 510), (407, 510), (504, 450), (606, 450))))}, *]
+> [*, *, {c(whole(line(3, (300, 510), (402, 510), (504, 450), (606, 450))))}, *]
 # back onto them: on them again
 {dmove([3], -5, -300)}
 Doc.elements
@@ -3907,15 +3940,15 @@ Doc.elements
 {dswing(3, "p0", (620, 500))}
 Doc.elements
 > [*, *, {c(l3((620, 500), (615.1, 378), (610.9, 272), (606, 150), None, 2))}]
-# within reach of a box's border (24px) it lands on it
+# within reach of a box's border (24px) it lands on it, and snaps onto its outline (10-Dec): 300
 {dswing(3, "p0", (310, 150))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(300, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
 # put on its other end: nothing changes
 Doc.get_state
 {dswing(3, "p0", (606, 150.5))}
 Doc.elements
-> [*, *, {{"id": 3, "p0": {c(P(310, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
+> [*, *, {{"id": 3, "p0": {c(P(300, 150))}, "p3": {c(P(606, 150))}, "from_box": 1, "to_box": 2}}]
 # let go in the middle of the first box, 50 from its border: free
 {dswing(3, "p0", (200, 150))}
 Doc.elements
@@ -4478,7 +4511,7 @@ Vsj.is_event_allowed {{"event_name": "can_remove_color"}}
 > false
 Vsj.get_full_vsj
 > {{"file": {{"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"]}},
 > "palette": {{"_events": ["pick_color", "add_color", "change_color", "remove_color"]}}}}
 
 Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, PT4])}, "selected": []}}
@@ -6768,7 +6801,7 @@ Vsj.is_event_allowed {{"event_name": "paste"}}
 > false
 Vsj.get_full_vsj
 > {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}}}
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"]}}}}
 """)
 
 
@@ -7427,9 +7460,123 @@ Vsj.is_event_allowed {{"event_name": "paste"}}
 Vsj.is_event_allowed {{"event_name": "nudge"}}
 > false
 Vsj.get_full_vsj
-> {{"canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}}}
+> {{"canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection", "scale_selection"]}}}}
 """)
 
+
+# ================================================================ +8 (10-Dec weston: "snapping on start point for lines", "scaling (also blender-like)")
+# links_seated_tail is with links_seated above. Here: Shapes.scaled, Doc.scale, Diagram.scale (through Gui), Gui.scale_selection; vsj_plus3,
+# vsj_plus5 and vsj_plus7 list the canvas's new event scale_selection.
+def sc(el, center, sx, sy): return f'Shapes.scaled {{"element": {c(el)}, "center": {c(P(*center))}, "sx": {sx}, "sy": {sy}}}'
+script("shapes_scaled", f"""
+# Shapes.scaled (+8): every point goes away from (or towards) the center by sx across and sy down; no stroke width changes
+
+# a box, twice its size about its middle
+{sc(box(1, 100, 100, 200, 100), (200, 150), 2, 2)}
+> {c(box(1, 0, 50, 400, 200))}
+# twice as wide only
+{sc(box(1, 100, 100, 200, 100), (200, 150), 2, 1)}
+> {c(box(1, 0, 100, 400, 100))}
+# a text: its top left goes, and its size with a scale the same both ways
+{sc(text(2, 100, 100, "hi"), (0, 0), 2, 2)}
+> {c(text(2, 200, 200, "hi", size=76))}
+# not the same both ways: the size stays
+{sc(text(2, 100, 100, "hi"), (0, 0), 2, 1)}
+> {c(text(2, 200, 100, "hi"))}
+# a line: its four points
+{sc(whole(line(3, (0, 0), (100, 0), (200, 0), (300, 0))), (0, 0), 0.5, 0.5)}
+> {c(whole(line(3, (0, 0), (50, 0), (100, 0), (150, 0))))}
+# a brush stroke: each point, rounded to one decimal
+{sc(brush(4, [[10, 10], [20, 30]]), (0, 0), 2, 3)}
+> {c(brush(4, [[20, 30], [40, 90]]))}
+{sc(brush(4, [[10, 10]]), (0, 0), 1 / 3, 1)}
+> {c(brush(4, [[3.3, 10]]))}
+
+# refused: a factor of 0 or under, a center that is no point
+{sc(box(1, 100, 100, 200, 100), (0, 0), 0, 1)}
+! *
+{sc(box(1, 100, 100, 200, 100), (0, 0), 1, -2)}
+! *
+Shapes.scaled {{"element": {c(box(1, 100, 100, 200, 100))}, "center": null, "sx": 1, "sy": 1}}
+! *
+""")
+
+def dscale(ids, center, sx, sy): return f'Doc.scale {{"ids": {c(ids)}, "center": {c(P(*center))}, "sx": {sx}, "sy": {sy}}}'
+script("doc_scale", f"""
+# Doc.scale (+8): the elements named, about a center. Lines follow as in move: a line not scaled follows its boxes, a line scaled with
+# its boxes stays on them, snapped to their borders again; its other ends are looked up afresh
+
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}
+{dline((300, 150), (600, 150))}
+Doc.elements
+> [*, *, {c(D12)}]
+
+# the first box to half its size about its middle: the line's start, on its right side, stays on that side (Links.followed)
+{dscale([1], (200, 150), 0.5, 0.5)}
+Doc.elements
+> [{c(box(1, 150, 125, 100, 50))}, {c(LB)}, {c(whole(line(3, (250, 150), (352, 150), (504, 150), (606, 150)), 1, 2))}]
+
+# all three twice as big about (450, 150): the line stays on both boxes, its head seated 6 into the second again
+{dscale([1, 2, 3], (450, 150), 2, 2)}
+Doc.elements
+> [{c(box(1, -150, 100, 200, 100))}, {c(box(2, 750, 50, 400, 200))}, {c(whole(line(3, (50, 150), (254, 150), (552, 150), (756, 150)), 1, 2))}]
+
+# the line alone, half as wide: its ends land far from both boxes, free
+{dscale([3], (450, 150), 0.5, 1)}
+Doc.elements
+> [*, *, {c(whole(line(3, (250, 150), (352, 150), (501, 150), (603, 150))))}]
+
+# refused, and nothing changes
+Doc.get_state
+{dscale([], (0, 0), 2, 2)}
+! *
+{dscale([1], (0, 0), 0, 2)}
+! *
+{dscale([9], (0, 0), 2, 2)}
+! *
+Doc.scale {{"ids": [1], "center": "here", "sx": 2, "sy": 2}}
+! *
+Doc.elements
+> [{c(box(1, -150, 100, 200, 100))}, *, *]
+""")
+
+script("gui_scale", f"""
+# Gui.scale_selection (+8; weston: "scaling (also blender-like)"): the end of a scale (s) confirmed. One undo step; nothing selected,
+# or a factor of 1 both ways: nothing. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GLINE}
+Gui.select {{"ids": [1, 2, 3], "mode": "set"}}
+
+# twice as big about (450, 150)
+Gui.scale_selection {{"x": 450, "y": 150, "sx": 2, "sy": 2}}
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(box(1, -250, 50, 400, 200))}, "2": {c(box(2, 750, 50, 400, 200))}, "3": {c(whole(line(3, (150, 150), (354, 150), (552, 150), (756, 150)), 1, 2))}}}, "selected": [1, 2, 3]}},
+> "history": {{"undo_label": "scale 3 elements"}}, "file": {{"dirty": true}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"elements": {{"1": {c(LA)}, "2": {c(LB)}, "3": {c(D12)}}}, "selected": [1, 2, 3]}}, "history": {{"redo_label": "scale 3 elements"}}}}
+
+# 1 both ways: nothing changes, no step
+Gui.get_pending_diff
+Gui.scale_selection {{"x": 450, "y": 150, "sx": 1, "sy": 1}}
+Gui.get_pending_diff
+> []
+# nothing selected: nothing
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.get_pending_diff
+Gui.scale_selection {{"x": 450, "y": 150, "sx": 2, "sy": 2}}
+Gui.get_pending_diff
+> []
+# a bug of the page: a factor of 0
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.scale_selection {{"x": 450, "y": 150, "sx": 0, "sy": 2}}
+! *
+""")
 
 for stale in os.listdir(TS):
     if stale.endswith(".ces") and stale[:-4] not in scripts: sys.exit("a script here was not generated: " + stale)

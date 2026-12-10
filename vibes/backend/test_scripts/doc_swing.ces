@@ -20,15 +20,15 @@ Doc.elements
 Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 620, "y": 500}}
 Doc.elements
 > [*, *, {"id": 3, "type": "line", "p0": {"x": 620, "y": 500}, "c1": {"x": 615.1, "y": 378}, "c2": {"x": 610.9, "y": 272}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": 2, "file": null}]
-# within reach of a box's border (24px) it lands on it
+# within reach of a box's border (24px) it lands on it, and snaps onto its outline (10-Dec): 300
 Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 310, "y": 150}}
 Doc.elements
-> [*, *, {"id": 3, "p0": {"x": 310, "y": 150}, "p3": {"x": 606, "y": 150}, "from_box": 1, "to_box": 2}]
+> [*, *, {"id": 3, "p0": {"x": 300, "y": 150}, "p3": {"x": 606, "y": 150}, "from_box": 1, "to_box": 2}]
 # put on its other end: nothing changes
 Doc.get_state
 Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 606, "y": 150.5}}
 Doc.elements
-> [*, *, {"id": 3, "p0": {"x": 310, "y": 150}, "p3": {"x": 606, "y": 150}, "from_box": 1, "to_box": 2}]
+> [*, *, {"id": 3, "p0": {"x": 300, "y": 150}, "p3": {"x": 606, "y": 150}, "from_box": 1, "to_box": 2}]
 # let go in the middle of the first box, 50 from its border: free
 Doc.swing_line {"id": 3, "end": "p0", "to": {"x": 200, "y": 150}}
 Doc.elements

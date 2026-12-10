@@ -148,6 +148,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .marquee { fill: var(--selectFill); stroke: var(--select); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .handle { fill: var(--handle); stroke: var(--select); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
 .handle.ctrl { fill: var(--select); }
+.handle.n, .handle.s { cursor: ns-resize; }
+.handle.e, .handle.w { cursor: ew-resize; }
+.handle.nw, .handle.se { cursor: nwse-resize; }
+.handle.ne, .handle.sw { cursor: nesw-resize; }
 .handle.on { fill: var(--link); stroke: var(--link); }
 .link-target { fill: var(--linkFill); stroke: var(--link); stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 /* which box a selected line comes from and goes to: a word on a small tag at the outline of each */

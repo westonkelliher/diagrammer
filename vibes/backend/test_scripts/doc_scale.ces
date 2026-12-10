@@ -1,0 +1,36 @@
+# Doc.scale (+8): the elements named, about a center. Lines follow as in move: a line not scaled follows its boxes, a line scaled with
+# its boxes stays on them, snapped to their borders again; its other ends are looked up afresh
+
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_box {"rect": {"x": 600, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000"}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+
+# the first box to half its size about its middle: the line's start, on its right side, stays on that side (Links.followed)
+Doc.scale {"ids": [1], "center": {"x": 200, "y": 150}, "sx": 0.5, "sy": 0.5}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 150, "y": 125, "w": 100, "h": 50, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 250, "y": 150}, "c1": {"x": 352, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+
+# all three twice as big about (450, 150): the line stays on both boxes, its head seated 6 into the second again
+Doc.scale {"ids": [1, 2, 3], "center": {"x": 450, "y": 150}, "sx": 2, "sy": 2}
+Doc.elements
+> [{"id": 1, "type": "box", "x": -150, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 750, "y": 50, "w": 400, "h": 200, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 3, "type": "line", "p0": {"x": 50, "y": 150}, "c1": {"x": 254, "y": 150}, "c2": {"x": 552, "y": 150}, "p3": {"x": 756, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": 1, "to_box": 2, "file": null}]
+
+# the line alone, half as wide: its ends land far from both boxes, free
+Doc.scale {"ids": [3], "center": {"x": 450, "y": 150}, "sx": 0.5, "sy": 1}
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 250, "y": 150}, "c1": {"x": 352, "y": 150}, "c2": {"x": 501, "y": 150}, "p3": {"x": 603, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": null}]
+
+# refused, and nothing changes
+Doc.get_state
+Doc.scale {"ids": [], "center": {"x": 0, "y": 0}, "sx": 2, "sy": 2}
+! *
+Doc.scale {"ids": [1], "center": {"x": 0, "y": 0}, "sx": 0, "sy": 2}
+! *
+Doc.scale {"ids": [9], "center": {"x": 0, "y": 0}, "sx": 2, "sy": 2}
+! *
+Doc.scale {"ids": [1], "center": "here", "sx": 2, "sy": 2}
+! *
+Doc.elements
+> [{"id": 1, "type": "box", "x": -150, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, *, *]

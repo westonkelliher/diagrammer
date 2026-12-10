@@ -30,7 +30,9 @@ export type Drag = {
 // a grab (g): the selection follows the mouse without a button held, from where the mouse was when g was pressed.
 // copies (S-d, +7): ghost copies of the selection follow the mouse and the originals stay; confirmed, it is
 // duplicate_selection, cancelled nothing
-export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean, copies: boolean }
+// scale (s, +8; weston: "scaling (also blender-like)"): the selection is scaled about <center> (the middle of its bounds)
+// by how much further from it the mouse is than at <start>; confirmed, it is scale_selection
+export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean, copies: boolean, scale: boolean, center: Point }
 
 // text being typed in the editor over the canvas. id null: a new text at x, y
 export type Typing = { id: ElementId | null, x: number, y: number, text: string, original: string, sent: boolean }

@@ -164,3 +164,9 @@ note: 10-Dec +6 (a snapshot points at a file), +7 (S-d duplicates) and the emacs
 
 ## the launcher restarts (10-Dec; weston's: "running diagrammer on X should kill any server already running for diagrammer on X regardless of when it started", "if i cared about unsaved work i wouldnt be running diagrammer")
 - `diagrammer X` always stops X's server and starts a fresh one on the same port: the window is on the build that is here. Unsaved work in the old one is gone, by his call. Other folders' servers are not touched.
+
+## +8 TODO.txt (10-Dec; weston's: "snapping on start point for lines", "scaling (also blender-like)", "edge grabbers instead of just corner grabbers", "reloading the page should reload the diagram data from disk"; the rest is claude's)
+- A line's start put on a box snaps onto its outline (`Links.seated_tail`, depth 0: the round start lies on the box's stroke), where the line leaves the box; deep inside, or running along a side, the nearest side. Not when it would land within 1px of the head (a box of no size).
+- `s` scales the selection about the middle of its bounds by the mouse's distance ratio (Blender); `x` / `y` hold it to an axis; click / RET confirms (`scale_selection`, one step "scale <n> elements"), ESC cancels. Text size scales only when the scale is the same both ways; stroke widths never. A scaled line stays on boxes scaled with it, snapped again.
+- Edge handles are bars just outside each side (7px gap): on the border they took the press that moves a box (boxes are hit only on their stroke).
+- Reload: the server keeps the hash of each file it loaded or saved; a page load finds the open file changed on disk and loads it again (history reset), or, with unsaved work, the page asks (the discard dialog). A load of a file changed under the server does not replay from the session log (fixture pattern).

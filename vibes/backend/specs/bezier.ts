@@ -1,6 +1,6 @@
 // created: 2026-12-09, last_edited: 2026-12-09, author: claude
 // note: not reviewed by weston. From v1's model.js (bez, bezTangent, arcTable, tAtLength)
-// note: cut from full/specs/bezier.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/bezier.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7 and +inc8. What is of another increment (marked +incN there) is left out
 
 /**** Bezier ****/
 /* .description: the math of one cubic bezier curve (p0 c1 c2 p3), which is what a line is. No state, ylds only. The page bundles this module too, so a line being dragged is drawn by the same math as a line at rest. */

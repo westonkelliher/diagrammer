@@ -11,7 +11,7 @@
 // selection where Doc.duplicate will put them, the originals where they are (ghost_copies).
 import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, is_hex, val_of } from "./backend.ts"
 import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect, Oklch } from "./backend.ts"
-import type { Drag, GuiState } from "./gui_state.ts"
+import type { Drag, Grab, GuiState } from "./gui_state.ts"
 
 // the id of an element that is being drawn and is not the backend's yet: ids start at 1 (specs/doc.ts next_id)
 export const NEW_ID = 0
@@ -55,6 +55,32 @@ export function drawn_rect(drag: Drag): Rect {
 // the rect of a marquee
 export function marquee_rect(drag: Drag): Rect {
     return val_of(Shapes.rect_of({ a: drag.start, b: drag.now }))
+}
+
+// the middle of the bounds of the selected elements (the union of Shapes.bbox of each): what a scale (s) is about (+8)
+export function selection_center(vsj: Vsj): Point {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (const id of vsj.canvas.selected) {
+        const el = vsj.canvas.elements[id]
+        if (el === undefined) continue
+        const b = val_of(Shapes.bbox({ element: el }))
+        x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h)
+    }
+    if (x0 === Infinity) return { x: 0, y: 0 }
+    return { x: round1((x0 + x1) / 2), y: round1((y0 + y1) / 2) }
+}
+
+// how much a scale (s) has scaled the selection, across and down: how much further from the center the mouse is than
+// where the scale began (Blender's way), to three decimals and never under 0.01; 1 across the axis it is held off
+export function scale_factors(gui: GuiState): { sx: number, sy: number } {
+    if (gui.grab === null || !gui.grab.scale) return { sx: 1, sy: 1 }
+    const c = gui.grab.center
+    const d0 = Math.max(Math.hypot(gui.grab.start.x - c.x, gui.grab.start.y - c.y), 1)
+    const d = Math.hypot(gui.mouse.x - c.x, gui.mouse.y - c.y)
+    const f = Math.max(Math.round(d / d0 * 1000) / 1000, 0.01)
+    if (gui.grab.axis === "x") return { sx: f, sy: 1 }
+    if (gui.grab.axis === "y") return { sx: 1, sy: f }
+    return { sx: f, sy: f }
 }
 
 // the rect a box gets from a drag of its corner <handle>: that corner goes with the mouse, the opposite one stays
@@ -224,7 +250,13 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
     let dx = 0
     let dy = 0
     let ghosts: DgElement[] = []
-    if (gui.grab !== null && gui.grab.copies) {
+    let scaling: ElementId[] = []
+    let factors = { sx: 1, sy: 1 }
+    if (gui.grab !== null && gui.grab.scale) {
+        // a scale (+8): the selection scaled about its middle, as Doc.scale scales it
+        scaling = vsj.canvas.selected
+        factors = scale_factors(gui)
+    } else if (gui.grab !== null && gui.grab.copies) {
         // a grab of copies: the originals stay, their copies follow the mouse (+7)
         const d = grab_delta(gui)
         ghosts = ghost_copies(vsj, d.dx, d.dy)
@@ -248,6 +280,8 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
         let el = was
         if (moving.includes(id)) {
             el = val_of(Shapes.moved({ element: el, dx, dy }))
+        } else if (scaling.includes(id)) {
+            el = val_of(Shapes.scaled({ element: el, center: (gui.grab as Grab).center, sx: factors.sx, sy: factors.sy }))
         } else if (drag !== null && drag.kind === "label" && drag.moved && drag.id === id && el.type === "line") {
             // the label alone moves; the line stays
             el = { ...el, label_off: dragged_label_off(el, drag) }
@@ -277,12 +311,26 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
         // the lines that are not moved themselves follow the boxes that are (Doc.move, Doc.resize_box)
         const lines: Line[] = []
         for (const el of out) {
-            if (el.type === "line" && !moving.includes(el.id)) lines.push(el)
+            if (el.type === "line" && !moving.includes(el.id) && !scaling.includes(el.id)) lines.push(el)
         }
         const followed = val_of(Links.followed({ lines, changes }))
         for (const line of followed) {
             out[out.findIndex(el => el.id === line.id)] = line
         }
+    }
+    // a scaled line stays on the boxes scaled with it, snapped to their borders again (Doc.scale)
+    for (const id of scaling) {
+        const at = out.findIndex(el => el.id === id)
+        let line = out[at]
+        if (line === undefined || line.type !== "line") continue
+        const from = line.from_box !== null && scaling.includes(line.from_box) ? out.find(el => el.id === (line as Line).from_box) : undefined
+        const to = line.to_box !== null && scaling.includes(line.to_box) ? out.find(el => el.id === (line as Line).to_box) : undefined
+        if (to !== undefined && to.type === "box") line = val_of(Links.seated({ line, box: to }))
+        if (from !== undefined && from.type === "box" && line.type === "line") {
+            const t = val_of(Links.seated_tail({ line, box: from }))
+            if (Math.hypot(t.p0.x - t.p3.x, t.p0.y - t.p3.y) >= 1) line = t
+        }
+        out[at] = line
     }
     // the copies go after everything that is there, as Doc.duplicate puts them
     for (const ghost of ghosts) out.push(ghost)
