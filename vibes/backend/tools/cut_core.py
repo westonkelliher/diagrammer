@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# cut_core.py <full/specs> <specs> [--with 2[,3,4,5]]: full/specs -> specs, the cut that is built: the core, and the increments named by --with.
-#   python3 tools/cut_core.py full/specs specs --with 2,3,4,5  (what specs/ holds since +5 was designed, 09-Dec: core + 2 + 3 + 4 + 5; `--with 2,3,4` was the cut before, and still gives what it gave)
+# cut_core.py <full/specs> <specs> [--with 2[,3,4,5,6]]: full/specs -> specs, the cut that is built: the core, and the increments named by --with.
+#   python3 tools/cut_core.py full/specs specs --with 2,3,4,5,6  (what specs/ holds since +6 was designed, 10-Dec: core + 2 + 3 + 4 + 5 + 6, a snapshot points at a file; `--with 2,3,4,5` was the cut before, and still gives what it gave)
 # What is of an increment, in full/specs:
 #   a file whose first line is "// +incN"
 #   a line with "// +incN" in it (at its end, or "// +incN: ..." before a remark)
@@ -17,7 +17,7 @@ if "--with" in args:
     i = args.index("--with")
     keep = {int(n) for n in args[i + 1].split(",")}
     del args[i:i + 2]
-if len(args) != 2: sys.exit("usage: cut_core.py <full/specs> <specs> [--with 2[,3,4,5]]")
+if len(args) != 2: sys.exit("usage: cut_core.py <full/specs> <specs> [--with 2[,3,4,5,6]]")
 if keep & DROPPED: sys.exit(f"increment {sorted(keep & DROPPED)} was dropped: it is not cut in")
 full, core = args
 os.makedirs(core, exist_ok=True)

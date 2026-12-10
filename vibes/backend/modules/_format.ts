@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Format Implementation //// (spec: specs/format.ts)
 // The diagram file: it turns a file's value into a DocState and back. No state, ylds only. It
 // writes version 2 and reads versions 1 and 2 (version 1 is what vibes/prototype writes). A file
@@ -10,6 +10,9 @@
 // A line's file is written after to_box. Read, a line without it, or with one that is no path (not
 // a string, or blank), has null. A file without a palette is read as black and white (FILE_PALETTE),
 // not as the ten colors a new diagram starts with.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
+// lines rn)"): a snapshot that points at a file has the key "file" after its name; one that points at
+// none has no such key. Read, a snapshot without it, or with one that is no path, points at none.
 import { type YldResult, ok, err, isObj, isStr, isCount, isPoint } from "./_util.ts"
 import {
     DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, DEFAULT_COLOR, PAGE_W, PAGE_H, FILE_PALETTE,
@@ -134,6 +137,7 @@ function read(file: unknown): Reading {
     // then: the snapshots and their elements, one by one
     const order: number[] = []
     const names: Record<number, string> = {}
+    const files: Record<number, string> = {}
     const by_snapshot: Record<number, Element[]> = {}
     let largest_id = 0
     for (let s = 0; s < snapshots.length; s++) {
@@ -176,6 +180,8 @@ function read(file: unknown): Reading {
         }
         order.push(id)
         names[id] = snap.name
+        // what is no path (not there, not a string, blank) is read as no file
+        if (isStr(snap.file) && snap.file.trim() !== "") files[id] = snap.file
         by_snapshot[id] = elements
     }
 
@@ -196,14 +202,14 @@ function read(file: unknown): Reading {
         state = {
             page: { w: PAGE_W, h: PAGE_H },
             palette,
-            snapshots: { order, names, current, counter },
+            snapshots: { order, names, current, counter, files },
             elements: { by_snapshot, next_id },
         }
     } else {
         state = {
             page: file.page,
             palette: file.palette,
-            snapshots: { order, names, current: file.current, counter: file.snap_counter },
+            snapshots: { order, names, current: file.current, counter: file.snap_counter, files },
             elements: { by_snapshot, next_id: file.next_id },
         }
     }
@@ -248,7 +254,12 @@ export const _module: _interface = {
         const state = canon_state(args.state)
         const snapshots = []
         for (const id of state.snapshots.order) {
-            snapshots.push({ id, name: state.snapshots.names[id], elements: state.elements.by_snapshot[id] })
+            // the key "file" only for a snapshot that points at one, after its name
+            if (Object.hasOwn(state.snapshots.files, String(id))) {
+                snapshots.push({ id, name: state.snapshots.names[id], file: state.snapshots.files[id], elements: state.elements.by_snapshot[id] })
+            } else {
+                snapshots.push({ id, name: state.snapshots.names[id], elements: state.elements.by_snapshot[id] })
+            }
         }
         const file = {
             format: "diagrammer",

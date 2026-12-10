@@ -1,0 +1,38 @@
+# Doc.set_state, +6: the row's files, checked. files has the file of each snapshot that points at one, by its id.
+
+# a good row is taken as it is: one snapshot points at a file, the other at none
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"4": "docs/after.md"}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+Doc.snapshots
+> [{"id": 4, "name": "after", "file": "docs/after.md"}, {"id": 1, "name": "before", "file": null}]
+Doc.get_state
+> {"snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"4": "docs/after.md"}}}
+# no snapshot points at a file: {}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+Doc.snapshots
+> [{"id": 4, "name": "after", "file": null}, {"id": 1, "name": "before", "file": null}]
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"1": "~/a.md", "4": "~/a.md"}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+Doc.snapshots
+> [{"id": 4, "name": "after", "file": "~/a.md"}, {"id": 1, "name": "before", "file": "~/a.md"}]
+
+# refused: a row without files is not a whole row; files that is no object
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": null}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": "docs/after.md"}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+# refused: the file of a snapshot that is not in the row
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"7": "a.md"}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+# refused: a file that is blank, or no string
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"1": ""}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"1": "  "}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"1": 5}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"1": null}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+! *
+# nothing changed when it was refused
+Doc.snapshots
+> [{"id": 4, "name": "after", "file": "~/a.md"}, {"id": 1, "name": "before", "file": "~/a.md"}]

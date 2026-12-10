@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # gen_tests.py: writes backend/fixtures/* and backend/test_scripts/*.ces for diagrammer v2: the core, +2 (lines know their boxes) and +3 (export, lines that point at files).
+# 10-Dec +6, a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): its scripts are at the end
+# ("+6" below), with fixtures/snapshot_files.json and snapshot_files_odd.json. Older scripts changed only in that a whole row has files (every Row here: "files": {}), Vsj.show_snapshots
+# takes files, and vsj_plus5 lists the strip's two new events.
+# 10-Dec +7, S-d duplicates (weston: "also make shift-d duplicate like the prototype"): doc_, diagram_, gui_duplicate and vsj_plus7 at the end; vsj_plus3 and vsj_plus5 list the canvas's new event. Every older fixture is byte for byte what it was: a snapshot that points at no file has no "file" key (snap_of).
 # 09-Dec +5, a snapshot deleted (weston: "make sure we can delete a snapshot"): doc_, diagram_, gui_, llm_delete_snapshot at the end; vsj_plus3 and vsj_plus5 changed (delete_snapshot is an event now).
 # 09-Dec arrow seat (vibes/DESIGN_CALLS.md, arrow seat, weston: "i want arrow endpoint to look more like this in terms of the white around it"): an arrow's head put on a box
 # is seated on its border (Links.seated, new script links_seated), so every line drawn, dragged or connected onto a box ends 6 into it (D12, LS, arrow()); an end in
@@ -52,12 +56,17 @@ def file_of(state):   # DocState -> the value of a version 2 file
     row, els = state["snapshots"], state["elements"]
     return {"format": "diagrammer", "version": 2, "page": state["page"], "palette": state["palette"], "current": row["current"],
             "snap_counter": row["counter"], "next_id": els["next_id"],
-            "snapshots": [{"id": i, "name": row["names"][str(i)], "elements": els["by_snapshot"][str(i)]} for i in row["order"]]}
+            "snapshots": [snap_of(row, els, i) for i in row["order"]]}
+def snap_of(row, els, i):   # +6: a snapshot's "file" key, after name, and only for a snapshot that points at one: every file without one is byte for byte what it was
+    s = {"id": i, "name": row["names"][str(i)]}
+    if str(i) in row.get("files", {}): s["file"] = row["files"][str(i)]
+    s["elements"] = els["by_snapshot"][str(i)]
+    return s
 
 PAGE = {"w": 1600, "h": 900}
 # the starting palette (09-Dec, weston: "add some more colors to the default set"; it was black and white): what a new diagram has. A file has its own
 START_PALETTE = ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
-NEW_STATE = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+NEW_STATE = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
              "elements": {"by_snapshot": {"0": []}, "next_id": 1}}
 # an empty diagram saved before 09-Dec, black and white: fixtures/empty_v2.json, which stays byte for byte what it was. It opens with its two colors
 BW_STATE = dict(NEW_STATE, palette=["#000000", "#ffffff"])
@@ -71,7 +80,7 @@ T4 = text(4, 120, 300, "hello\nworld")
 S5 = brush(5, [[800, 400], [820, 410], [840, 400]], color="#ffffff")
 B1b = box(1, 100, 400, 200, 100)
 TWO_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff", "#11223380"],
-             "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "after"}, "current": 1, "counter": 2},
+             "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "after"}, "current": 1, "counter": 2, "files": {}},
              "elements": {"by_snapshot": {"0": [B1, B2, L3, T4, S5], "1": [B1b, T4]}, "next_id": 6}}
 TWO_TEXT = text_of(file_of(TWO_STATE))   # the file as the core wrote it: its line has no from_box, to_box
 def two(l3):
@@ -94,7 +103,7 @@ V1_MIN = {"format": "diagrammer", "version": 1, "current": 1, "snapshots": [
         {"type": "text", "id": 3, "x": 5, "y": 6, "text": "hi", "color": "#000000"}]}]}
 write(FX + "/v1_minimal.json", text_of(V1_MIN))
 V1_MIN_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
-                "snapshots": {"order": [0, 1], "names": {"0": "first", "1": "second"}, "current": 1, "counter": 2},
+                "snapshots": {"order": [0, 1], "names": {"0": "first", "1": "second"}, "current": 1, "counter": 2, "files": {}},
                 "elements": {"by_snapshot": {
                     "0": [box(1, 10, 20, 100, 50, color="#112233"), line(2, (0, 0), (20, 10), (80, 30), (100, 50), width=4, label="calls", label_off=P(5, -7))],
                     "1": [box(1, 10, 220, 100, 50, color="#112233"), text(3, 5, 6, "hi")]}, "next_id": 4}}
@@ -777,7 +786,7 @@ Format.encode {{"state": {c(TWO_FREE)}}}
 > {json.dumps(text_of(file_of(TWO_FREE)))}
 
 # the row order decides, not the ids: a row of 4 then 1
-Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}})}}}
+Format.encode {{"state": {c({"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}})}}}
 > {json.dumps(text_of({"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 1, "snap_counter": 5, "next_id": 1, "snapshots": [{"id": 4, "name": "after", "elements": []}, {"id": 1, "name": "before", "elements": []}]}))}
 ''')
 
@@ -1165,9 +1174,9 @@ Doc.elements_of {{"snapshot": 0}}
 ''')
 def state_of(row, els, palette=("#000000", "#ffffff")):
     return {"page": PAGE, "palette": list(palette), "snapshots": row, "elements": els}
-ROW1 = {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1}
+ROW1 = {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1, "files": {}}
 ALL_OK = {"by_snapshot": {"0": [EB, ET], "3": [EB, ES]}, "next_id": 9}
-ROW_03 = {"order": [0, 3], "names": {"0": "a", "3": "b"}, "current": 3, "counter": 4}
+ROW_03 = {"order": [0, 3], "names": {"0": "a", "3": "b"}, "current": 3, "counter": 4, "files": {}}
 def bad_els(els, next_id): return c(state_of(ROW1, {"by_snapshot": {"0": els}, "next_id": next_id}))
 script("doc_set_state_elements", f'''
 # Doc.set_state: the elements of every snapshot at once, checked (was Elements.set_all)
@@ -1237,9 +1246,9 @@ Doc.select_snapshot {"id": 7}
 Doc.current_snapshot
 > 0
 ''')
-ROW_41 = {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}
+ROW_41 = {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {}}
 def bad_row(order, names, current, counter):   # elements for exactly the ids of the order: only the row is wrong
-    return c(state_of({"order": order, "names": names, "current": current, "counter": counter}, {"by_snapshot": {str(i): [] for i in order}, "next_id": 1}))
+    return c(state_of({"order": order, "names": names, "current": current, "counter": counter, "files": {}}, {"by_snapshot": {str(i): [] for i in order}, "next_id": 1}))
 script("doc_set_state_row", f'''
 # Doc.set_state: a whole row of snapshots, checked (was Snapshots.set_all)
 
@@ -1408,25 +1417,25 @@ Vsj.get_diff
 Vsj.settle_diff
 
 # show_snapshots: order, current, and name and picture of each by its id
-Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}}}
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}, "files": {{}}}}
 Vsj.get_diff
 > [{{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}}, {{"op": "replace", "path": "/snapshots/current", "value": 1}},
 > {{"op": "add", "path": "/snapshots/by_id/0", "value": {{"name": "a", "svg": "<g/>"}}}}, {{"op": "add", "path": "/snapshots/by_id/1", "value": {{"name": "b", "svg": "<path/>"}}}}]
 Vsj.settle_diff
 # one picture changes: one small patch
-Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}}}
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}, "files": {{}}}}
 Vsj.get_diff
 > [{{"op": "replace", "path": "/snapshots/by_id/1/svg", "value": "<rect/>"}}]
 Vsj.settle_diff
 # only the ids of the order are kept
-Vsj.show_snapshots {{"order": [1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}}}
+Vsj.show_snapshots {{"order": [1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<rect/>"}}, "files": {{}}}}
 Vsj.get_diff
 > [{{"op": "replace", "path": "/snapshots/order", "value": [1]}}, {{"op": "remove", "path": "/snapshots/by_id/0"}}]
 Vsj.settle_diff
 # a name or a picture that is missing for an id of the order is refused
-Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b"}}, "svgs": {{"1": "<g/>", "2": "<g/>"}}}}
+Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b"}}, "svgs": {{"1": "<g/>", "2": "<g/>"}}, "files": {{}}}}
 ! *
-Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b", "2": "c"}}, "svgs": {{"1": "<g/>"}}}}
+Vsj.show_snapshots {{"order": [1, 2], "current": 1, "names": {{"1": "b", "2": "c"}}, "svgs": {{"1": "<g/>"}}, "files": {{}}}}
 ! *
 Vsj.discard_diff
 
@@ -3295,7 +3304,7 @@ Doc.elements
 """)
 
 # set_state: a document with what only a history or a file can hold
-SX = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "snapshot_1"}, "current": 0, "counter": 2},
+SX = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "snapshot_0", "1": "snapshot_1"}, "current": 0, "counter": 2, "files": {}},
       "elements": {"by_snapshot": {"0": [LA, LB, L12, LTOP, whole(L5)], "1": [LA, whole(L5)]}, "next_id": 6}}
 SX_LINKED = json.loads(json.dumps(SX)); SX_LINKED["elements"]["by_snapshot"]["0"][4] = whole(L5, 1, 1); SX_LINKED["elements"]["by_snapshot"]["1"][1] = whole(L5, 1, 1)
 def sx(els0, els1=None):
@@ -3390,7 +3399,7 @@ Doc.get_state
 """)
 
 # ---------------------------------------------------------------- Format
-SMALL = {"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1},
+SMALL = {"page": PAGE, "palette": ["#000000"], "snapshots": {"order": [0], "names": {"0": "a"}, "current": 0, "counter": 1, "files": {}},
          "elements": {"by_snapshot": {"0": [box(1, 0, 0, 10, 10), whole(line(2, (0, 0), (1, 1), (2, 2), (3, 3)), 1, None)]}, "next_id": 3}}
 def v2file(els0, els1): return {"format": "diagrammer", "version": 2, "page": PAGE, "palette": ["#000000"], "current": 0, "snap_counter": 2, "next_id": 9,
                                 "snapshots": [{"id": 0, "name": "a", "elements": els0}, {"id": 1, "name": "b", "elements": els1}]}
@@ -3438,7 +3447,7 @@ LK6 = whole(line(6, (300, 400), (400, 400), (500, 400), (600, 400)))   # a free 
 LK0 = [LA, LB, L12, LTOP, whole(L5, 1, 1), LK6]
 LK1 = [box(1, 100, 160, 200, 100), LB, whole(line(3, (300, 210), (400, 210), (500, 150), (600, 150)), 1, 2), LTOP,
        whole(line(5, (120, 180), (150, 200), (180, 220), (210, 240)), 1, 1), LK6]
-LINKED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "before", "1": "after"}, "current": 1, "counter": 2},
+LINKED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "before", "1": "after"}, "current": 1, "counter": 2, "files": {}},
                 "elements": {"by_snapshot": {"0": LK0, "1": LK1}, "next_id": 7}}
 LINKED_TEXT = text_of(file_of(LINKED_STATE))                    # +3: what loading that file and writing it again gives: every line has file null
 LINKED_TEXT_PLUS2 = text_of(file_of(as_plus2(LINKED_STATE)))    # the file as +2 wrote it: no file key. Kept byte for byte: an old file that must still open
@@ -3448,12 +3457,12 @@ write(FX + "/linked.json", LINKED_TEXT_PLUS2)
 # A stored link is not looked up again: the file opens as it was saved
 KL3 = whole(line(3, (200, 150), (350, 150), (550, 150), (700, 150)), 1, 2)
 KL4 = whole(line(4, (300, 150), (350, 250), (400, 300), (450, 400)), 2, None)
-KEPT_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+KEPT_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
               "elements": {"by_snapshot": {"0": [LA, LB, KL3, KL4]}, "next_id": 5}}
 KEPT_TEXT = text_of(file_of(KEPT_STATE))
 write(FX + "/kept_links.json", KEPT_TEXT)
 # stale_links.json: a version 2 file changed by hand: its line says it is on a text and on a box that is not there. Both ends lie on box 1
-STALE = file_of({"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+STALE = file_of({"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
                  "elements": {"by_snapshot": {"0": [LA, text(2, 120, 300, "hello"), whole(line(3, (120, 120), (150, 140), (180, 160), (210, 180)), 2, 9)]}, "next_id": 4}})
 write(FX + "/stale_links.json", text_of(as_plus2(STALE)))
 for n in ("linked.json", "stale_links.json", "kept_links.json"): H[n] = sha(FX + "/" + n)
@@ -3461,7 +3470,7 @@ for n in ("linked.json", "stale_links.json", "kept_links.json"): H[n] = sha(FX +
 # ---------------------------------------------------------------- Diagram
 GADD = f'Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}\nDiagram.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}'
 L3_DOWN = whole(line(3, (300, 210), (402, 210), (504, 150), (606, 150)), 1, 2)   # 09-Dec: D12 after box 1 moved down 60
-NEW3 = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+NEW3 = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
         "elements": {"by_snapshot": {"0": [LA, LB, D12]}, "next_id": 4}}
 script("diagram_links", f"""
 # Diagram, +2: a line that follows its box changes in the same step as the box, so one undo takes both back
@@ -3718,7 +3727,7 @@ Gui.get_full_vsj
 PT3 = whole(line(3, (300, 150), (400, 150), (500, 150), (600, 150), label="calls"), 1, 2, file="src/api.ts")
 PT4 = whole(line(4, (300, 400), (400, 400), (500, 400), (600, 400)), file="~/dev/app/README.md")
 PT5 = whole(line(5, (300, 500), (400, 500), (500, 500), (600, 500)))
-POINTED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "auth flow/v2", "1": "notes"}, "current": 0, "counter": 2},
+POINTED_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "auth flow/v2", "1": "notes"}, "current": 0, "counter": 2, "files": {}},
                  "elements": {"by_snapshot": {"0": [LA, LB, PT3, PT4, PT5], "1": [LA, PT4]}, "next_id": 6}}
 POINTED_TEXT = text_of(file_of(POINTED_STATE))
 write(FX + "/pointed.json", POINTED_TEXT)
@@ -4248,7 +4257,7 @@ Format.decode {{"file": {c({"format": "diagrammer", "version": 1, "snapshots": [
 """)
 
 # ---------------------------------------------------------------- Diagram: properties are steps; export is none
-PNEW = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+PNEW = {"page": PAGE, "palette": START_PALETTE, "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
         "elements": {"by_snapshot": {"0": [LA, LB, whole(LSD, 1, 2, file="src/api.ts")]}, "next_id": 4}}
 def gset(ids, prop, value): return f'Diagram.set_prop {{"ids": {c(ids)}, "prop": "{prop}", "value": {c(value)}}}'
 script("diagram_props", f"""
@@ -4469,7 +4478,7 @@ Vsj.is_event_allowed {{"event_name": "can_remove_color"}}
 > false
 Vsj.get_full_vsj
 > {{"file": {{"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}},
 > "palette": {{"_events": ["pick_color", "add_color", "change_color", "remove_color"]}}}}
 
 Vsj.show_canvas {{"w": 1600, "h": 900, "elements": {c([LA, PT4])}, "selected": []}}
@@ -4669,7 +4678,7 @@ Gui.pointed_file {{"id": 5}}
 # (the nearest-border rule is in the scripts of +2 above, where the old rule was)
 # ---------------------------------------------------------------- a line made straight (weston: Shift+S)
 DRESSED3 = dict(line(3, (300, 150), (360, 90), (440, 210), (600, 150), color="#11223380", width=2, kickback=True, dashed=True, label="calls", label_off=P(0, -30)))
-def st_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+def st_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
                            "elements": {"by_snapshot": {"0": els}, "next_id": 7}}
 ST3 = whole(DRESSED3, 1, 2, file="src/main.ts")                                    # bent, with everything a line can have, on both boxes
 ST4 = whole(line(4, (10, 500), (90, 400), (20, 650), (110, 550)))                  # free, and its thirds are no whole numbers
@@ -5457,7 +5466,7 @@ DT5b = text(5, 160, 126, "API", color=INK)
 DB16 = box(16, 100, 100, 200, 100, color=INK)                                # the same rect as box 2, added after it
 DL17 = whole(line(17, (304, 120), (360, 130), (360, 170), (304, 180), color=INK), 16, 16)
 DESC_STATE = {"page": PAGE, "palette": [INK, "#ffffff", "#2f7cf6"],
-              "snapshots": {"order": [0, 1], "names": {"0": "overview", "1": "the detail"}, "current": 0, "counter": 2},
+              "snapshots": {"order": [0, 1], "names": {"0": "overview", "1": "the detail"}, "current": 0, "counter": 2, "files": {}},
               "elements": {"by_snapshot": {"0": [DB1, DB2, DB3, DT4, DT5, DT6, DT7, DB8, DT9, DL10, DL11, DL12, DL13, DS14], "1": [DB2b, DT5b, DB16, DL17]}, "next_id": 18}}
 DESC_TEXT = text_of(file_of(DESC_STATE))
 write(FX + "/described.json", DESC_TEXT)
@@ -6170,7 +6179,7 @@ Shapes.from_oklch {{"color": {{"l": 0.5, "c": 0.1, "h": 10}}}}
 
 # ---------------------------------------------------------------- Doc.move_label, rename_snapshot
 LBL3 = whole(dict(LL, label="calls"), 1, 2)
-def lb_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1},
+def lb_state(els): return {"page": PAGE, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}},
                            "elements": {"by_snapshot": {"0": els}, "next_id": 5}}
 LBL4 = whole(line(4, (100, 400), (200, 400), (300, 400), (400, 400)))
 def dlab(id, x, y): return f'Doc.move_label {{"id": {id}, "off": {c(P(x, y))}}}'
@@ -6740,7 +6749,7 @@ Llm.delete_snapshot {{"id": 1}}
 
 script("vsj_plus5", f"""
 # Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip),
-# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot")
+# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot"). +6: the strip's list has set_snapshot_file and open_snapshot_file after them (vsj_plus6)
 
 Vsj.is_event_allowed {{"event_name": "set_prop"}}
 > true
@@ -6758,8 +6767,667 @@ Vsj.is_event_allowed {{"event_name": "step_width"}}
 Vsj.is_event_allowed {{"event_name": "paste"}}
 > false
 Vsj.get_full_vsj
-> {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"]}},
-> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}}}}
+> {{"snapshots": {{"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]}},
+> "canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}}}
+""")
+
+
+# ================================================================ +6: a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)")
+SFB = box(1, 100, 100, 200, 100)
+SF_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
+            "snapshots": {"order": [0, 1, 2], "names": {"0": "overview", "1": "the detail", "2": "notes"}, "current": 0, "counter": 3,
+                          "files": {"0": "docs/overview.md", "2": "~/notes/to do.md"}},
+            "elements": {"by_snapshot": {"0": [SFB], "1": [SFB], "2": []}, "next_id": 2}}
+SF_TEXT = text_of(file_of(SF_STATE))
+write(FX + "/snapshot_files.json", SF_TEXT)
+# changed by hand: what is no path is read as no file (a number, a blank string, null, a list); the one good path is kept. Still a diagram
+SF_ODD = file_of(dict(SF_STATE, snapshots=dict(SF_STATE["snapshots"], order=[0, 1, 2, 3], names=dict(SF_STATE["snapshots"]["names"], **{"3": "more"}), counter=4, files={"1": "src/detail.ts"}),
+                      elements={"by_snapshot": {"0": [SFB], "1": [SFB], "2": [], "3": []}, "next_id": 2}))
+SF_ODD = json.loads(json.dumps(SF_ODD))
+def with_file(snap, value): return {"id": snap["id"], "name": snap["name"], "file": value, "elements": snap["elements"]}
+SF_ODD["snapshots"][0] = with_file(SF_ODD["snapshots"][0], 7)
+SF_ODD["snapshots"][2] = with_file(SF_ODD["snapshots"][2], " \t")
+SF_ODD["snapshots"][3] = with_file(SF_ODD["snapshots"][3], None)
+write(FX + "/snapshot_files_odd.json", text_of(SF_ODD))
+SF_ODD_STATE = {"page": PAGE, "palette": ["#000000", "#ffffff"],
+                "snapshots": {"order": [0, 1, 2, 3], "names": {"0": "overview", "1": "the detail", "2": "notes", "3": "more"}, "current": 0, "counter": 4, "files": {"1": "src/detail.ts"}},
+                "elements": {"by_snapshot": {"0": [SFB], "1": [SFB], "2": [], "3": []}, "next_id": 2}}
+for n in ("snapshot_files.json", "snapshot_files_odd.json"): H[n] = sha(FX + "/" + n)
+def snaps(*rows): return "> " + c([{"id": i, "name": n, "file": f} for i, n, f in rows])
+def dsf(id, file): return "Doc.set_snapshot_file " + c({"id": id, "file": file})
+def gsf(id, file): return "Diagram.set_snapshot_file " + c({"id": id, "file": file})
+def usf(id, path): return "Gui.set_snapshot_file " + c({"id": id, "path": path})
+SF_ROW = {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {"4": "docs/after.md"}}
+def sf_row(files): return c(state_of(dict(SF_ROW, files=files), {"by_snapshot": {"1": [], "4": []}, "next_id": 1}))
+NO_FILES = c(state_of({k: v for k, v in SF_ROW.items() if k != "files"}, {"by_snapshot": {"1": [], "4": []}, "next_id": 1}))
+
+# ---------------------------------------------------------------- Doc.set_snapshot_file
+script("doc_snapshot_file", f"""
+# Doc.set_snapshot_file (+6): a snapshot points at a file, as a line does. The row holds it (files); snapshots() tells it, null for none.
+
+# a new diagram: its snapshot points at no file
+Doc.snapshots
+{snaps((0, "snapshot_0", None))}
+Doc.get_state
+> {{"snapshots": {{"order": [0], "files": {{}}}}}}
+
+# set: kept as given; it is part of the document
+{dsf(0, "docs/overview.md")}
+Doc.snapshots
+{snaps((0, "snapshot_0", "docs/overview.md"))}
+Doc.get_state
+> {{"snapshots": {{"order": [0], "names": {{"0": "snapshot_0"}}, "current": 0, "counter": 1, "files": {{"0": "docs/overview.md"}}}}}}
+
+# a new snapshot copies the elements of the current one, not its file: the file is a snapshot's own, as its name is
+Doc.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Doc.new_snapshot
+Doc.snapshots
+{snaps((0, "snapshot_0", "docs/overview.md"), (1, "snapshot_1", None))}
+Doc.elements
+> [{{"id": 1, "type": "box"}}]
+
+# any snapshot, not only the current one, and the current one stays. The path as given (Gui takes the space off)
+{dsf(0, " ~/notes/to do.md ")}
+Doc.current_snapshot
+> 1
+Doc.snapshots
+{snaps((0, "snapshot_0", " ~/notes/to do.md "), (1, "snapshot_1", None))}
+# two snapshots may point at one file
+{dsf(0, "/abs/api.ts")}
+{dsf(1, "/abs/api.ts")}
+Doc.snapshots
+{snaps((0, "snapshot_0", "/abs/api.ts"), (1, "snapshot_1", "/abs/api.ts"))}
+# null: it points at none; and again, of one that points at none already
+{dsf(1, None)}
+{dsf(1, None)}
+Doc.snapshots
+{snaps((0, "snapshot_0", "/abs/api.ts"), (1, "snapshot_1", None))}
+# nothing else of the snapshot changed: its name, its elements, its place
+Doc.elements_of {{"snapshot": 0}}
+> [{{"id": 1, "type": "box"}}]
+# a rename keeps the file
+Doc.rename_snapshot {{"id": 0, "name": "overview"}}
+Doc.snapshots
+{snaps((0, "overview", "/abs/api.ts"), (1, "snapshot_1", None))}
+
+# refused, and nothing changes: no such snapshot; an empty path; only whitespace; what is no string
+{dsf(7, "a.md")}
+! *
+{dsf(0, "")}
+! *
+{dsf(0, " \t\n")}
+! *
+{dsf(0, 5)}
+! *
+{dsf(0, ["a.md"])}
+! *
+Doc.snapshots
+{snaps((0, "overview", "/abs/api.ts"), (1, "snapshot_1", None))}
+
+# a deleted snapshot's file goes with it; the one that is left keeps its own
+{dsf(1, "b.md")}
+Doc.delete_snapshot {{"id": 0}}
+Doc.snapshots
+{snaps((1, "snapshot_1", "b.md"))}
+# a new diagram: no snapshot points at a file
+Doc.reset
+Doc.snapshots
+{snaps((0, "snapshot_0", None))}
+""")
+
+script("doc_set_state_files", f"""
+# Doc.set_state, +6: the row's files, checked. files has the file of each snapshot that points at one, by its id.
+
+# a good row is taken as it is: one snapshot points at a file, the other at none
+Doc.set_state {{"state": {sf_row({"4": "docs/after.md"})}}}
+Doc.snapshots
+{snaps((4, "after", "docs/after.md"), (1, "before", None))}
+Doc.get_state
+> {{"snapshots": {c(SF_ROW)}}}
+# no snapshot points at a file: {{}}
+Doc.set_state {{"state": {sf_row({})}}}
+Doc.snapshots
+{snaps((4, "after", None), (1, "before", None))}
+Doc.set_state {{"state": {sf_row({"1": "~/a.md", "4": "~/a.md"})}}}
+Doc.snapshots
+{snaps((4, "after", "~/a.md"), (1, "before", "~/a.md"))}
+
+# refused: a row without files is not a whole row; files that is no object
+Doc.set_state {{"state": {NO_FILES}}}
+! *
+Doc.set_state {{"state": {sf_row(None)}}}
+! *
+Doc.set_state {{"state": {sf_row("docs/after.md")}}}
+! *
+# refused: the file of a snapshot that is not in the row
+Doc.set_state {{"state": {sf_row({"7": "a.md"})}}}
+! *
+# refused: a file that is blank, or no string
+Doc.set_state {{"state": {sf_row({"1": ""})}}}
+! *
+Doc.set_state {{"state": {sf_row({"1": "  "})}}}
+! *
+Doc.set_state {{"state": {sf_row({"1": 5})}}}
+! *
+Doc.set_state {{"state": {sf_row({"1": None})}}}
+! *
+# nothing changed when it was refused
+Doc.snapshots
+{snaps((4, "after", "~/a.md"), (1, "before", "~/a.md"))}
+""")
+
+# ---------------------------------------------------------------- Format: the "file" key of a snapshot
+script("format_snapshot_file", f"""
+# Format, +6: a snapshot that points at a file has the key "file" after its name; one that points at none has no such key.
+# So a diagram in which no snapshot points at a file is written byte for byte as before (format_encode, and every older fixture).
+
+# written: the key is there for snapshots 0 and 2, and not for 1
+Format.encode {{"state": {c(SF_STATE)}}}
+> {json.dumps(SF_TEXT)}
+# read back: the same document
+Format.problem {{"file": {c(file_of(SF_STATE))}}}
+> null
+Format.decode {{"file": {c(file_of(SF_STATE))}}}
+> {c(SF_STATE)}
+# a file from before has no such key: its state has files all the same, and it is empty
+Format.decode {{"file": {c(file_of(TWO_STATE))}}}
+> {{"snapshots": {{"order": [0, 1], "files": {{}}}}}}
+
+# a file changed by hand: what is no path (a number, a blank string, null) is read as no file, and it is still a diagram
+Format.problem {{"file": {c(SF_ODD)}}}
+> null
+Format.decode {{"file": {c(SF_ODD)}}}
+> {c(SF_ODD_STATE)}
+""")
+
+# ---------------------------------------------------------------- Diagram.set_snapshot_file: one step
+script("diagram_snapshot_file", f"""
+# Diagram.set_snapshot_file ("set snapshot file", +6): one undo step, dirty; the same again is no step; it is in the file. Run from backend/.
+
+{gsf(0, "a.md")}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/sf.json"}}
+Diagram.snapshots
+{snaps((0, "snapshot_0", None))}
+
+# one step: the snapshot points at the file; the selection stays; the diagram is dirty
+{gsf(0, "docs/overview.md")}
+Diagram.snapshots
+{snaps((0, "snapshot_0", "docs/overview.md"))}
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "set snapshot file"
+Diagram.is_dirty
+> true
+# where it points already: no step
+{gsf(0, "docs/overview.md")}
+Diagram.undo
+Diagram.snapshots
+{snaps((0, "snapshot_0", None))}
+Diagram.undo_label
+> "add box"
+Diagram.redo_label
+> "set snapshot file"
+Diagram.is_dirty
+> false
+# at none already: null is no step, and nothing to redo is lost
+{gsf(0, None)}
+Diagram.redo_label
+> "set snapshot file"
+Diagram.redo
+Diagram.snapshots
+{snaps((0, "snapshot_0", "docs/overview.md"))}
+
+# it is in the file: the key "file" after the snapshot's name
+Diagram.file_text
+> {json.dumps(text_of(file_of(dict(NEW_STATE, snapshots=dict(NEW_STATE["snapshots"], files={"0": "docs/overview.md"}), elements={"by_snapshot": {"0": [SFB]}, "next_id": 2}))))}
+
+# a new snapshot points at none; a snapshot that is not shown is given a file, and the one shown and the selection stay
+Diagram.new_snapshot
+Diagram.select {{"ids": [1], "mode": "set"}}
+Diagram.snapshots
+{snaps((0, "snapshot_0", "docs/overview.md"), (1, "snapshot_1", None))}
+{gsf(0, "~/notes/to do.md")}
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.snapshots
+{snaps((0, "snapshot_0", "~/notes/to do.md"), (1, "snapshot_1", None))}
+
+# a deleted snapshot comes back with its file; the delete is made again (what the delete left is a whole document: no file of a snapshot that is gone)
+Diagram.delete_snapshot {{"id": 0}}
+Diagram.snapshots
+{snaps((1, "snapshot_1", None))}
+Diagram.undo
+Diagram.snapshots
+{snaps((0, "snapshot_0", "~/notes/to do.md"), (1, "snapshot_1", None))}
+Diagram.redo
+Diagram.snapshots
+{snaps((1, "snapshot_1", None))}
+Diagram.undo
+
+# null takes it away: one step
+{gsf(0, None)}
+Diagram.snapshots
+{snaps((0, "snapshot_0", None), (1, "snapshot_1", None))}
+Diagram.undo_label
+> "set snapshot file"
+Diagram.undo
+Diagram.snapshots
+{snaps((0, "snapshot_0", "~/notes/to do.md"), (1, "snapshot_1", None))}
+
+# refused, and nothing recorded: no such snapshot; a blank path
+{gsf(9, "a.md")}
+! *
+{gsf(0, "  ")}
+! *
+Diagram.undo_label
+> "set snapshot file"
+Diagram.redo_label
+> "set snapshot file"
+
+# --- a file whose snapshots point at files opens with them, and is written back byte for byte
+Diagram.load_diagram {fx("snapshot_files.json")}
+Diagram.snapshots
+{snaps((0, "overview", "docs/overview.md"), (1, "the detail", None), (2, "notes", "~/notes/to do.md"))}
+Diagram.is_dirty
+> false
+Diagram.can_undo
+> false
+Diagram.file_text
+> {json.dumps(SF_TEXT)}
+# a file changed by hand: what is no path is no file; written back, those keys are gone
+Diagram.fixture_problem {fx("snapshot_files_odd.json")}
+> null
+Diagram.load_diagram {fx("snapshot_files_odd.json")}
+Diagram.snapshots
+{snaps((0, "overview", None), (1, "the detail", "src/detail.ts"), (2, "notes", None), (3, "more", None))}
+Diagram.file_text
+> {json.dumps(text_of(file_of(SF_ODD_STATE)))}
+# files from before, of either version: no snapshot points at a file
+Diagram.load_diagram {fx("two_snapshots.json")}
+Diagram.snapshots
+{snaps((0, "snapshot_0", None), (1, "after", None))}
+Diagram.load_diagram {fx("v1_minimal.json")}
+Diagram.snapshots
+{snaps((0, "first", None), (1, "second", None))}
+""")
+
+# ---------------------------------------------------------------- Gui.set_snapshot_file, open_snapshot_file, snapshot_file
+script("gui_snapshot_file", f"""
+# Gui, +6: the file a snapshot points at. Run from backend/. Nothing here sends to external.ts: opening would start emacs,
+# so what open_snapshot_file would send is read (snapshot_file); what it is answered with is pointed_file_opened (gui_pointers).
+
+{START}
+{GB1}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0], "by_id": {{"0": {{"name": "snapshot_0", "file": null}}}}}}}}
+
+# --- set_snapshot_file: one undo step. The path is kept as typed, without the space at either end. The thumbnail's picture is as it was
+{usf(0, "  docs/overview.md ")}
+Gui.get_pending_diff
+> [{op("/history/undo_label", "set snapshot file")}, {op("/snapshots/by_id/0/file", "docs/overview.md")}]
+# where it points already: no step, nothing to patch
+{usf(0, "docs/overview.md")}
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {{"file": {{"dirty": true}}, "snapshots": {{"by_id": {{"0": {{"name": "snapshot_0", "file": "docs/overview.md"}}}}}}, "canvas": {{"selected": [1]}}}}
+# a blank path: it points at no file; again: nothing
+{usf(0, "  ")}
+Gui.get_pending_diff
+> [{op("/snapshots/by_id/0/file", None)}]
+{usf(0, "")}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"by_id": {{"0": {{"file": "docs/overview.md"}}}}}}, "history": {{"undo_label": "set snapshot file", "redo_label": "set snapshot file"}}}}
+
+# a snapshot that is not shown: it is given the file, and the one shown stays. The new snapshot points at none
+Gui.new_snapshot
+{usf(0, "~/notes/to do.md")}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"file": "~/notes/to do.md"}}, "1": {{"name": "snapshot_1", "file": null}}}}}}, "history": {{"undo_label": "set snapshot file"}}}}
+
+# --- what open_snapshot_file sends: the file as it is stored, and the directory a path that is not absolute is taken from.
+# A diagram never saved: the diagrams' directory
+Gui.snapshot_file {{"id": 0}}
+> {{"file": "~/notes/to do.md", "base": "/tmp/diagrammer-test-dir"}}
+# a saved one: the directory of its file
+Gui.saved {{"path": "/tmp/elsewhere/d/my diagram.json", "error": null}}
+Gui.snapshot_file {{"id": 0}}
+> {{"file": "~/notes/to do.md", "base": "/tmp/elsewhere/d"}}
+Gui.saved {{"path": "here.json", "error": null}}
+Gui.snapshot_file {{"id": 0}}
+> {{"file": "~/notes/to do.md", "base": "."}}
+# a snapshot that points at no file: null, and opening it only tells so: no step, nothing else changes
+Gui.snapshot_file {{"id": 1}}
+> null
+Gui.open_snapshot_file {{"id": 1}}
+Gui.get_full_vsj
+> {{"notif": {{"text": "this snapshot points at no file", "kind": "info"}}, "history": {{"undo_label": "set snapshot file", "can_redo": false}}, "snapshots": {{"current": 1}}}}
+
+# what is no snapshot is a bug of the page
+{usf(9, "a.md")}
+! *
+Gui.open_snapshot_file {{"id": 9}}
+! *
+Gui.snapshot_file {{"id": 9}}
+! *
+
+# --- a file whose snapshots point at files opens with them; its directory is where their paths are taken from
+Gui.load_diagram {fx("snapshot_files.json")}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1, 2], "current": 0, "by_id": {{"0": {{"name": "overview", "file": "docs/overview.md"}}, "1": {{"name": "the detail", "file": null}}, "2": {{"name": "notes", "file": "~/notes/to do.md"}}}}}}, "file": {{"dirty": false}}}}
+Gui.snapshot_file {{"id": 0}}
+> {{"file": "docs/overview.md", "base": "fixtures"}}
+Gui.snapshot_file {{"id": 1}}
+> null
+# a deleted snapshot's thumbnail goes, file and all; undo brings both back
+Gui.delete_snapshot {{"id": 0}}
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [1, 2], "by_id": {{"1": {{"file": null}}, "2": {{"file": "~/notes/to do.md"}}}}}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"snapshots": {{"order": [0, 1, 2], "by_id": {{"0": {{"name": "overview", "file": "docs/overview.md"}}}}}}}}
+""")
+
+# ---------------------------------------------------------------- Vsj: a thumbnail's file, the strip's two events
+script("vsj_plus6", f"""
+# Vsj, +6: a thumbnail carries the file its snapshot points at (null: none), and the strip allows set_snapshot_file and open_snapshot_file
+
+Vsj.is_event_allowed {{"event_name": "set_snapshot_file"}}
+> true
+Vsj.is_event_allowed {{"event_name": "open_snapshot_file"}}
+> true
+# what the outside world answers with is no event of the page, and neither is a read
+Vsj.is_event_allowed {{"event_name": "pointed_file_opened"}}
+> false
+Vsj.is_event_allowed {{"event_name": "snapshot_file"}}
+> false
+
+# show_snapshots: files has the file of each snapshot that points at one; an id it lacks gets null
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}, "files": {{"1": "docs/b.md"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}}, {{"op": "replace", "path": "/snapshots/current", "value": 1}},
+> {{"op": "add", "path": "/snapshots/by_id/0", "value": {{"name": "a", "svg": "<g/>", "file": null}}}}, {{"op": "add", "path": "/snapshots/by_id/1", "value": {{"name": "b", "svg": "<path/>", "file": "docs/b.md"}}}}]
+Vsj.settle_diff
+# only a file changed: a small patch
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}, "files": {{"0": "~/a.md", "1": "docs/b.md"}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/by_id/0/file", "value": "~/a.md"}}]
+Vsj.settle_diff
+# none points at a file any more
+Vsj.show_snapshots {{"order": [0, 1], "current": 1, "names": {{"0": "a", "1": "b"}}, "svgs": {{"0": "<g/>", "1": "<path/>"}}, "files": {{}}}}
+Vsj.get_diff
+> [{{"op": "replace", "path": "/snapshots/by_id/0/file", "value": null}}, {{"op": "replace", "path": "/snapshots/by_id/1/file", "value": null}}]
+Vsj.get_full_vsj
+> {{"snapshots": {{"order": [0, 1], "current": 1, "by_id": {{"0": {{"name": "a", "svg": "<g/>", "file": null}}, "1": {{"name": "b", "svg": "<path/>", "file": null}}}},
+> "_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]}}}}
+""")
+
+# ---------------------------------------------------------------- Llm: set_snapshot_file passed up, describe says it
+script("llm_snapshot_file", f"""
+# Llm (+6): set_snapshot_file, passed up from Diagram as delete_snapshot is; describe's first line says which snapshots point at a file. Run from backend/.
+
+{L("set_snapshot_file", id=0, file="a.md")}
+! *no diagram yet*
+Llm.new_diagram
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" (current)", *]
+{L("set_snapshot_file", id=0, file="docs/overview.md")}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" file \\"docs/overview.md\\" (current)", *]
+{L("status")}
+> {{"dirty": true, "snapshot": 0}}
+# a new snapshot points at none; a file is written as JSON writes a string
+Llm.new_snapshot
+{L("set_snapshot_file", id=1, file='my "notes".md')}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\" file \\"docs/overview.md\\", 1 \\"snapshot_1\\" file \\"my \\\\\\"notes\\\\\\".md\\" (current)", *]
+# null takes it away
+{L("set_snapshot_file", id=0, file=None)}
+{L("describe")}
+> ["snapshots: 0 \\"snapshot_0\\", 1 \\"snapshot_1\\" file \\"my \\\\\\"notes\\\\\\".md\\" (current)", *]
+# refused: no such snapshot; a blank path
+{L("set_snapshot_file", id=9, file="a.md")}
+! *
+{L("set_snapshot_file", id=0, file=" ")}
+! *
+# a file whose snapshots point at files
+Llm.load_diagram {lfx("snapshot_files.json", "/home/someone/diagrams/snapshot_files.json")}
+{L("describe")}
+> ["snapshots: 0 \\"overview\\" file \\"docs/overview.md\\" (current), 1 \\"the detail\\", 2 \\"notes\\" file \\"~/notes/to do.md\\"", *, *]
+""")
+
+
+# ================================================================ +7: elements duplicated (weston, 10-Dec: "also make shift-d duplicate like the prototype"; v1's S-d)
+def dup(mod, ids, dx, dy): return f"{mod}.duplicate " + c({"ids": ids, "dx": dx, "dy": dy})
+DUP_SETUP = lambda m: "\n".join([
+    f'{m}.add_box {{"rect": {c(R(100, 100, 200, 100))}, "color": "#000000"}}',
+    f'{m}.add_box {{"rect": {c(R(600, 100, 200, 100))}, "color": "#000000"}}',
+    f'{m}.add_line {{"p0": {c(P(300, 150))}, "p3": {c(P(600, 150))}, "color": "#000000"}}'])
+DUL = dict(D12, label="calls", file="src/api.ts")          # the line between the two boxes, with a label and a file
+DUB2 = dict(LB, fill="tint", dashed=True)
+DUT = text(4, 120, 300, "hello")
+DUS = brush(5, [[800, 400], [820, 410], [840, 400]])
+DU6 = box(6, 100, 400, 200, 100)
+DU7 = dict(box(7, 650, 400, 200, 100), fill="tint", dashed=True)
+DU8, DU9 = box(8, 100, 600, 200, 100), dict(box(9, 600, 600, 200, 100), fill="tint", dashed=True)
+DU10 = dict(whole(line(10, (300, 650), (402, 650), (504, 650), (606, 650)), 8, 9), label="calls", file="src/api.ts")
+DU11 = dict(whole(line(11, (300, 50), (402, 50), (504, 50), (606, 50))), label="calls", file="src/api.ts")
+script("doc_duplicate", f"""
+# Doc.duplicate (+7; v1's S-d): a copy of each element named, shifted, with a new id, on top. A copied line is on the copies of its boxes.
+
+{DUP_SETUP("Doc")}
+Doc.set_prop {{"ids": [3], "prop": "label", "value": "calls"}}
+Doc.set_prop {{"ids": [3], "prop": "file", "value": "src/api.ts"}}
+Doc.set_prop {{"ids": [2], "prop": "fill", "value": "tint"}}
+Doc.set_prop {{"ids": [2], "prop": "dashed", "value": true}}
+Doc.add_text {{"at": {c(P(120, 300))}, "text": "hello", "color": "#000000"}}
+Doc.add_brush {{"points": [[800, 400], [820, 410], [840, 400]], "color": "#000000"}}
+Doc.elements
+> [{c(LA)}, {c(DUB2)}, {c(DUL)}, {c(DUT)}, {c(DUS)}]
+
+# one box: its copy has the next id, is shifted, and goes after everything that is there; the originals are as they were
+{dup("Doc", [1], 0, 300)}
+Doc.last_added
+> [6]
+Doc.elements
+> [{c(LA)}, {c(DUB2)}, {c(DUL)}, {c(DUT)}, {c(DUS)}, {c(DU6)}]
+# a copy is its original in everything but its id and its place
+{dup("Doc", [2], 50, 300)}
+Doc.elements
+> [*, *, *, *, *, *, {c(DU7)}]
+
+# two boxes and the line between them: the copies in the order the originals were added, not the order named.
+# The copied line is on the copies of its boxes, shifted as a whole, with its label and its file
+{dup("Doc", [3, 2, 1], 0, 500)}
+Doc.last_added
+> [8, 9, 10]
+Doc.elements
+> [*, *, {c(DUL)}, *, *, *, *, {c(DU8)}, {c(DU9)}, {c(DU10)}]
+
+# the line without its boxes: its ends are looked up where the copy lands. Far from every box: both free
+{dup("Doc", [3], 0, -100)}
+Doc.elements
+> [..., {c(DU11)}]
+# and in place: both ends are within reach of the boxes the original is on, and are on them
+{dup("Doc", [3], 0, 0)}
+Doc.last_added
+> [12]
+Doc.elements
+> [..., {{"id": 12, "type": "line", "from_box": 1, "to_box": 2, "label": "calls", "file": "src/api.ts"}}]
+
+# the lines are linked again: a free end that the copy of a box lands on is on that copy, where it is
+Doc.add_line {{"p0": {c(P(1000, 300))}, "p3": {c(P(1300, 300))}, "color": "#000000"}}
+Doc.elements
+> [..., {{"id": 13, "from_box": null, "to_box": null}}]
+{dup("Doc", [2], 400, 180)}
+Doc.elements
+> [..., {{"id": 13, "p0": {c(P(1000, 300))}, "p3": {c(P(1300, 300))}, "from_box": 14, "to_box": null}}, {c(dict(box(14, 1000, 280, 200, 100), fill="tint", dashed=True))}]
+
+# a text and a brush stroke; an id named twice is copied once; coordinates are kept to one decimal
+{dup("Doc", [5, 4], 10, 20)}
+Doc.elements
+> [..., {c(text(15, 130, 320, "hello"))}, {c(brush(16, [[810, 420], [830, 430], [850, 420]]))}]
+{dup("Doc", [4, 4], 0.26, 0.04)}
+Doc.last_added
+> [17]
+Doc.elements
+> [..., {c(text(17, 120.3, 300, "hello"))}]
+
+# refused, and nothing is added: no id; an element that is not there; a shift that is no number
+{dup("Doc", [], 0, 0)}
+! *
+{dup("Doc", [1, 99], 0, 0)}
+! *
+{dup("Doc", [1], None, 0)}
+! *
+{dup("Doc", [1], 0, "far")}
+! *
+Doc.last_added
+> [17]
+# and no id was used up
+{dup("Doc", [1], 0, 0)}
+Doc.last_added
+> [18]
+
+# only the current snapshot gets the copy
+Doc.new_snapshot
+{dup("Doc", [4], 0, 40)}
+Doc.last_added
+> [19]
+Doc.elements
+> [..., {c(text(19, 120, 340, "hello"))}]
+Doc.elements_of {{"snapshot": 0}}
+> [..., {{"id": 18, "type": "box"}}]
+""")
+
+script("diagram_duplicate", f"""
+# Diagram.duplicate ("duplicate <n> elements", +7): one undo step; the copies alone are selected. Run from backend/.
+
+{dup("Diagram", [1], 0, 0)}
+! *no diagram yet*
+
+Diagram.new_diagram
+{DUP_SETUP("Diagram")}
+Diagram.mark_saved {{"path": "/tmp/diagrammer-test-dir/dup.json"}}
+Diagram.selected
+> [3]
+
+# two boxes and their line: one step; the copies are selected; dirty
+{dup("Diagram", [1, 2, 3], 0, 300)}
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(D12)}, {c(box(4, 100, 400, 200, 100))}, {c(box(5, 600, 400, 200, 100))}, {c(whole(line(6, (300, 450), (402, 450), (504, 450), (606, 450)), 4, 5))}]
+Diagram.selected
+> [4, 5, 6]
+Diagram.undo_label
+> "duplicate 3 elements"
+Diagram.is_dirty
+> true
+# one undo takes every copy away and puts the selection back
+Diagram.undo
+Diagram.elements
+> [{c(LA)}, {c(LB)}, {c(D12)}]
+Diagram.selected
+> [3]
+Diagram.is_dirty
+> false
+Diagram.redo_label
+> "duplicate 3 elements"
+Diagram.redo
+Diagram.selected
+> [4, 5, 6]
+
+# one element; an id named twice is one copy
+{dup("Diagram", [4], 20, 20)}
+Diagram.undo_label
+> "duplicate 1 element"
+Diagram.selected
+> [7]
+{dup("Diagram", [1, 1], 0, 0)}
+Diagram.undo_label
+> "duplicate 1 element"
+Diagram.selected
+> [8]
+
+# refused, and nothing recorded
+{dup("Diagram", [], 0, 0)}
+! *
+{dup("Diagram", [99], 0, 0)}
+! *
+Diagram.selected
+> [8]
+Diagram.elements
+> [*, *, *, *, *, *, *, *]
+""")
+
+script("gui_duplicate", f"""
+# Gui.duplicate_selection (+7; weston: "also make shift-d duplicate like the prototype"): the end of a grab of ghost copies (S-d).
+# One undo step; the copies alone are selected; nothing selected: nothing. Run from backend/.
+
+{START}
+{GB1}
+{GLB}
+Gui.take_tool {{"tool": "line"}}
+{GLINE}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3], "selected": [3]}}, "tools": {{"tool": "move"}}}}
+
+# the line alone, taken 300 down: its copy is selected, its ends free; the tool stays
+Gui.duplicate_selection {{"dx": 0, "dy": 300}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4], "elements": {{"3": {c(D12)}, "4": {c(whole(line(4, (300, 450), (402, 450), (504, 450), (606, 450))))}}}, "selected": [4]}},
+> "history": {{"undo_label": "duplicate 1 element"}}, "tools": {{"tool": "move"}}, "file": {{"dirty": true}}}}
+
+# the boxes and their line: the copied line is on the copied boxes
+Gui.select {{"ids": [1, 2, 3], "mode": "set"}}
+Gui.duplicate_selection {{"dx": 0, "dy": 500}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5, 6, 7], "elements": {{"5": {c(box(5, 100, 600, 200, 100))}, "6": {c(box(6, 600, 600, 200, 100))}, "7": {{"from_box": 5, "to_box": 6}}}}, "selected": [5, 6, 7]}},
+> "history": {{"undo_label": "duplicate 3 elements"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4], "selected": [1, 2, 3]}}, "history": {{"undo_label": "select", "redo_label": "duplicate 3 elements"}}}}
+
+# confirmed where it began: the copy lies on its original, selected
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.duplicate_selection {{"dx": 0, "dy": 0}}
+Gui.get_full_vsj
+> {{"canvas": {{"order": [1, 2, 3, 4, 5], "elements": {{"1": {c(LA)}, "5": {c(box(5, 100, 100, 200, 100))}}}, "selected": [5]}}}}
+
+# nothing selected: nothing changes, no step
+Gui.select {{"ids": [], "mode": "set"}}
+Gui.get_pending_diff
+Gui.duplicate_selection {{"dx": 10, "dy": 10}}
+Gui.get_pending_diff
+> []
+# a bug of the page: a shift that is no number
+Gui.select {{"ids": [1], "mode": "set"}}
+Gui.duplicate_selection {{"dx": null, "dy": 0}}
+! *
+""")
+
+script("vsj_plus7", f"""
+# Vsj, +7: duplicate_selection is an event of the canvas (S-d). What else was +1's (the clipboard) is not
+
+Vsj.is_event_allowed {{"event_name": "duplicate_selection"}}
+> true
+Vsj.is_event_allowed {{"event_name": "copy_selection"}}
+> false
+Vsj.is_event_allowed {{"event_name": "paste"}}
+> false
+Vsj.is_event_allowed {{"event_name": "nudge"}}
+> false
+Vsj.get_full_vsj
+> {{"canvas": {{"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}}}
 """)
 
 

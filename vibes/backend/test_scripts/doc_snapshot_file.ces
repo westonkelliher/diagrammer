@@ -1,0 +1,70 @@
+# Doc.set_snapshot_file (+6): a snapshot points at a file, as a line does. The row holds it (files); snapshots() tells it, null for none.
+
+# a new diagram: its snapshot points at no file
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}]
+Doc.get_state
+> {"snapshots": {"order": [0], "files": {}}}
+
+# set: kept as given; it is part of the document
+Doc.set_snapshot_file {"id": 0, "file": "docs/overview.md"}
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "docs/overview.md"}]
+Doc.get_state
+> {"snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {"0": "docs/overview.md"}}}
+
+# a new snapshot copies the elements of the current one, not its file: the file is a snapshot's own, as its name is
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.new_snapshot
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "docs/overview.md"}, {"id": 1, "name": "snapshot_1", "file": null}]
+Doc.elements
+> [{"id": 1, "type": "box"}]
+
+# any snapshot, not only the current one, and the current one stays. The path as given (Gui takes the space off)
+Doc.set_snapshot_file {"id": 0, "file": " ~/notes/to do.md "}
+Doc.current_snapshot
+> 1
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": " ~/notes/to do.md "}, {"id": 1, "name": "snapshot_1", "file": null}]
+# two snapshots may point at one file
+Doc.set_snapshot_file {"id": 0, "file": "/abs/api.ts"}
+Doc.set_snapshot_file {"id": 1, "file": "/abs/api.ts"}
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "/abs/api.ts"}, {"id": 1, "name": "snapshot_1", "file": "/abs/api.ts"}]
+# null: it points at none; and again, of one that points at none already
+Doc.set_snapshot_file {"id": 1, "file": null}
+Doc.set_snapshot_file {"id": 1, "file": null}
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "/abs/api.ts"}, {"id": 1, "name": "snapshot_1", "file": null}]
+# nothing else of the snapshot changed: its name, its elements, its place
+Doc.elements_of {"snapshot": 0}
+> [{"id": 1, "type": "box"}]
+# a rename keeps the file
+Doc.rename_snapshot {"id": 0, "name": "overview"}
+Doc.snapshots
+> [{"id": 0, "name": "overview", "file": "/abs/api.ts"}, {"id": 1, "name": "snapshot_1", "file": null}]
+
+# refused, and nothing changes: no such snapshot; an empty path; only whitespace; what is no string
+Doc.set_snapshot_file {"id": 7, "file": "a.md"}
+! *
+Doc.set_snapshot_file {"id": 0, "file": ""}
+! *
+Doc.set_snapshot_file {"id": 0, "file": " \t\n"}
+! *
+Doc.set_snapshot_file {"id": 0, "file": 5}
+! *
+Doc.set_snapshot_file {"id": 0, "file": ["a.md"]}
+! *
+Doc.snapshots
+> [{"id": 0, "name": "overview", "file": "/abs/api.ts"}, {"id": 1, "name": "snapshot_1", "file": null}]
+
+# a deleted snapshot's file goes with it; the one that is left keeps its own
+Doc.set_snapshot_file {"id": 1, "file": "b.md"}
+Doc.delete_snapshot {"id": 0}
+Doc.snapshots
+> [{"id": 1, "name": "snapshot_1", "file": "b.md"}]
+# a new diagram: no snapshot points at a file
+Doc.reset
+Doc.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}]

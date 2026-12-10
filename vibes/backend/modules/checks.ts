@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // The shape checks of the document's data, shared by the modules that take it: Doc (set_state
 // checks everything before it changes anything), Format (a file it calls a diagram must be one Doc
 // takes), Shapes, Render and Vsj (a whole element). Not a module. Everything is pure: a *_problem
@@ -165,7 +165,7 @@ export function all_problem(all: unknown): string | null {
 
 // why <row> is not a row of snapshots (DocState.snapshots); null when it is
 export function row_problem(row: unknown): string | null {
-    if (!isObj(row)) return "snapshots must be { order, names, current, counter }"
+    if (!isObj(row)) return "snapshots must be { order, names, current, counter, files }"
     if (!Array.isArray(row.order)) return "order must be a list of snapshot ids"
     if (row.order.length === 0) return "no snapshots"
     if (!isCount(row.counter)) return "the snapshot counter must be a whole number"
@@ -184,6 +184,12 @@ export function row_problem(row: unknown): string | null {
         if (!seen.includes(Number(key)) || !isIdKey(key)) return `a name for ${JSON.stringify(key)}, which is not a snapshot of the row`
     }
     if (!seen.includes(row.current)) return `the current snapshot (${JSON.stringify(row.current)}) is not in the row`
+    // the file each snapshot points at (+6): a whole row has files, {} when none points at one
+    if (!isObj(row.files)) return "files must be an object of paths by snapshot id"
+    for (const key of Object.keys(row.files)) {
+        if (!isIdKey(key) || !seen.includes(Number(key))) return `a file for ${JSON.stringify(key)}, which is not a snapshot of the row`
+        if (!isStr(row.files[key]) || row.files[key].trim() === "") return `snapshot ${key} points at a file that is no path (blank, or not a string)`
+    }
     return null
 }
 
@@ -230,11 +236,15 @@ export function canon_all(all: All): All {
     return { by_snapshot, next_id: all.next_id }
 }
 
-// a copy of <row> holding exactly its four members; <row> must have no row_problem
+// a copy of <row> holding exactly its five members, names and files in the row's order; <row> must have no row_problem
 export function canon_row(row: Row): Row {
     const names: Record<number, string> = {}
     for (const id of row.order) names[id] = row.names[id]
-    return { order: [...row.order], names, current: row.current, counter: row.counter }
+    const files: Record<number, string> = {}
+    for (const id of row.order) {
+        if (Object.hasOwn(row.files, String(id))) files[id] = row.files[id]
+    }
+    return { order: [...row.order], names, current: row.current, counter: row.counter, files }
 }
 
 // a copy of <state> in canonical form; <state> must have no state_problem

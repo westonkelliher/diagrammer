@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Llm Implementation //// (spec: specs/llm.ts)
 // An LLM's verbs on a diagram: read it as boxes and arrows (describe), change it by naming boxes more
 // than coordinates (add_box, add_text, connect), and the file it works on. One child, Diagram: what it
@@ -9,6 +9,8 @@
 // A verb of its own checks all it can refuse before it changes anything, and its err says what to do
 // next. Its own state: the hash of the diagram's file.
 // The protos it exposes from Diagram are written by `ceb --gen`.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
+// lines rn)"): set_snapshot_file is exposed, and describe's first line says which snapshots point at a file.
 import * as crypto from "node:crypto"
 import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isNum, isPoint } from "./_util.ts"
 import { TEXT_SIZE } from "./checks.ts"
@@ -170,6 +172,7 @@ interface _interface {
     select_snapshot(...args: Parameters<typeof _exposed_Diagram.select_snapshot>): ReturnType<typeof _exposed_Diagram.select_snapshot>;
     delete_snapshot(...args: Parameters<typeof _exposed_Diagram.delete_snapshot>): ReturnType<typeof _exposed_Diagram.delete_snapshot>;
     can_delete_snapshot(...args: Parameters<typeof _exposed_Diagram.can_delete_snapshot>): ReturnType<typeof _exposed_Diagram.can_delete_snapshot>;
+    set_snapshot_file(...args: Parameters<typeof _exposed_Diagram.set_snapshot_file>): ReturnType<typeof _exposed_Diagram.set_snapshot_file>;
     last_added(...args: Parameters<typeof _exposed_Diagram.last_added>): ReturnType<typeof _exposed_Diagram.last_added>;
     elements(...args: Parameters<typeof _exposed_Diagram.elements>): ReturnType<typeof _exposed_Diagram.elements>;
     can_connect(...args: Parameters<typeof _exposed_Diagram.can_connect>): ReturnType<typeof _exposed_Diagram.can_connect>;
@@ -192,6 +195,7 @@ export const _muts = [
     "new_snapshot",
     "select_snapshot",
     "delete_snapshot",
+    "set_snapshot_file",
     // <<< @expose
 ];
 
@@ -308,7 +312,9 @@ export const _module: _interface = {
         for (const snapshot of val(snapshots)) {
             let shown = ""
             if (snapshot.id === val(current)) shown = " (current)"
-            row.push(`${snapshot.id} ${str(snapshot.name)}${shown}`)
+            let file = ""
+            if (snapshot.file !== null) file = ` file ${str(snapshot.file)}`
+            row.push(`${snapshot.id} ${str(snapshot.name)}${file}${shown}`)
         }
         lines.push(`snapshots: ${row.join(", ")}`)
         lines.push(`page ${num(val(page).w)}x${num(val(page).h)}; palette ${val(palette).join(" ")}`)
@@ -349,7 +355,7 @@ export const _module: _interface = {
         return ok(lines)
     },
     /* .returns: the snapshot shown, as lines of text: what an LLM reads to know the diagram and the ids its verbs take. The lines, in this order: the snapshots; the page and the palette; the boxes; the arrows; the texts that belong to no box; the brush strokes (the details below, 1 to 6) */
-    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, " (current)" after the one shown */
+    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, each with ` file <file>` after its name when it points at one, then " (current)" after the one shown (`snapshots: 0 "overview" file "docs/overview.md" (current), 1 "the detail"`) */
     /* .details: 2. `page <w>x<h>; palette <color> <color>`: the page's size and the palette's colors in order */
     /* .details: 3. a line per box, in the order added: `box <id> <x>,<y> <w>x<h> <color>`, then " fill tint" or " fill solid" (not for none), " dashed" when it is, " in box <id>" when it is inside another box, then ": " and its texts, `text <id> <text>` each, joined by ", ", or "no text" */
     /* .details: 4. a line per line, in the order added: `arrow <id> <color>`, then " dashed" and " kickback" when it is, then `: <from> -> <to>`, then ` label <label>` when it has one and ` file <file>` when it points at one. An end on a box is `box <id>`, with the box's title after it when the box has a text (` <text>`: the first of its texts); a free end is `free end at <x>,<y>` */
@@ -498,6 +504,7 @@ export const _module: _interface = {
     select_snapshot: (...args: Parameters<typeof _exposed_Diagram.select_snapshot>) => _exposed_Diagram.select_snapshot(...args),
     delete_snapshot: (...args: Parameters<typeof _exposed_Diagram.delete_snapshot>) => _exposed_Diagram.delete_snapshot(...args),
     can_delete_snapshot: (...args: Parameters<typeof _exposed_Diagram.can_delete_snapshot>) => _exposed_Diagram.can_delete_snapshot(...args),
+    set_snapshot_file: (...args: Parameters<typeof _exposed_Diagram.set_snapshot_file>) => _exposed_Diagram.set_snapshot_file(...args),
     last_added: (...args: Parameters<typeof _exposed_Diagram.last_added>) => _exposed_Diagram.last_added(...args),
     elements: (...args: Parameters<typeof _exposed_Diagram.elements>) => _exposed_Diagram.elements(...args),
     can_connect: (...args: Parameters<typeof _exposed_Diagram.can_connect>) => _exposed_Diagram.can_connect(...args),

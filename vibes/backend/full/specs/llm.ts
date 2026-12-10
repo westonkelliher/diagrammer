@@ -1,5 +1,5 @@
 // +inc4
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston
 // > [grim GUIDE.md] Many CEs often have a module specifically design to be the LLM's interface to using the CE "in production"/as an end user. Such a module can be designed in terms of "The LLM user's verbs".
 // > 09-Dec-2026 […] dont run via `ce` for web since llms dont need to access it at the same time as human; the llm cli version can run on `ce`
@@ -12,6 +12,7 @@
 //   add_box and add_text find a free place when none is given; add_box centres its text
 //   set is Diagram.set_prop, exposed as it is (no proto of its own); a line's ends and bends are Diagram.set_line_point
 //   load_element is gone (with Doc.put_copies, back under the dropped +inc1): nothing an LLM is asked to do needs an element prepared in a file
+// +inc6: set_snapshot_file is exposed, and describe's first line says which snapshots point at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): an LLM reads and sets it as it does a line's file (set_prop)
 // +inc5: delete_snapshot and can_delete_snapshot are exposed (09-Dec weston: "make sure we can delete a snapshot"): beside new_snapshot and select_snapshot, as Diagram has them. The last snapshot is not deleted (can_delete_snapshot asks)
 
 /**** Llm ****/
@@ -39,6 +40,7 @@ var file_hash: Sha256 | null = null;   // the sha256 the diagram's file had when
 /* @expose Diagram.move Diagram.resize_box Diagram.set_text Diagram.set_prop Diagram.set_line_point Diagram.remove */
 /* @expose Diagram.new_snapshot Diagram.select_snapshot */
 /* @expose Diagram.delete_snapshot Diagram.can_delete_snapshot */   // +inc5
+/* @expose Diagram.set_snapshot_file */   // +inc6
 /* @expose Diagram.last_added Diagram.elements Diagram.can_connect Diagram.prop_fits Diagram.file_text Diagram.export_svg */
 
 /*** protos ***/
@@ -67,7 +69,8 @@ interface _interface {
 
     describe(): string[];
     /* .returns: the snapshot shown, as lines of text: what an LLM reads to know the diagram and the ids its verbs take. The lines, in this order: the snapshots; the page and the palette; the boxes; the arrows; the texts that belong to no box; the brush strokes (the details below, 1 to 6) */
-    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, " (current)" after the one shown */
+    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, " (current)" after the one shown */   // -inc6
+    /* .details: 1. `snapshots: <id> <name>, <id> <name>`: every snapshot in the row's order, each with ` file <file>` after its name when it points at one, then " (current)" after the one shown (`snapshots: 0 "overview" file "docs/overview.md" (current), 1 "the detail"`) */   // +inc6
     /* .details: 2. `page <w>x<h>; palette <color> <color>`: the page's size and the palette's colors in order */
     /* .details: 3. a line per box, in the order added: `box <id> <x>,<y> <w>x<h> <color>`, then " fill tint" or " fill solid" (not for none), " dashed" when it is, " in box <id>" when it is inside another box, then ": " and its texts, `text <id> <text>` each, joined by ", ", or "no text" */
     /* .details: 4. a line per line, in the order added: `arrow <id> <color>`, then " dashed" and " kickback" when it is, then `: <from> -> <to>`, then ` label <label>` when it has one and ` file <file>` when it points at one. An end on a box is `box <id>`, with the box's title after it when the box has a text (` <text>`: the first of its texts); a free end is `free end at <x>,<y>` */

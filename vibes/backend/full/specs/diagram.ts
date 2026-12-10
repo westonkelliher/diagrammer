@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. Both surfaces (Gui, Llm) are over this one module, so a step, a load and a save mean the same to a person and to an LLM
 // note: load_diagram is weston's fixture pattern:
 // > 09-Dec-2026 you load data from a json file as if it were an argument object and the proto has the name of the file and a hash of the contents
@@ -234,5 +234,19 @@ interface _interface {
     /* .effect: Doc.delete_snapshot; recorded as "delete snapshot". When it was the one shown, its neighbour is shown (the one after it, or the one before it when it was the last) and nothing is selected; another one deleted: the snapshot shown and the selection stay */
     /* .details: one step, as any change of the document: it takes a new revision, so the diagram is dirty, and one undo brings the snapshot back with its name, its elements, its place in the row, and the snapshot shown and the selection as they were */
     /* .errors: what Doc.delete_snapshot refuses (can_delete_snapshot() is false: the last snapshot; no snapshot <id>) */
+
+    /** +inc6: a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)") **/
+
+    set_snapshot_file(id: SnapshotId, file: string | null);
+    /* .effect: Doc.set_snapshot_file; recorded as "set snapshot file". The selection and the snapshot shown stay as they were (<id> need not be the one shown). A snapshot that points there already (or at none, for null) is no step: nothing is recorded */
+    /* .details: the file a snapshot points at is part of the document (it is in the diagram's file, and in every Step): setting it takes a new revision, so the diagram is dirty, and is undone like any other step. Undoing the delete of a snapshot brings its file back with it; a new snapshot points at none (Doc.new_snapshot) */
+    /* .errors: what Doc.set_snapshot_file refuses */
+
+    /** +inc7: elements duplicated (weston, 10-Dec: "also make shift-d duplicate like the prototype"; v1's S-d) **/
+
+    duplicate(ids: ElementId[], dx: number, dy: number);
+    /* .effect: Doc.duplicate; the copies alone are selected (Doc.last_added); recorded as "duplicate 1 element" or "duplicate <n> elements", <n> the number of copies */
+    /* .details: one step, as any change of the document: one undo takes every copy away and puts the selection back on the originals */
+    /* .errors: what Doc.duplicate refuses */
 
 }

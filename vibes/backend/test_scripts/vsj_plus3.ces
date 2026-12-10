@@ -35,7 +35,7 @@ Vsj.is_event_allowed {"event_name": "can_remove_color"}
 > false
 Vsj.get_full_vsj
 > {"file": {"_events": ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"]},
-> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]},
+> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]},
 > "palette": {"_events": ["pick_color", "add_color", "change_color", "remove_color"]}}
 
 Vsj.show_canvas {"w": 1600, "h": 900, "elements": [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 4, "type": "line", "p0": {"x": 300, "y": 400}, "c1": {"x": 400, "y": 400}, "c2": {"x": 500, "y": 400}, "p3": {"x": 600, "y": 400}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "", "label_off": null, "from_box": null, "to_box": null, "file": "~/dev/app/README.md"}], "selected": []}

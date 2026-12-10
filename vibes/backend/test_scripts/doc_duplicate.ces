@@ -1,0 +1,87 @@
+# Doc.duplicate (+7; v1's S-d): a copy of each element named, shifted, with a new id, on top. A copied line is on the copies of its boxes.
+
+Doc.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_box {"rect": {"x": 600, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Doc.add_line {"p0": {"x": 300, "y": 150}, "p3": {"x": 600, "y": 150}, "color": "#000000"}
+Doc.set_prop {"ids": [3], "prop": "label", "value": "calls"}
+Doc.set_prop {"ids": [3], "prop": "file", "value": "src/api.ts"}
+Doc.set_prop {"ids": [2], "prop": "fill", "value": "tint"}
+Doc.set_prop {"ids": [2], "prop": "dashed", "value": true}
+Doc.add_text {"at": {"x": 120, "y": 300}, "text": "hello", "color": "#000000"}
+Doc.add_brush {"points": [[800, 400], [820, 410], [840, 400]], "color": "#000000"}
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "tint", "radius": 6, "dashed": true}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}, {"id": 5, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#000000", "width": 6}]
+
+# one box: its copy has the next id, is shifted, and goes after everything that is there; the originals are as they were
+Doc.duplicate {"ids": [1], "dx": 0, "dy": 300}
+Doc.last_added
+> [6]
+Doc.elements
+> [{"id": 1, "type": "box", "x": 100, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 2, "type": "box", "x": 600, "y": 100, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "tint", "radius": 6, "dashed": true}, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}, {"id": 4, "type": "text", "x": 120, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}, {"id": 5, "type": "brush", "points": [[800, 400], [820, 410], [840, 400]], "color": "#000000", "width": 6}, {"id": 6, "type": "box", "x": 100, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}]
+# a copy is its original in everything but its id and its place
+Doc.duplicate {"ids": [2], "dx": 50, "dy": 300}
+Doc.elements
+> [*, *, *, *, *, *, {"id": 7, "type": "box", "x": 650, "y": 400, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "tint", "radius": 6, "dashed": true}]
+
+# two boxes and the line between them: the copies in the order the originals were added, not the order named.
+# The copied line is on the copies of its boxes, shifted as a whole, with its label and its file
+Doc.duplicate {"ids": [3, 2, 1], "dx": 0, "dy": 500}
+Doc.last_added
+> [8, 9, 10]
+Doc.elements
+> [*, *, {"id": 3, "type": "line", "p0": {"x": 300, "y": 150}, "c1": {"x": 402, "y": 150}, "c2": {"x": 504, "y": 150}, "p3": {"x": 606, "y": 150}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 1, "to_box": 2, "file": "src/api.ts"}, *, *, *, *, {"id": 8, "type": "box", "x": 100, "y": 600, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "none", "radius": 6, "dashed": false}, {"id": 9, "type": "box", "x": 600, "y": 600, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "tint", "radius": 6, "dashed": true}, {"id": 10, "type": "line", "p0": {"x": 300, "y": 650}, "c1": {"x": 402, "y": 650}, "c2": {"x": 504, "y": 650}, "p3": {"x": 606, "y": 650}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": 8, "to_box": 9, "file": "src/api.ts"}]
+
+# the line without its boxes: its ends are looked up where the copy lands. Far from every box: both free
+Doc.duplicate {"ids": [3], "dx": 0, "dy": -100}
+Doc.elements
+> [..., {"id": 11, "type": "line", "p0": {"x": 300, "y": 50}, "c1": {"x": 402, "y": 50}, "c2": {"x": 504, "y": 50}, "p3": {"x": 606, "y": 50}, "color": "#000000", "width": 6, "kickback": false, "dashed": false, "label": "calls", "label_off": null, "from_box": null, "to_box": null, "file": "src/api.ts"}]
+# and in place: both ends are within reach of the boxes the original is on, and are on them
+Doc.duplicate {"ids": [3], "dx": 0, "dy": 0}
+Doc.last_added
+> [12]
+Doc.elements
+> [..., {"id": 12, "type": "line", "from_box": 1, "to_box": 2, "label": "calls", "file": "src/api.ts"}]
+
+# the lines are linked again: a free end that the copy of a box lands on is on that copy, where it is
+Doc.add_line {"p0": {"x": 1000, "y": 300}, "p3": {"x": 1300, "y": 300}, "color": "#000000"}
+Doc.elements
+> [..., {"id": 13, "from_box": null, "to_box": null}]
+Doc.duplicate {"ids": [2], "dx": 400, "dy": 180}
+Doc.elements
+> [..., {"id": 13, "p0": {"x": 1000, "y": 300}, "p3": {"x": 1300, "y": 300}, "from_box": 14, "to_box": null}, {"id": 14, "type": "box", "x": 1000, "y": 280, "w": 200, "h": 100, "color": "#000000", "width": 6, "fill": "tint", "radius": 6, "dashed": true}]
+
+# a text and a brush stroke; an id named twice is copied once; coordinates are kept to one decimal
+Doc.duplicate {"ids": [5, 4], "dx": 10, "dy": 20}
+Doc.elements
+> [..., {"id": 15, "type": "text", "x": 130, "y": 320, "text": "hello", "color": "#000000", "size": 38, "bold": true}, {"id": 16, "type": "brush", "points": [[810, 420], [830, 430], [850, 420]], "color": "#000000", "width": 6}]
+Doc.duplicate {"ids": [4, 4], "dx": 0.26, "dy": 0.04}
+Doc.last_added
+> [17]
+Doc.elements
+> [..., {"id": 17, "type": "text", "x": 120.3, "y": 300, "text": "hello", "color": "#000000", "size": 38, "bold": true}]
+
+# refused, and nothing is added: no id; an element that is not there; a shift that is no number
+Doc.duplicate {"ids": [], "dx": 0, "dy": 0}
+! *
+Doc.duplicate {"ids": [1, 99], "dx": 0, "dy": 0}
+! *
+Doc.duplicate {"ids": [1], "dx": null, "dy": 0}
+! *
+Doc.duplicate {"ids": [1], "dx": 0, "dy": "far"}
+! *
+Doc.last_added
+> [17]
+# and no id was used up
+Doc.duplicate {"ids": [1], "dx": 0, "dy": 0}
+Doc.last_added
+> [18]
+
+# only the current snapshot gets the copy
+Doc.new_snapshot
+Doc.duplicate {"ids": [4], "dx": 0, "dy": 40}
+Doc.last_added
+> [19]
+Doc.elements
+> [..., {"id": 19, "type": "text", "x": 120, "y": 340, "text": "hello", "color": "#000000", "size": 38, "bold": true}]
+Doc.elements_of {"snapshot": 0}
+> [..., {"id": 18, "type": "box"}]

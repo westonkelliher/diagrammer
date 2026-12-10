@@ -1,7 +1,7 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The standard protos and the base/working pair are stocker's (~/dev/grim/vibes/stocker/specs/vsj.ts)
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/vsj.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
 
 /**** Vsj ****/
 /* .description: the visual state (vsj) of the diagrammer: everything the page can draw without a roundtrip. A base and a working copy, set by Gui's events and diffed into Json Patches for the page. It holds the elements of the current snapshot as data (the page draws them with Render, laying its drag in progress over them) and every snapshot's thumbnail as a finished picture. What is not here is frontend state: a drag, a grab, a marquee, a brush stroke or a slider in motion, text being typed, an open dialog. */
@@ -56,16 +56,19 @@ type SnapStrip = {
     _events: ["new_snapshot", "select_snapshot",
         "rename_snapshot",
         "delete_snapshot",
+        "set_snapshot_file", "open_snapshot_file",
     ],
 };
 type SnapThumb = {
     name: string,
     svg: string,   // the inside of an <svg viewBox="0 0 w h">, from Render
+    file: string | null,   // the file the snapshot points at, as it is stored; null: none
 };
 // @component SnapStrip
 // a row of thumbnails with their names, scrolls sideways, .current marked; a + at the right end
 // a double click on a thumbnail's name, or F2 for .current, opens a dialog of one field that renames it (rename_snapshot)
 // the thumbnail of .current has an × in its top right corner, with the key cap of delete-snapshot (S-<delete>, v1's key) beside it, while there is more than one snapshot (the last one is not deleted, so it has none): a click or the key sends delete_snapshot(.current). No question first: it is one undo step
+// a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"). A thumbnail whose .file is not null shows the file's name under the snapshot's name (what follows the last "/" of .file; the whole of it when nothing does), underlined, with a hand over it and "<.file> · click to open" as its title, as a line's label that points at a file is underlined: a click on it sends open_snapshot_file of that snapshot and does not show it. S-f (the canvas context, the snapshots section of the keybind list; f is a line's file) opens a dialog of one field for .current, "file this snapshot points at", filled with the path it has: RET or Set sends set_snapshot_file (a blank field: no file), ESC sends nothing. S-o sends open_snapshot_file(.current). For the mouse, the thumbnail of .current has a small button that opens that dialog, with the key cap of S-f beside it, as its × has: "+ file" while it points at none, a pencil beside the file's name once it does
 
 type PaletteBar = {
     colors: Hex[],
@@ -98,11 +101,13 @@ type Canvas = {
     _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
         "set_prop", "toggle_kickback", "move_label",
+        "duplicate_selection",
     ],
 };
 // @component Canvas
 // a white page; drawn by Render.page_svg from .elements with the page's drag in progress laid over; .selected get a dashed box, one selected line or box gets handles
 // with Shift down and exactly one line selected, only the handles of its two ends are drawn: a drag of one sends swing_line (specs/gui.ts), and the status bar says so. S-s sends straighten_line
+// S-d duplicates the selection (weston, 10-Dec: "also make shift-d duplicate like the prototype"): ghost copies of .selected follow the mouse, a grab of copies (the page's, as a grab is), until it is confirmed (duplicate_selection) or cancelled (nothing sent); the status bar shows the grab's keys
 // a line of .elements carries file. A line that points at a file has its label underlined and a hand over it (Render: the label's group has the class "file" and a <title> with the path); a shift click on it sends open_pointed_file, a plain click selects the line as before
 // a line of .elements carries from_box and to_box: the handle of an end that is on a box is drawn filled, and while an end is being placed the box it would land on is outlined (the page's copy of Links)
 // while exactly one line is selected (whenever its handles are drawn, not only during a drag), the box each of its ends is on is outlined as a landing box is (the class link-target, the theme's --link) and tagged: a small "from" at the outline of from_box, "to" at that of to_box, above its top left corner; both ends on one box: one outline, tagged "from · to". A free end has no outline. While an end is dragged, its outline and tag are on the box it would land on. Drawn from .elements alone (from_box, to_box): no new state, colors from the theme file (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md)
@@ -139,6 +144,7 @@ var base: Vsj = {
     snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot",
         "rename_snapshot",
         "delete_snapshot",
+        "set_snapshot_file", "open_snapshot_file",
     ] },
     palette: { colors: [], current: "#000000", _events: ["pick_color",
         "add_color", "change_color", "remove_color",
@@ -147,6 +153,7 @@ var base: Vsj = {
     canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection",
         "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file",
         "set_prop", "toggle_kickback", "move_label",
+        "duplicate_selection",
     ] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },
@@ -185,8 +192,8 @@ interface _interface {
     show_history(can_undo: boolean, can_redo: boolean, undo_label: string, redo_label: string);
     /* .effect: sets the four members of history in state.working */
 
-    show_snapshots(order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string>);
-    /* .effect: sets snapshots.order, snapshots.current and snapshots.by_id (name and svg of each id of <order>) in state.working */
+    show_snapshots(order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string>, files: Record<string, string>);
+    /* .effect: sets snapshots.order, snapshots.current and snapshots.by_id (name, svg and file of each id of <order>) in state.working. <files> has the file of each snapshot that points at one, by id: an id of <order> it lacks gets file null */
     /* .errors: <names> or <svgs> lacks an id of <order> */
 
     show_palette(colors: Hex[], current: Hex);

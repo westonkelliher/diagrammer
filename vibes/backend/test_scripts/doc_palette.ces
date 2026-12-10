@@ -4,40 +4,40 @@
 Doc.palette
 > ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
 # every one of them is a Hex (set_state takes them)
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 Doc.palette
 > ["#000000", "#ffffff", "#6b7280", "#d93a2b", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc"]
 
 # set_state replaces them, order kept, alpha allowed
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#437162", "#00193999", "#000000"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#437162", "#00193999", "#000000"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 Doc.palette
 > ["#437162", "#00193999", "#000000"]
 
 # an empty palette is refused
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": [], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": [], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
 # and so is anything that is not a Hex: "#" and 6 or 8 lowercase hex digits
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#437162", "green"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#437162", "green"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#FFFFFF"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#FFFFFF"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#AABBCC"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#AABBCC"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#abc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#abc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbccd"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbccd"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["aabbcc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["aabbcc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcg"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcg"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": [""], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": [""], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
 Doc.palette
 > ["#437162", "#00193999", "#000000"]
 
 # 6 digits and 8 digits are each a Hex
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcc80"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcc"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#aabbcc80"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 Doc.palette
 > ["#aabbcc80"]

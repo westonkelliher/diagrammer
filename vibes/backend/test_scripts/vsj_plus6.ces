@@ -1,0 +1,30 @@
+# Vsj, +6: a thumbnail carries the file its snapshot points at (null: none), and the strip allows set_snapshot_file and open_snapshot_file
+
+Vsj.is_event_allowed {"event_name": "set_snapshot_file"}
+> true
+Vsj.is_event_allowed {"event_name": "open_snapshot_file"}
+> true
+# what the outside world answers with is no event of the page, and neither is a read
+Vsj.is_event_allowed {"event_name": "pointed_file_opened"}
+> false
+Vsj.is_event_allowed {"event_name": "snapshot_file"}
+> false
+
+# show_snapshots: files has the file of each snapshot that points at one; an id it lacks gets null
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}, "files": {"1": "docs/b.md"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}, {"op": "replace", "path": "/snapshots/current", "value": 1},
+> {"op": "add", "path": "/snapshots/by_id/0", "value": {"name": "a", "svg": "<g/>", "file": null}}, {"op": "add", "path": "/snapshots/by_id/1", "value": {"name": "b", "svg": "<path/>", "file": "docs/b.md"}}]
+Vsj.settle_diff
+# only a file changed: a small patch
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}, "files": {"0": "~/a.md", "1": "docs/b.md"}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/by_id/0/file", "value": "~/a.md"}]
+Vsj.settle_diff
+# none points at a file any more
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}, "files": {}}
+Vsj.get_diff
+> [{"op": "replace", "path": "/snapshots/by_id/0/file", "value": null}, {"op": "replace", "path": "/snapshots/by_id/1/file", "value": null}]
+Vsj.get_full_vsj
+> {"snapshots": {"order": [0, 1], "current": 1, "by_id": {"0": {"name": "a", "svg": "<g/>", "file": null}, "1": {"name": "b", "svg": "<path/>", "file": null}},
+> "_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]}}

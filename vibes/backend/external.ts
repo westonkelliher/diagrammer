@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // Code outside the command engine (grim MODULES.md "Determinism and NDE"): the only code of the
 // backend that writes the disk, lists a directory or starts another program. Gui's senders call
 // fs_write, fs_list, export_picture and open_file and forget; the answer goes to a receiver
@@ -14,15 +14,29 @@
 // DIAGRAMMER_OPENER, a program run with a file's path as its one argument in place of the terminal
 // with emacs that opens the file a line points at (a test sets both to stubs: no window, no chrome).
 //
+// The emacs window (weston, 10-Dec: "i want emacs to open approximately centerd and taking up ~2/7ths
+// width screen and 4/5ths height of screen"): the terminal open_file starts is placed after it shows,
+// centered on the primary monitor, EMACS_WIDTH_FRACTION of its width and EMACS_HEIGHT_FRACTION of its
+// height (xrandr, xdotool, xprop, wmctrl; X11). Best effort and in the background: the answer does not wait
+// for it, and what fails is only logged. Not done for DIAGRAMMER_OPENER.
+//
 // Every send works at once and calls the receiver before it returns (specs/gui.ts, saved:
 // "external.ts writes at once and calls back inside the send"). Nothing here throws to its caller,
 // and nothing goes to stdout (a ce instance's wire): diagnostics go to stderr.
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { spawn, spawnSync } from "node:child_process"
+import { spawn, spawnSync, execFile } from "node:child_process"
 import * as zlib from "node:zlib"
 import { fileURLToPath, pathToFileURL } from "node:url"
+
+// the terminal window open_file starts, as a part of the primary monitor (weston: "~2/7ths width
+// screen and 4/5ths height of screen", "approximately centerd")
+export const EMACS_WIDTH_FRACTION = 2 / 7
+export const EMACS_HEIGHT_FRACTION = 4 / 5
+const PLACE_POLL_MS = 100       // how often the new terminal window is looked for
+const PLACE_GIVE_UP_MS = 5000   // and for how long
+const X_TOOL_TIMEOUT_MS = 2000  // one call of xrandr, xdotool or wmctrl
 
 // what fs_list answers with (specs/vsj.ts): name is the file's name without ".json"; mtime is ms since 1970
 export type DiagramFileInfo = { name: string, mtime: number }
@@ -321,9 +335,154 @@ function pointed_path(file: string, base: string): string {
     return path.resolve(base, file)
 }
 
-// open_file (sent by Gui.open_pointed_file): opens the file <file> (taken from <base> when it is
-// not absolute) in emacs, in a terminal window of its own, and does not wait for it. A file that
-// is not there is not opened. Then answers pointed_file_opened(path, error)
+// -- where the emacs window goes -- //
+export type ScreenRect = { x: number, y: number, w: number, h: number }
+
+// pure: the window on <screen>: EMACS_WIDTH_FRACTION of its width, EMACS_HEIGHT_FRACTION of its
+// height, each rounded, centered on it (its offset kept: a monitor need not be at 0,0)
+export function emacs_window_rect(screen: ScreenRect): ScreenRect {
+    const w = Math.round(screen.w * EMACS_WIDTH_FRACTION)
+    const h = Math.round(screen.h * EMACS_HEIGHT_FRACTION)
+    return { x: screen.x + Math.round((screen.w - w) / 2), y: screen.y + Math.round((screen.h - h) / 2), w, h }
+}
+
+// pure: the primary monitor in what `xrandr --query` prints ("HDMI-0 connected primary
+// 4558x1908+0+0 (normal ..."); null when no line says primary with a geometry
+export function primary_from_xrandr(text: string): ScreenRect | null {
+    for (const line of text.split("\n")) {
+        const m = /^\S+ connected primary (\d+)x(\d+)\+(-?\d+)\+(-?\d+)/.exec(line)
+        if (m !== null) return { x: Number(m[3]), y: Number(m[4]), w: Number(m[1]), h: Number(m[2]) }
+    }
+    return null
+}
+
+// pure: the whole display in what `xdotool getdisplaygeometry` prints ("4558 1908"); null when it is not that
+export function screen_from_display_geometry(text: string): ScreenRect | null {
+    const m = /^\s*(\d+)\s+(\d+)\s*$/.exec(text)
+    if (m === null) return null
+    return { x: 0, y: 0, w: Number(m[1]), h: Number(m[2]) }
+}
+
+// pure: the window ids in what `xdotool search` prints, one a line
+export function window_ids(text: string): string[] {
+    return text.split("\n").map(l => l.trim()).filter(l => /^\d+$/.test(l))
+}
+
+// pure: the invisible margin a GTK window with its own decorations has round what is seen of it (its shadow), in what
+// `xprop -id <id> _GTK_FRAME_EXTENTS` prints ("_GTK_FRAME_EXTENTS(CARDINAL) = 52, 52, 46, 58": left, right, top,
+// bottom); null when the window has none
+export type FrameExtents = { left: number, right: number, top: number, bottom: number }
+export function frame_extents_from_xprop(text: string): FrameExtents | null {
+    const m = /_GTK_FRAME_EXTENTS\(CARDINAL\) = (\d+), (\d+), (\d+), (\d+)/.exec(text)
+    if (m === null) return null
+    return { left: Number(m[1]), right: Number(m[2]), top: Number(m[3]), bottom: Number(m[4]) }
+}
+
+// pure: the X window whose seen part is <rect>: grown by its invisible margin on every side
+export function with_frame(rect: ScreenRect, frame: FrameExtents | null): ScreenRect {
+    if (frame === null) return rect
+    return { x: rect.x - frame.left, y: rect.y - frame.top, w: rect.w + frame.left + frame.right, h: rect.h + frame.top + frame.bottom }
+}
+
+// <cmd> <args>, without a shell: its stdout, or null when it could not be run or failed
+function run_x(cmd: string, args: string[]): Promise<string | null> {
+    return new Promise(resolve => {
+        try {
+            execFile(cmd, args, { timeout: X_TOOL_TIMEOUT_MS }, (e, out) => {
+                if (e !== null) resolve(null)
+                else resolve(String(out))
+            })
+        } catch {
+            resolve(null)
+        }
+    })
+}
+
+function pause(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms).unref())
+}
+
+// the primary monitor (xrandr), else the whole display (xdotool); null when neither says
+async function primary_screen(): Promise<ScreenRect | null> {
+    const xrandr = await run_x("xrandr", ["--query"])
+    if (xrandr !== null) {
+        const primary = primary_from_xrandr(xrandr)
+        if (primary !== null) return primary
+    }
+    const geometry = await run_x("xdotool", ["getdisplaygeometry"])
+    if (geometry === null) return null
+    return screen_from_display_geometry(geometry)
+}
+
+// the ids of the gnome-terminal windows there are (all of them, shown or not); [] when xdotool cannot say
+async function terminal_windows(): Promise<string[]> {
+    const out = await run_x("xdotool", ["search", "--class", "gnome-terminal"])
+    if (out === null) return []
+    return window_ids(out)
+}
+
+// a gnome-terminal window shown that is not one of <before>, looked for every PLACE_POLL_MS until
+// PLACE_GIVE_UP_MS have gone by (gnome-terminal's client exits at once: a server owns the windows);
+// null when none came
+async function new_terminal_window(before: string[]): Promise<string | null> {
+    const until = Date.now() + PLACE_GIVE_UP_MS
+    while (Date.now() < until) {
+        await pause(PLACE_POLL_MS)
+        const out = await run_x("xdotool", ["search", "--onlyvisible", "--class", "gnome-terminal"])
+        if (out === null) continue
+        const fresh = window_ids(out).filter(id => !before.includes(id))
+        if (fresh.length > 0) return fresh[fresh.length - 1]
+    }
+    return null
+}
+
+// the new terminal window (not one of <before>) placed by emacs_window_rect on the primary monitor.
+// Best effort: what fails is logged
+async function place_terminal(before: string[], file: string): Promise<void> {
+    const screen = await primary_screen()
+    if (screen === null) {
+        log(`place the window of ${file}: no screen size (xrandr, xdotool)`)
+        return
+    }
+    const id = await new_terminal_window(before)
+    if (id === null) {
+        log(`place the window of ${file}: no new terminal window within ${PLACE_GIVE_UP_MS}ms`)
+        return
+    }
+    // what is seen of the window is to be that part of the screen: gnome-terminal draws its own frame, and its X
+    // window is larger by a shadow nobody sees (measured 10-Dec: 52, 52, 46, 58)
+    let frame: FrameExtents | null = null
+    const xprop = await run_x("xprop", ["-id", id, "_GTK_FRAME_EXTENTS"])
+    if (xprop !== null) frame = frame_extents_from_xprop(xprop)
+    const rect = with_frame(emacs_window_rect(screen), frame)
+    // a maximized window takes no size; wmctrl may be missing, which only matters then
+    await run_x("wmctrl", ["-ir", id, "-b", "remove,maximized_vert,maximized_horz"])
+    const sized = await run_x("xdotool", ["windowsize", id, String(rect.w), String(rect.h)])
+    const moved = await run_x("xdotool", ["windowmove", id, String(rect.x), String(rect.y)])
+    if (sized === null || moved === null) log(`place the window of ${file}: xdotool could not size or move window ${id}`)
+}
+
+// the terminal with tmux and emacs on <at>, then its window placed (place_terminal), in the
+// background: what fails is logged. <env>: the terminal's environment
+async function open_in_terminal(at: string, env: NodeJS.ProcessEnv): Promise<void> {
+    const before = await terminal_windows()
+    try {
+        // a program opening a file in emacs has no tty: a terminal window with tmux and emacs in it
+        const emacs = `emacs -nw ${sh_quote(at)}`
+        const child = spawn("gnome-terminal", ["--", "bash", "-c", `tmux new-session ${sh_quote(emacs)}`], { detached: true, stdio: "ignore", env })
+        child.on("error", e => log(`open ${at}: ${short(e)}`))
+        child.unref()
+    } catch (e) {
+        log(`open ${at}: ${short(e)}`)
+        return
+    }
+    await place_terminal(before, at)
+}
+
+// open_file (sent by Gui.open_pointed_file and Gui.open_snapshot_file): opens the file <file> (taken
+// from <base> when it is not absolute) in emacs, in a terminal window of its own placed on the
+// primary monitor (emacs_window_rect), and does not wait for it. A file that is not there is not
+// opened. Then answers pointed_file_opened(path, error)
 export function open_file(msg: { file: string, base: string }): void {
     const to = receivers
     if (to === null) return
@@ -335,21 +494,20 @@ export function open_file(msg: { file: string, base: string }): void {
             error = `no such file: ${at}`
         } else {
             const opener = process.env.DIAGRAMMER_OPENER
-            let child
             if (opener !== undefined && opener !== "") {
-                child = spawn(opener, [at], { detached: true, stdio: "ignore" })
+                const child = spawn(opener, [at], { detached: true, stdio: "ignore" })
+                // a program that cannot be started says so later, when this has answered: only the log hears it
+                child.on("error", e => log(`open ${at}: ${short(e)}`))
+                child.unref()
             } else {
-                // a program opening a file in emacs has no tty: a terminal window with tmux and emacs in it
-                const emacs = `emacs -nw ${sh_quote(at)}`
                 // a server started inside tmux inherits GNOME_TERMINAL_SCREEN of a tab that may be gone:
                 // gnome-terminal then fails ("Failed to get screen") yet exits 0. TMUX would nest tmux
                 const env = { ...process.env }
                 for (const k of ["GNOME_TERMINAL_SCREEN", "GNOME_TERMINAL_SERVICE", "TMUX", "TMUX_PANE"]) delete env[k]
-                child = spawn("gnome-terminal", ["--", "bash", "-c", `tmux new-session ${sh_quote(emacs)}`], { detached: true, stdio: "ignore", env })
+                // the terminal is started once its windows before it are known, and placed when it shows:
+                // in the background, so the answer is not held up; what fails there is only logged
+                open_in_terminal(at, env).catch(e => log(`open ${at}: ${short(e)}`))
             }
-            // a program that cannot be started says so later, when this has answered: only the log hears it
-            child.on("error", e => log(`open ${at}: ${short(e)}`))
-            child.unref()
         }
     } catch (e) {
         error = `could not open ${at}: ${short(e)}`

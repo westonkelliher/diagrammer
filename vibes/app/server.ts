@@ -1,16 +1,19 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The web server of diagrammer v2: plain node, no framework, no database.
 // It imports the backend's modules and calls Gui in its own process (vibes/DESIGN_CALLS.md "process").
 //   GET  /health                  { ok, app, pid, port, diagrams_dir }
 //   GET  / and the page's files   web/index.html, theme.css, app.css, dist/app.js, the DM Sans files
 //   POST /events/page_load        Gui.page_load, then { ok: Gui.get_full_vsj() }
-//   POST /events/<event>          one of Gui's other 32 endpoint events, then { ok: Gui.get_pending_diff() }
+//   POST /events/<event>          one of Gui's other 35 endpoint events, then { ok: Gui.get_pending_diff() }
 // An err of the backend is always a bug (of the page or of the backend): it is answered { err } with status 500.
 // Every proto call goes through logged_call, which writes it to this run's session log (logs/<time>.ces):
 //   cd vibes/backend && ceb --test . --script <log>       replays it
 // An export writes its picture to <DIAGRAMS_DIR>/exports/ and a line's file is opened in emacs: both are
 // backend/external.ts, which also reads DIAGRAMMER_CHROME and DIAGRAMMER_OPENER (a test sets both to stubs).
 // env: PORT (3122), DIAGRAMS_DIR (<repo>/diagrams), LOG_DIR (vibes/app/logs)
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"):
+// set_snapshot_file, and open_snapshot_file, a second sender of open_file, answered by the same pointed_file_opened.
+// +7 (weston: "also make shift-d duplicate like the prototype"): duplicate_selection.
 import * as http from "node:http"
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -38,7 +41,7 @@ const LOG = path.join(LOG_DIR, STARTED.replace(/[:.]/g, "-") + ".ces")
 fs.writeFileSync(LOG, `# diagrammer v2 session ${STARTED}\n# replay: cd ${path.join(VIBES, "backend")} && ceb --test . --script ${LOG}\n`
     + `# a load_diagram line replays only while its file still holds what it held then (the hash)\n`)
 
-// A sender (Gui.save, save_as, list_diagrams, export, open_pointed_file) calls its receiver before it returns, so calls nest. The log must
+// A sender (Gui.save, save_as, list_diagrams, export, open_pointed_file, open_snapshot_file) calls its receiver before it returns, so calls nest. The log must
 // have the sender's line first: every call takes its place in `waiting` before it runs, and the lines are
 // written when the outermost call has returned. A call that erred changed nothing: it is written as a comment.
 let depth = 0
@@ -70,7 +73,7 @@ function logged_call(proto: string, args: Json | null): Result {
     return result
 }
 
-// the one place that names Gui's protos: the 37 endpoint events, the boot event, the four receivers, the two reads
+// the one place that names Gui's protos: the 40 endpoint events, the boot event, the four receivers, the two reads
 function call_gui(proto: string, a: Json | null): Result {
     const args = a as any
     if (proto === "startup") return Gui.startup(args)
@@ -118,6 +121,9 @@ function call_gui(proto: string, a: Json | null): Result {
     else if (proto === "move_label") return Gui.move_label(args)
     else if (proto === "rename_snapshot") return Gui.rename_snapshot(args)
     else if (proto === "delete_snapshot") return Gui.delete_snapshot(args)
+    else if (proto === "set_snapshot_file") return Gui.set_snapshot_file(args)
+    else if (proto === "open_snapshot_file") return Gui.open_snapshot_file(args)
+    else if (proto === "duplicate_selection") return Gui.duplicate_selection(args)
     else return { err: `no proto Gui.${proto}` }
 }
 
@@ -128,7 +134,8 @@ const WITH_ARGS = ["take_tool", "pick_color", "select", "select_touching", "add_
     "move_selection", "resize_box", "set_line_point", "set_text", "select_snapshot", "save_as",
     "swing_line", "export", "set_label", "set_file", "open_pointed_file",
     "straighten_line", "add_color", "change_color", "remove_color",
-    "set_prop", "move_label", "rename_snapshot", "delete_snapshot"]
+    "set_prop", "move_label", "rename_snapshot", "delete_snapshot",
+    "set_snapshot_file", "open_snapshot_file", "duplicate_selection"]
 
 // a name the page may ask to open: what Gui.save_as takes as a file name (specs/gui.ts), so never a path
 function is_file_name(name: unknown): name is string {

@@ -1,0 +1,114 @@
+# Diagram.set_snapshot_file ("set snapshot file", +6): one undo step, dirty; the same again is no step; it is in the file. Run from backend/.
+
+Diagram.set_snapshot_file {"id": 0, "file": "a.md"}
+! *no diagram yet*
+
+Diagram.new_diagram
+Diagram.add_box {"rect": {"x": 100, "y": 100, "w": 200, "h": 100}, "color": "#000000"}
+Diagram.mark_saved {"path": "/tmp/diagrammer-test-dir/sf.json"}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}]
+
+# one step: the snapshot points at the file; the selection stays; the diagram is dirty
+Diagram.set_snapshot_file {"id": 0, "file": "docs/overview.md"}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "docs/overview.md"}]
+Diagram.selected
+> [1]
+Diagram.undo_label
+> "set snapshot file"
+Diagram.is_dirty
+> true
+# where it points already: no step
+Diagram.set_snapshot_file {"id": 0, "file": "docs/overview.md"}
+Diagram.undo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}]
+Diagram.undo_label
+> "add box"
+Diagram.redo_label
+> "set snapshot file"
+Diagram.is_dirty
+> false
+# at none already: null is no step, and nothing to redo is lost
+Diagram.set_snapshot_file {"id": 0, "file": null}
+Diagram.redo_label
+> "set snapshot file"
+Diagram.redo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "docs/overview.md"}]
+
+# it is in the file: the key "file" after the snapshot's name
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\",\n  \"#6b7280\",\n  \"#d93a2b\",\n  \"#c8640a\",\n  \"#18914a\",\n  \"#2f7cf6\",\n  \"#7c4ddb\",\n  \"#fde9a8\",\n  \"#cfe0fc\"\n ],\n \"current\": 0,\n \"snap_counter\": 1,\n \"next_id\": 2,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"snapshot_0\",\n   \"file\": \"docs/overview.md\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    }\n   ]\n  }\n ]\n}\n"
+
+# a new snapshot points at none; a snapshot that is not shown is given a file, and the one shown and the selection stay
+Diagram.new_snapshot
+Diagram.select {"ids": [1], "mode": "set"}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "docs/overview.md"}, {"id": 1, "name": "snapshot_1", "file": null}]
+Diagram.set_snapshot_file {"id": 0, "file": "~/notes/to do.md"}
+Diagram.current_snapshot
+> 1
+Diagram.selected
+> [1]
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "~/notes/to do.md"}, {"id": 1, "name": "snapshot_1", "file": null}]
+
+# a deleted snapshot comes back with its file; the delete is made again (what the delete left is a whole document: no file of a snapshot that is gone)
+Diagram.delete_snapshot {"id": 0}
+Diagram.snapshots
+> [{"id": 1, "name": "snapshot_1", "file": null}]
+Diagram.undo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "~/notes/to do.md"}, {"id": 1, "name": "snapshot_1", "file": null}]
+Diagram.redo
+Diagram.snapshots
+> [{"id": 1, "name": "snapshot_1", "file": null}]
+Diagram.undo
+
+# null takes it away: one step
+Diagram.set_snapshot_file {"id": 0, "file": null}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}, {"id": 1, "name": "snapshot_1", "file": null}]
+Diagram.undo_label
+> "set snapshot file"
+Diagram.undo
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": "~/notes/to do.md"}, {"id": 1, "name": "snapshot_1", "file": null}]
+
+# refused, and nothing recorded: no such snapshot; a blank path
+Diagram.set_snapshot_file {"id": 9, "file": "a.md"}
+! *
+Diagram.set_snapshot_file {"id": 0, "file": "  "}
+! *
+Diagram.undo_label
+> "set snapshot file"
+Diagram.redo_label
+> "set snapshot file"
+
+# --- a file whose snapshots point at files opens with them, and is written back byte for byte
+Diagram.load_diagram {"diagram_fixture": "fixtures/snapshot_files.json", "hash": "344cfe0af407b0c2c88ab1930121f723ccfa2eed11b73e928d097c9e6f35cc12"}
+Diagram.snapshots
+> [{"id": 0, "name": "overview", "file": "docs/overview.md"}, {"id": 1, "name": "the detail", "file": null}, {"id": 2, "name": "notes", "file": "~/notes/to do.md"}]
+Diagram.is_dirty
+> false
+Diagram.can_undo
+> false
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\"\n ],\n \"current\": 0,\n \"snap_counter\": 3,\n \"next_id\": 2,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"overview\",\n   \"file\": \"docs/overview.md\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    }\n   ]\n  },\n  {\n   \"id\": 1,\n   \"name\": \"the detail\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    }\n   ]\n  },\n  {\n   \"id\": 2,\n   \"name\": \"notes\",\n   \"file\": \"~/notes/to do.md\",\n   \"elements\": []\n  }\n ]\n}\n"
+# a file changed by hand: what is no path is no file; written back, those keys are gone
+Diagram.fixture_problem {"diagram_fixture": "fixtures/snapshot_files_odd.json", "hash": "ce18f24081b73142fa496065ff0a083e41b46380dbc66939b410c7d763a66648"}
+> null
+Diagram.load_diagram {"diagram_fixture": "fixtures/snapshot_files_odd.json", "hash": "ce18f24081b73142fa496065ff0a083e41b46380dbc66939b410c7d763a66648"}
+Diagram.snapshots
+> [{"id": 0, "name": "overview", "file": null}, {"id": 1, "name": "the detail", "file": "src/detail.ts"}, {"id": 2, "name": "notes", "file": null}, {"id": 3, "name": "more", "file": null}]
+Diagram.file_text
+> "{\n \"format\": \"diagrammer\",\n \"version\": 2,\n \"page\": {\n  \"w\": 1600,\n  \"h\": 900\n },\n \"palette\": [\n  \"#000000\",\n  \"#ffffff\"\n ],\n \"current\": 0,\n \"snap_counter\": 4,\n \"next_id\": 2,\n \"snapshots\": [\n  {\n   \"id\": 0,\n   \"name\": \"overview\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    }\n   ]\n  },\n  {\n   \"id\": 1,\n   \"name\": \"the detail\",\n   \"file\": \"src/detail.ts\",\n   \"elements\": [\n    {\n     \"id\": 1,\n     \"type\": \"box\",\n     \"x\": 100,\n     \"y\": 100,\n     \"w\": 200,\n     \"h\": 100,\n     \"color\": \"#000000\",\n     \"width\": 6,\n     \"fill\": \"none\",\n     \"radius\": 6,\n     \"dashed\": false\n    }\n   ]\n  },\n  {\n   \"id\": 2,\n   \"name\": \"notes\",\n   \"elements\": []\n  },\n  {\n   \"id\": 3,\n   \"name\": \"more\",\n   \"elements\": []\n  }\n ]\n}\n"
+# files from before, of either version: no snapshot points at a file
+Diagram.load_diagram {"diagram_fixture": "fixtures/two_snapshots.json", "hash": "9a4b6af52ba520e9283372df2e98000f47a0fb72be44957328cda4a2225273cb"}
+Diagram.snapshots
+> [{"id": 0, "name": "snapshot_0", "file": null}, {"id": 1, "name": "after", "file": null}]
+Diagram.load_diagram {"diagram_fixture": "fixtures/v1_minimal.json", "hash": "553403983d904ef6adcfde181a6dbe229389d74777817e93c547bdbde6913f14"}
+Diagram.snapshots
+> [{"id": 0, "name": "first", "file": null}, {"id": 1, "name": "second", "file": null}]

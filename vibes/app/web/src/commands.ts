@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The page's commands and their default keys, for the real molten-key (v1 only
 // imitated it). The keys are v1's (prototype main.js, the B(...) lines), for what the core can do; undo and redo
 // are new: C-z and C-S-z, Blender's, as v1's other keys are. +3: export (C-e png, C-S-e svg) and the keys of one
@@ -9,6 +9,9 @@
 // hotkeys into more sections. make sure we can delete a snapshot"): S-<delete> deletes the snapshot shown (v1's key),
 // and the keybind list shows its keys in titled sections (keybind_sections, below): display only, the contexts and
 // so what a key does are as they were.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): S-f
+// the file the snapshot shown points at, S-o opens it. +7 (weston: "also make shift-d duplicate like the
+// prototype"): S-d duplicates the selection and grabs the copies (v1's key).
 import type { Group } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY, moltenkey_bindings } from "../molten-key/command_pane/default_bindings.ts"
 
@@ -31,6 +34,7 @@ export const default_bindings: Group[] = [
         ["S-n", "new-snapshot"], [",", "prev-snapshot"], [".", "next-snapshot"],
         ["S-c", "add-color"], ["M-c", "edit-color"],
         ["k", "toggle-kickback"], ["<f2>", "rename-snapshot"], ["S-<delete>", "delete-snapshot"],
+        ["S-f", "edit-snapshot-file"], ["S-o", "open-snapshot-file"], ["S-d", "duplicate"],
         ["?", "toggle-keybinds"], ["ESC", "escape"],
     ] },
     // the canvas while exactly one line is selected with the move tool: TAB is the line's label here, a text's text in canvas
@@ -72,6 +76,9 @@ export const descriptions: Record<string, string> = {
     "toggle-kickback": "kickback arrow on / off (selected lines)",
     "rename-snapshot": "rename the snapshot shown…",
     "delete-snapshot": "delete the snapshot shown",
+    "edit-snapshot-file": "file the snapshot shown points at…",
+    "open-snapshot-file": "open the snapshot's file in emacs",
+    "duplicate": "duplicate selection and grab the copies",
     "pane-commit": "set the field",
     "pane-cancel": "put the field back",
     "tool-move": "move tool",
@@ -121,9 +128,9 @@ export const keybind_sections: { title: string, commands: string[] }[] = [
     { title: "file", commands: ["new-diagram", "open", "save", "save-as", "export-png", "export-svg"] },
     { title: "tools", commands: ["tool-move", "tool-box", "tool-text", "tool-line", "tool-brush"] },
     { title: "select", commands: ["select-all", "deselect-all", "select-invert", "box-select", "escape"] },
-    { title: "edit", commands: ["grab", "delete", "edit-text", "toggle-kickback", "undo", "redo"] },
+    { title: "edit", commands: ["grab", "duplicate", "delete", "edit-text", "toggle-kickback", "undo", "redo"] },
     { title: "colors", commands: ["color-1", "color-2", "color-3", "color-4", "color-5", "color-6", "color-7", "color-8", "color-9", "color-10", "add-color", "edit-color"] },
-    { title: "snapshots", commands: ["new-snapshot", "prev-snapshot", "next-snapshot", "rename-snapshot", "delete-snapshot"] },
+    { title: "snapshots", commands: ["new-snapshot", "prev-snapshot", "next-snapshot", "rename-snapshot", "delete-snapshot", "edit-snapshot-file", "open-snapshot-file"] },
     { title: "line", commands: ["edit-label", "edit-file", "open-file", "straighten-line"] },
     { title: "view / help", commands: ["toggle-theme", "toggle-keybinds"] },
 ]

@@ -1,0 +1,30 @@
+# Llm (+6): set_snapshot_file, passed up from Diagram as delete_snapshot is; describe's first line says which snapshots point at a file. Run from backend/.
+
+Llm.set_snapshot_file {"id": 0, "file": "a.md"}
+! *no diagram yet*
+Llm.new_diagram
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" (current)", *]
+Llm.set_snapshot_file {"id": 0, "file": "docs/overview.md"}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" file \"docs/overview.md\" (current)", *]
+Llm.status
+> {"dirty": true, "snapshot": 0}
+# a new snapshot points at none; a file is written as JSON writes a string
+Llm.new_snapshot
+Llm.set_snapshot_file {"id": 1, "file": "my \"notes\".md"}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\" file \"docs/overview.md\", 1 \"snapshot_1\" file \"my \\\"notes\\\".md\" (current)", *]
+# null takes it away
+Llm.set_snapshot_file {"id": 0, "file": null}
+Llm.describe
+> ["snapshots: 0 \"snapshot_0\", 1 \"snapshot_1\" file \"my \\\"notes\\\".md\" (current)", *]
+# refused: no such snapshot; a blank path
+Llm.set_snapshot_file {"id": 9, "file": "a.md"}
+! *
+Llm.set_snapshot_file {"id": 0, "file": " "}
+! *
+# a file whose snapshots point at files
+Llm.load_diagram {"diagram_fixture": "fixtures/snapshot_files.json", "hash": "344cfe0af407b0c2c88ab1930121f723ccfa2eed11b73e928d097c9e6f35cc12", "path": "/home/someone/diagrams/snapshot_files.json"}
+Llm.describe
+> ["snapshots: 0 \"overview\" file \"docs/overview.md\" (current), 1 \"the detail\", 2 \"notes\" file \"~/notes/to do.md\"", *, *]

@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Gui Implementation //// (spec: specs/gui.ts)
 // The page's verbs: one mut per event the page can fire, and the reads the server makes right
 // after. An event calls at most one step of Diagram, then "answers": the Vsj is brought up to the
@@ -8,6 +8,11 @@
 // So are writing a picture (export: sent as export_picture, answered to exported) and opening the
 // file a line points at (open_pointed_file: sent as open_file, answered to pointed_file_opened);
 // what those two send can be read without sending it (export_path, pointed_file).
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
+// lines rn)"): set_snapshot_file, and open_snapshot_file: a second sender of open_file, answered by
+// pointed_file_opened as a line's file is (what it sends: snapshot_file).
+// +7 (weston: "also make shift-d duplicate like the prototype"): duplicate_selection, the end of the
+// page's grab of ghost copies (S-d).
 // Its own state: the stashed diff, the diagrams' directory, and the tool and the color in hand
 // (never undone).
 import { type YldResult, type MutResult, type JsonPatch, OK, ok, err, isErr, val, isObj, isStr, isNum, isCount, file_name } from "./_util.ts"
@@ -74,14 +79,16 @@ function show_all(): MutResult {
     const order: SnapshotId[] = []
     const names: Record<string, string> = {}
     const svgs: Record<string, string> = {}
+    const files: Record<string, string> = {}
     for (const snap of val(row)) {
         const svg = Diagram.snapshot_svg({ id: snap.id })
         if (isErr(svg)) return svg
         order.push(snap.id)
         names[snap.id] = snap.name
         svgs[snap.id] = val(svg)
+        if (snap.file !== null) files[snap.id] = snap.file
     }
-    const snapshots = Vsj.show_snapshots({ order, current: val(current), names, svgs })
+    const snapshots = Vsj.show_snapshots({ order, current: val(current), names, svgs, files })
     if (isErr(snapshots)) return snapshots
 
     // the palette and the color in hand
@@ -171,15 +178,12 @@ function line_of(proto: string, id: unknown): YldResult<Line> {
     return not_a_line
 }
 
-// reads state: what open_pointed_file(<id>) sends; null when the line points at no file
-function pointed_file_of(proto: string, id: unknown): YldResult<{ file: string, base: Path } | null> {
-    const line = line_of(proto, id)
-    if (isErr(line)) return line
-    const file = val(line).file
-    if (file === null) return ok(null)
+// reads state: the directory a pointed-at path that is not absolute is taken from: that of the
+// diagram's file (its path up to the last "/"; "." when it has none); the diagrams' directory for a
+// diagram never saved
+function pointed_base(): YldResult<Path> {
     const path = Diagram.file_path(null)
     if (isErr(path)) return path
-    // the directory of the diagram's file; the diagrams' directory for a diagram never saved
     let base = dir
     const at = val(path)
     if (at !== null) {
@@ -187,7 +191,36 @@ function pointed_file_of(proto: string, id: unknown): YldResult<{ file: string, 
         base = "."
         if (slash !== -1) base = at.slice(0, slash)
     }
-    return ok({ file, base })
+    return ok(base)
+}
+
+// reads state: what open_pointed_file(<id>) sends; null when the line points at no file
+function pointed_file_of(proto: string, id: unknown): YldResult<{ file: string, base: Path } | null> {
+    const line = line_of(proto, id)
+    if (isErr(line)) return line
+    const file = val(line).file
+    if (file === null) return ok(null)
+    const base = pointed_base()
+    if (isErr(base)) return base
+    return ok({ file, base: val(base) })
+}
+
+// reads state: what open_snapshot_file(<id>) sends; null when the snapshot points at no file.
+// <proto> is the proto asking, for the err
+function snapshot_file_of(proto: string, id: unknown): YldResult<{ file: string, base: Path } | null> {
+    const has = Diagram.has_snapshot({ id: id as SnapshotId })
+    if (isErr(has)) return has
+    if (!val(has)) return err(`${proto}: no snapshot ${JSON.stringify(id)}`)
+    const row = Diagram.snapshots(null)
+    if (isErr(row)) return row
+    let file: string | null = null
+    for (const snap of val(row)) {
+        if (snap.id === id) file = snap.file
+    }
+    if (file === null) return ok(null)
+    const base = pointed_base()
+    if (isErr(base)) return base
+    return ok({ file, base: val(base) })
 }
 
 // -- interface -- //
@@ -239,6 +272,10 @@ interface _interface {
     move_label(args: { id: ElementId, x: number, y: number }): MutResult;
     rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
     delete_snapshot(args: { id: SnapshotId }): MutResult;
+    set_snapshot_file(args: { id: SnapshotId, path: string }): MutResult;
+    open_snapshot_file(args: { id: SnapshotId }): MutResult;
+    snapshot_file(args: { id: SnapshotId }): YldResult<{ file: string, base: Path } | null>;
+    duplicate_selection(args: { dx: number, dy: number }): MutResult;
 }
 
 export const _muts = [
@@ -249,6 +286,7 @@ export const _muts = [
     "swing_line", "straighten_line", "export", "exported", "set_label", "set_file", "open_pointed_file", "pointed_file_opened",
     "add_color", "change_color", "remove_color",
     "set_prop", "toggle_kickback", "move_label", "rename_snapshot", "delete_snapshot",
+    "set_snapshot_file", "open_snapshot_file", "duplicate_selection",
 ];
 
 export const _module: _interface = {
@@ -435,6 +473,7 @@ export const _module: _interface = {
     /* .effect: shifts the selected elements by <dx>, <dy>; with nothing selected, or both 0, nothing changes. It answers */
     /* .details: the end of a drag of the selection, or of a grab (g) confirmed; a grab cancelled sends nothing */
     /* .details: the key hint (09-Dec weston: "it is not currently clear that g is to move"; the keys are shown "so I don't forget"). The status bar has one place for the keys of what is going on, and it is the first thing in it: right after the key context chip, on the left, in the text color at 13px, in a bar 32px high (it was the last thing on the right, 11px in a bar of 26px: easy to miss). Each key is a key badge (the key as the page's badges show it, so a rebound key shows) followed by a plain verb, with " · " between. With the move tool, something selected and nothing else going on (no grab, no typing, no dialog, no box-select armed): "g move · x delete". Exactly one text selected: then "TAB edit text". Exactly one line selected (the key context line): then "TAB edit label · f set file · o open file (only when it points at one) · S-s straighten · Shift swing: drag an end". With Shift held on that line the Shift badge is lit (the class "on") and the hint is "Shift swing: drag an end · S-s straighten". Nothing selected: no hint. A grab, typing and an armed box-select show their own keys in this same place, as they did. When the bar is too narrow the hint is the last to give way: what is right of it (tool, count, last key) is cut first */
+    /* .details: the hint names the duplicate too: with the move tool, something selected and nothing else going on it begins "g move · S-d duplicate · x delete" (each key as the page's badges show it) */
     /* .errors: if the vsj does not allow the event */
 
     resize_box(args: { id: ElementId, x: number, y: number, w: number, h: number }): MutResult {
@@ -957,5 +996,68 @@ export const _module: _interface = {
     /* .endpoint */
     /* .effect: the snapshot <id> is taken out of the row (Diagram.delete_snapshot: one undo step, "delete snapshot"; the diagram is dirty). When it was the one shown, its neighbour is shown (the one after it, or the one before it when it was the last) and nothing is selected. The last snapshot is not deleted (Diagram.can_delete_snapshot false): nothing changes but the notif "the last snapshot cannot be deleted" (danger, v1's words). It answers */
     /* .errors: if the vsj does not allow the event; no snapshot <id> */
+
+    /** a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)") **/
+
+    set_snapshot_file(args: { id: SnapshotId, path: string }): MutResult {
+        const allowed = check_event("set_snapshot_file")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isStr(args.path)) return err("set_snapshot_file: path must be a string")
+        const has = Diagram.has_snapshot({ id: args.id })
+        if (isErr(has)) return has
+        if (!val(has)) return err(`set_snapshot_file: no snapshot ${JSON.stringify(args.id)}`)
+        // a blank path: it points at no file
+        let file: string | null = args.path.trim()
+        if (file === "") file = null
+        const set = Diagram.set_snapshot_file({ id: args.id, file })
+        if (isErr(set)) return set
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: the snapshot <id> points at the file <path>, taken without the space at either end (Diagram.set_snapshot_file: one undo step, "set snapshot file"; none when it points there already). A blank <path>: it points at no file. It answers */
+    /* .details: as set_file is for a line. The page asks for the path in a dialog of one field, the path it has filled in: S-f for the snapshot shown (specs/vsj.ts, SnapStrip). The path is kept as it was typed: absolute, from "~", or from the directory of the diagram's file. Nothing looks whether there is such a file until it is opened (open_snapshot_file). Any snapshot can be given a file, not only the one shown, and giving it one does not show it. A snapshot that points at a file shows it: the file's name under its thumbnail's name */
+    /* .errors: if the vsj does not allow the event; no snapshot <id> */
+
+    open_snapshot_file(args: { id: SnapshotId }): MutResult {
+        const allowed = check_event("open_snapshot_file")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args)) return err("open_snapshot_file: args must be { id }")
+        const pointed = snapshot_file_of("open_snapshot_file", args.id)
+        if (isErr(pointed)) return pointed
+        const msg = val(pointed)
+        if (msg === null) return notify_and_answer("this snapshot points at no file", "info")
+        open_file({ file: msg.file, base: msg.base })
+        return OK
+    },
+    /* .endpoint */
+    /* .sends open_file */
+    /* .effect: sends snapshot_file(<id>) to external.ts, which opens that file in emacs (a new terminal window) and answers pointed_file_opened, as it does for a line's file (open_pointed_file: the same message, the same answer). A snapshot that points at no file: nothing is sent, only a notif ("this snapshot points at no file", info), and it answers. Changes no state */
+    /* .details: a click on the file's name under a thumbnail, or S-o for the snapshot shown. external.ts makes the path it opens, as for a line: "~" at the start of <file> is the home directory; a <file> that is not absolute is taken from <base>. A file that is not there is not opened: it answers with the error "no such file: <the path it made>" */
+    /* .errors: if the vsj does not allow the event; no snapshot <id> */
+
+    snapshot_file(args: { id: SnapshotId }): YldResult<{ file: string, base: Path } | null> {
+        if (!isObj(args)) return err("snapshot_file: args must be { id }")
+        return snapshot_file_of("snapshot_file", args.id)
+    },
+    /* .returns: what open_snapshot_file(<id>) sends: the snapshot's file as it is stored, and the directory a path that is not absolute is taken from, the one pointed_file gives: that of the diagram's file (its path up to the last "/"; "." when it has none), state.dir for a diagram never saved. null when the snapshot points at no file */
+    /* .errors: no snapshot <id> */
+
+    /** the selection duplicated (weston, 10-Dec: "also make shift-d duplicate like the prototype") **/
+
+    duplicate_selection(args: { dx: number, dy: number }): MutResult {
+        const allowed = check_event("duplicate_selection")
+        if (isErr(allowed)) return allowed
+        if (!isObj(args) || !isNum(args.dx) || !isNum(args.dy)) return err("duplicate_selection: dx and dy must be finite numbers")
+        const selected = Diagram.selected(null)
+        if (isErr(selected)) return selected
+        if (val(selected).length === 0) return answer()
+        const made = Diagram.duplicate({ ids: val(selected), dx: args.dx, dy: args.dy })
+        if (isErr(made)) return made
+        return answer()
+    },
+    /* .endpoint */
+    /* .effect: adds copies of the selected elements shifted by <dx>, <dy>, and the copies alone are selected (Diagram.duplicate of the selection: one undo step, "duplicate 1 element" or "duplicate <n> elements"). With nothing selected nothing changes. The tool in hand stays. It answers */
+    /* .details: S-d (v1's key, the canvas context; v1: "duplicate and grab"). The page grabs ghost copies of the selection: they are drawn following the mouse, as a grab (g) moves the selection itself, x and y holding them to an axis, while the originals stay where they are. Confirming the grab (a click, RET, SPC) sends this with how far the copies were taken; cancelling it (ESC, the right button) sends nothing, so a duplicate that is cancelled leaves no copies and no step (v1 added the copies first and grabbed them after). Confirmed where it began, <dx> and <dy> are 0: the copies lie on their originals, selected */
+    /* .errors: if the vsj does not allow the event; what Diagram.duplicate refuses of <dx>, <dy> (not a finite number) */
 
 }

@@ -1,13 +1,15 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The verbs are what v1's main.js did to its doc object; the file's shape is specs/format.ts; the properties table is v1's model.js (PROPS, mutualProps) and main.js (applyProp)
 // note: 09-Dec fewer modules (vibes/TODO_reduce_modules.md): Elements, Snapshots and Palette (and Props, +inc1) were modules under Doc, which mostly forwarded to them; their state and rules are Doc's own now. The element shapes are in specs/shapes.ts
 // note: 09-Dec weston dropped increment 1 (v1 parity: "we don't need v1 parity"). What full/specs marks +inc1 is not planned and is never cut into specs/ (tools/cut_core.py)
-// note: cut from full/specs/doc.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5. What is of another increment (marked +incN there) is left out
+// note: cut from full/specs/doc.ts by tools/cut_core.py: the core and +inc2 and +inc3 and +inc4 and +inc5 and +inc6 and +inc7. What is of another increment (marked +incN there) is left out
 
 /**** Doc ****/
 /* .description: the document: one diagram: its page, its palette, its row of snapshots and the elements of each, and the rules that span them. Every verb works on the current snapshot (the one shown and edited) unless it names another. It knows no history, no file, no selection and no tool: Diagram, over it, makes each verb an undoable step. A new Doc is a new diagram: one empty snapshot "snapshot_0", the starting palette of ten colors (state.palette), a 1600 x 900 page. Snapshots: a row, oldest on the left; each has an id (v1 knew a snapshot by its place in the row; with an id a delete does not renumber the others) and a name, and there is always at least one. Elements: boxes, texts, lines and brush strokes; every snapshot has its own list, in the order added (which is their order within a layer: latest on top). The ids come from one counter for the whole diagram, so an id is never used twice in a snapshot, and a snapshot copied from another keeps the ids of its elements. What a move, a resize or a marquee does to an element is Shapes'. Palette: its colors in order, never empty; an element keeps its own copy of the color it was drawn in, so changing or removing a palette color changes no element. Its state is in memory. */
 // properties. set_prop is the one way to change a property of an element once it is drawn (what Gui.set_label and set_file use; an LLM, +inc4, uses all of it: Llm exposes Diagram.set_prop). The table, which types have a property and what fits it (prop_fits): color (box, text, line, brush): a Hex. width (box, line, brush): a number, kept within 1 to 24. fill (box): "none", "tint" or "solid". radius (box): a number, within 0 to 60. dashed (box, line): a boolean. size (text): a number, within 8 to 120. bold (text): a boolean. label (line): a string, "" for none. kickback (line): a boolean. file (line): null, or a string that is not blank (empty or only whitespace). A text's text is not in the table: set_text has it. This is +inc1's table without its edit pane (fields, Field): pulled in 09-Dec, when +inc1 was dropped, because a line's label and file had no other way in
 // the palette is changed with add_color, change_color and remove_color (09-Dec weston, vibes/TODO_followup_attach_hotkeys.md: "i cant edit the palette anymore?"; v1 could, and it went with the dropped +inc1). Pulled in from +inc1 as set_prop was: these three and can_remove_color, nothing else of it
+// the elements named are duplicated (duplicate; weston, 10-Dec: "also make shift-d duplicate like the prototype"): v1's S-d, which went with the dropped +inc1. +inc1 had put_copies for it and for paste (whole elements, from a clipboard); a duplicate names what is in the snapshot, so it takes ids, and put_copies stays dropped
+// a snapshot points at a file, as a line does (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"). The row holds it (state.files, Row.files), set_snapshot_file sets it, snapshots() tells it. A path as the user gave it, never blank, as a line's file is (specs/shapes.ts, Line.file); nothing here looks whether there is such a file. It is the snapshot's own, as its name is: a new snapshot copies the elements of the current one and points at no file
 // delete_snapshot and can_delete_snapshot come back from the dropped +inc1 too (09-Dec weston: "make sure we can delete a snapshot")
 // two verbs of the dropped +inc1 come back for weston's brainstorm (09-Dec: "following initial_brainstorm.txt is a requirement"; vibes/TODO_plus5_brainstorm.md): a line's label is put anywhere without the line moving (move_label: label_off), and a snapshot is renamed (rename_snapshot). The edit pane that +inc1 drew from Doc.fields is drawn by the page from Shapes.fields; a property is changed with set_prop, as since +inc3
 // lines know their boxes. A line carries the box each of its ends is on (from_box, to_box: specs/shapes.ts), and Doc keeps the two right with Links (specs/links.ts, which has the rules) inside the verb that changes a box or a line, so no caller can leave them stale. Its verbs keep three things true of the snapshot they work on: an end that is on a box names a box of the line's own snapshot; a free end is in reach of no box (Links.box_at: within 24px of no box's border; it would have been taken); an end on a box has followed every move and resize of that box. "The lines are linked again" below: every line of the current snapshot becomes Links.linked(line, [], the boxes of the snapshot), which looks up the free ends and those whose box is gone
@@ -16,8 +18,8 @@ import { type Hex, type Element, type ElementId, type LinePoint, type Stroke, ty
 
 /*** datashapes ***/
 type SnapshotId = number;
-type SnapshotInfo = { id: SnapshotId, name: string };
-type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number };   // the row of snapshots: state.order, names, current, counter
+type SnapshotInfo = { id: SnapshotId, name: string, file: string | null };   // file: the file the snapshot points at; null: none
+type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number, files: Record<SnapshotId, string> };   // the row of snapshots: state.order, names, current, counter, files
 type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };   // the elements of every snapshot: state.by_snapshot, next_id
 type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
 type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "size" | "bold" | "label" | "kickback" | "file";
@@ -34,6 +36,7 @@ var order: SnapshotId[] = [0];
 var names: Record<SnapshotId, string> = { 0: "snapshot_0" };
 var current: SnapshotId = 0;
 var counter: number = 1;   // the id of the next snapshot, and the number in its name
+var files: Record<SnapshotId, string> = {};   // the file each snapshot points at, by its id: a path as the user gave it, never blank. A snapshot that points at none has no entry
 // the elements
 var by_snapshot: Record<SnapshotId, Element[]> = { 0: [] };
 var next_id: ElementId = 1;
@@ -103,6 +106,7 @@ interface _interface {
     new_snapshot();
     /* .effect: a new snapshot with id counter and name "snapshot_<counter>" goes last in the row, holding a copy of every element of the current one (ids and order kept), and becomes current; counter goes up by 1 */
     /* .details: a copy: a change in one snapshot is not a change in the other */
+    /* .details: the new snapshot points at no file, whatever the current one points at: the file is a snapshot's own, as its name is */
     /* .details: a copied line is on the copies of its boxes: the ids are kept, and from_box and to_box name boxes of the line's own snapshot. A box moved in one snapshot takes only that snapshot's lines along */
 
     select_snapshot(id: SnapshotId);
@@ -113,11 +117,13 @@ interface _interface {
 
     reset();
     /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", the starting palette, ids from 1, last_added [] */
+    /* .details: its snapshot points at no file (files {}) */
 
     set_state(state: DocState);
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
     /* .details: a line's file is part of being a whole line: null, or a string that is not blank */
+    /* .errors: <state.snapshots.files> is not an object (a row without files is not a whole row); it has an id that is not in order; one of its files is not a string, or is blank (empty or only whitespace). {} is no snapshot pointing at a file */
     /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end in reach of a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
 
     get_state(): DocState;
@@ -191,10 +197,25 @@ interface _interface {
     delete_snapshot(id: SnapshotId);
     /* .effect: takes <id> out of the row and forgets its name and its elements. When it was current, the one that takes its place in the row (the one after it) becomes current, or, when it was the last, the one before it. Another snapshot deleted: current stays. counter does not go back: its id is never used again, and neither are the ids of its elements (next_id stays) */
     /* .details: 09-Dec weston: "make sure we can delete a snapshot". It was +inc1's, as v1's key S-<delete> was (v1 asked first; here it is one undo step, Diagram.delete_snapshot). The row is never empty */
+    /* .details: the file it pointed at is forgotten with it (its entry of files) */
     /* .errors: can_delete_snapshot() is false; no snapshot <id> */
 
     can_delete_snapshot(): boolean;
     /* .returns: whether there is more than one snapshot: the last one is not deleted */
+
+    /** a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)") **/
+
+    set_snapshot_file(id: SnapshotId, file: string | null);
+    /* .effect: the snapshot <id> points at the file <file>, kept as given; null: it points at none (its entry of files is gone). Its name, its elements, its place in the row and which snapshot is current are as they were */
+    /* .details: any snapshot, not only the current one. A path as the user gave it: absolute, from "~", or from the directory of the diagram's file. Nothing looks whether there is such a file (it is looked for when it is opened: specs/gui.ts, open_snapshot_file). Two snapshots may point at one file */
+    /* .errors: no snapshot <id>; <file> is neither null nor a string; <file> is blank (empty or only whitespace) */
+
+    /** elements duplicated (weston, 10-Dec: "also make shift-d duplicate like the prototype"; v1's S-d) **/
+
+    duplicate(ids: ElementId[], dx: number, dy: number);
+    /* .effect: adds a copy of each of the elements <ids> to the current snapshot, shifted by <dx>, <dy> (Shapes.moved), each with the next id. The copies go after everything that is there (on top), in the order their originals were added, not the order of <ids>; an id named twice is copied once. A copy is its original in everything but its id and its place: color, width, text, label, label_off, file and the rest. last_added becomes the copies' ids, in that order */
+    /* .details: a copied line: an end that was on a box that is also one of <ids> is on the copy of that box (from_box, to_box name the copy), and the line is shifted as a whole, as a line moved with its boxes is (move). Any other end, free or on a box that is not copied, is looked up afresh where it lands (Links.linked with those ends, among the boxes of the snapshot, the copies included: on the box whose border is nearest, within reach, or free; a p3 that lands on a box is seated on it). Then the lines are linked again: a free end of another line that is now in reach of a copied box is on it, where it is */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; <dx> or <dy> is not a finite number. Nothing is added and no id is used up when it is refused */
 
     /** reading **/
 
@@ -219,7 +240,7 @@ interface _interface {
     /* .returns: state.last_added */
 
     snapshots(): SnapshotInfo[];
-    /* .returns: id and name of every snapshot, in row order */
+    /* .returns: id, name and file of every snapshot, in row order; file is null for a snapshot that points at none */
 
     current_snapshot(): SnapshotId;
     /* .returns: state.current */

@@ -17,25 +17,25 @@ Vsj.get_diff
 Vsj.settle_diff
 
 # show_snapshots: order, current, and name and picture of each by its id
-Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}}
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<path/>"}, "files": {}}
 Vsj.get_diff
 > [{"op": "replace", "path": "/snapshots/order", "value": [0, 1]}, {"op": "replace", "path": "/snapshots/current", "value": 1},
 > {"op": "add", "path": "/snapshots/by_id/0", "value": {"name": "a", "svg": "<g/>"}}, {"op": "add", "path": "/snapshots/by_id/1", "value": {"name": "b", "svg": "<path/>"}}]
 Vsj.settle_diff
 # one picture changes: one small patch
-Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}}
+Vsj.show_snapshots {"order": [0, 1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}, "files": {}}
 Vsj.get_diff
 > [{"op": "replace", "path": "/snapshots/by_id/1/svg", "value": "<rect/>"}]
 Vsj.settle_diff
 # only the ids of the order are kept
-Vsj.show_snapshots {"order": [1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}}
+Vsj.show_snapshots {"order": [1], "current": 1, "names": {"0": "a", "1": "b"}, "svgs": {"0": "<g/>", "1": "<rect/>"}, "files": {}}
 Vsj.get_diff
 > [{"op": "replace", "path": "/snapshots/order", "value": [1]}, {"op": "remove", "path": "/snapshots/by_id/0"}]
 Vsj.settle_diff
 # a name or a picture that is missing for an id of the order is refused
-Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b"}, "svgs": {"1": "<g/>", "2": "<g/>"}}
+Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b"}, "svgs": {"1": "<g/>", "2": "<g/>"}, "files": {}}
 ! *
-Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b", "2": "c"}, "svgs": {"1": "<g/>"}}
+Vsj.show_snapshots {"order": [1, 2], "current": 1, "names": {"1": "b", "2": "c"}, "svgs": {"1": "<g/>"}, "files": {}}
 ! *
 Vsj.discard_diff
 

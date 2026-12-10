@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Doc Implementation //// (spec: specs/doc.ts)
 // The document: one diagram: its page, its palette, its row of snapshots and the elements of each,
 // and the rules that span them. Every verb works on the current snapshot unless it names another.
@@ -9,6 +9,9 @@
 // again" (relinked): every line of the snapshot becomes Links.linked(line, [], its boxes).
 // Properties: set_prop is the one way to change a property of an element once it is drawn; the
 // table (PROPS) says which types have a property and what fits it.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
+// lines rn)"): the row holds the file each snapshot points at (files), set_snapshot_file sets it.
+// +7 (weston: "also make shift-d duplicate like the prototype"): duplicate copies elements by id.
 import { type YldResult, type MutResult, OK, ok, err, isErr, val, isObj, isStr, isBool, isNum, isCount, isPoint, isRect, isIdList, copy, unique } from "./_util.ts"
 import { PROPS, type Prop, DRAW_WIDTH, TEXT_SIZE, BOX_RADIUS, PAGE_W, PAGE_H, NEW_PALETTE, isStroke, isFileOrNull, state_problem, canon_state, canon_row, arrow_ends } from "./checks.ts"
 import { is_hex } from "./color.ts"
@@ -23,8 +26,8 @@ import { _module as _exposed_Shapes } from "./_shapes.ts";
 
 // -- datashapes -- //
 export type SnapshotId = number;
-export type SnapshotInfo = { id: SnapshotId, name: string };
-export type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number };   // the row of snapshots: state.order, names, current, counter
+export type SnapshotInfo = { id: SnapshotId, name: string, file: string | null };   // file: the file the snapshot points at; null: none
+export type Row = { order: SnapshotId[], names: Record<SnapshotId, string>, current: SnapshotId, counter: number, files: Record<SnapshotId, string> };   // the row of snapshots: state.order, names, current, counter, files
 export type All = { by_snapshot: Record<SnapshotId, Element[]>, next_id: ElementId };   // the elements of every snapshot: state.by_snapshot, next_id
 export type DocState = { page: Size, palette: Hex[], snapshots: Row, elements: All };   // everything a diagram is: what undo restores and what a file holds
 export type PropName = "color" | "width" | "fill" | "radius" | "dashed" | "size" | "bold" | "label" | "kickback" | "file";
@@ -38,6 +41,7 @@ var order: SnapshotId[] = [0];
 var names: Record<SnapshotId, string> = { 0: "snapshot_0" };
 var current: SnapshotId = 0;
 var counter: number = 1;   // the id of the next snapshot, and the number in its name
+var files: Record<SnapshotId, string> = {};   // the file each snapshot points at, by its id: a path as the user gave it, never blank. A snapshot that points at none has no entry
 // the elements
 var by_snapshot: Record<SnapshotId, Element[]> = { 0: [] };
 var next_id: ElementId = 1;
@@ -164,6 +168,7 @@ function put_state(state: DocState) {
     names = fresh.snapshots.names
     current = fresh.snapshots.current
     counter = fresh.snapshots.counter
+    files = fresh.snapshots.files
     by_snapshot = fresh.elements.by_snapshot
     next_id = fresh.elements.next_id
     last_added = []
@@ -200,6 +205,8 @@ interface _interface {
     rename_snapshot(args: { id: SnapshotId, name: string }): MutResult;
     delete_snapshot(args: { id: SnapshotId }): MutResult;
     can_delete_snapshot(args: null): YldResult<boolean>;
+    set_snapshot_file(args: { id: SnapshotId, file: string | null }): MutResult;
+    duplicate(args: { ids: ElementId[], dx: number, dy: number }): MutResult;
     elements(args: null): YldResult<Element[]>;
     elements_of(args: { snapshot: SnapshotId }): YldResult<Element[]>;
     has_element(args: { id: ElementId }): YldResult<boolean>;
@@ -222,6 +229,7 @@ export const _muts = [
     "new_snapshot", "select_snapshot", "reset", "set_state", "link_free_ends",
     "set_prop", "swing_line", "straighten_line", "add_color", "change_color", "remove_color",
     "connect", "move_label", "rename_snapshot", "delete_snapshot",
+    "set_snapshot_file", "duplicate",
 ];
 
 export const _module: _interface = {
@@ -441,6 +449,7 @@ export const _module: _interface = {
     },
     /* .effect: a new snapshot with id counter and name "snapshot_<counter>" goes last in the row, holding a copy of every element of the current one (ids and order kept), and becomes current; counter goes up by 1 */
     /* .details: a copy: a change in one snapshot is not a change in the other */
+    /* .details: the new snapshot points at no file, whatever the current one points at: the file is a snapshot's own, as its name is */
     /* .details: a copied line is on the copies of its boxes: the ids are kept, and from_box and to_box name boxes of the line's own snapshot. A box moved in one snapshot takes only that snapshot's lines along */
 
     select_snapshot(args: { id: SnapshotId }): MutResult {
@@ -457,12 +466,13 @@ export const _module: _interface = {
         put_state({
             page: { w: PAGE_W, h: PAGE_H },
             palette: NEW_PALETTE,
-            snapshots: { order: [0], names: { 0: "snapshot_0" }, current: 0, counter: 1 },
+            snapshots: { order: [0], names: { 0: "snapshot_0" }, current: 0, counter: 1, files: {} },
             elements: { by_snapshot: { 0: [] }, next_id: 1 },
         })
         return OK
     },
     /* .effect: the document becomes a new diagram, the starting state: one empty snapshot "snapshot_0", the starting palette, ids from 1, last_added [] */
+    /* .details: its snapshot points at no file (files {}) */
 
     set_state(args: { state: DocState }): MutResult {
         if (!isObj(args)) return err("set_state: args must be { state }")
@@ -475,13 +485,14 @@ export const _module: _interface = {
     /* .effect: the document becomes <state>, taken as it is (the row in any order, its ids need not be 0..n); last_added becomes []. What is added next takes its counters (snapshots.counter, elements.next_id) */
     /* .errors: nothing changes when anything is refused. <state.palette> is empty, or one of its colors is not a Hex. <state.snapshots>: order is empty or has an id twice; names does not have exactly the ids of order; current is not in order; an id is not below counter. <state.elements>: its snapshots are not exactly those of the row; an id is used twice in one snapshot (the same id in two snapshots is how a copied snapshot is), or is not below next_id; an element is not a whole element of its type (specs/shapes.ts) */
     /* .details: a line's file is part of being a whole line: null, or a string that is not blank */
+    /* .errors: <state.snapshots.files> is not an object (a row without files is not a whole row); it has an id that is not in order; one of its files is not a string, or is blank (empty or only whitespace). {} is no snapshot pointing at a file */
     /* .errors: a line's from_box or to_box is not null and not the id of a box of the line's own snapshot. A free end in reach of a box is not refused and not looked up: the state is taken as it is (what History hands back is right already; a file's is put right by link_free_ends) */
 
     get_state(args: null): YldResult<DocState> {
         return ok({
             page: { w: page.w, h: page.h },
             palette: [...palette],
-            snapshots: canon_row({ order, names, current, counter }),
+            snapshots: canon_row({ order, names, current, counter, files }),
             elements: { by_snapshot: copy(by_snapshot), next_id },
         })
     },
@@ -678,6 +689,7 @@ export const _module: _interface = {
         const at = order.indexOf(args.id)
         order.splice(at, 1)
         delete names[args.id]
+        delete files[args.id]
         delete by_snapshot[args.id]
         // the one that takes its place in the row, or the one before it when it was the last
         if (current === args.id) current = order[Math.min(at, order.length - 1)]
@@ -685,12 +697,74 @@ export const _module: _interface = {
     },
     /* .effect: takes <id> out of the row and forgets its name and its elements. When it was current, the one that takes its place in the row (the one after it) becomes current, or, when it was the last, the one before it. Another snapshot deleted: current stays. counter does not go back: its id is never used again, and neither are the ids of its elements (next_id stays) */
     /* .details: 09-Dec weston: "make sure we can delete a snapshot". It was +inc1's, as v1's key S-<delete> was (v1 asked first; here it is one undo step, Diagram.delete_snapshot). The row is never empty */
+    /* .details: the file it pointed at is forgotten with it (its entry of files) */
     /* .errors: can_delete_snapshot() is false; no snapshot <id> */
 
     can_delete_snapshot(args: null): YldResult<boolean> {
         return ok(order.length > 1)
     },
     /* .returns: whether there is more than one snapshot: the last one is not deleted */
+
+    /** a snapshot points at a file (weston, 09-Dec: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)") **/
+
+    set_snapshot_file(args: { id: SnapshotId, file: string | null }): MutResult {
+        if (!isObj(args) || !isCount(args.id) || !order.includes(args.id)) return err(`set_snapshot_file: no snapshot ${JSON.stringify(args?.id)}`)
+        if (args.file !== null && !isStr(args.file)) return err("set_snapshot_file: file must be a string or null")
+        if (args.file !== null && args.file.trim() === "") return err("set_snapshot_file: file is empty or only whitespace")
+        if (args.file === null) delete files[args.id]
+        else files[args.id] = args.file
+        return OK
+    },
+    /* .effect: the snapshot <id> points at the file <file>, kept as given; null: it points at none (its entry of files is gone). Its name, its elements, its place in the row and which snapshot is current are as they were */
+    /* .details: any snapshot, not only the current one. A path as the user gave it: absolute, from "~", or from the directory of the diagram's file. Nothing looks whether there is such a file (it is looked for when it is opened: specs/gui.ts, open_snapshot_file). Two snapshots may point at one file */
+    /* .errors: no snapshot <id>; <file> is neither null nor a string; <file> is blank (empty or only whitespace) */
+
+    /** elements duplicated (weston, 10-Dec: "also make shift-d duplicate like the prototype"; v1's S-d) **/
+
+    duplicate(args: { ids: ElementId[], dx: number, dy: number }): MutResult {
+        if (!isObj(args) || !isIdList(args.ids)) return err("duplicate: ids must be a list of element ids")
+        if (args.ids.length === 0) return err("duplicate: ids is empty")
+        if (!isNum(args.dx) || !isNum(args.dy)) return err("duplicate: dx and dy must be finite numbers")
+        const ids = unique(args.ids)
+        const missing = first_missing(ids)
+        if (missing !== null) return err(`duplicate: no element ${missing} in the current snapshot`)
+        // the originals in the order they were added, and the id each copy gets; nothing changes before all is worked out
+        const list = by_snapshot[current]
+        const originals = list.filter(el => ids.includes(el.id))
+        const copy_id: Record<ElementId, ElementId> = {}
+        let next = next_id
+        for (const el of originals) {
+            copy_id[el.id] = next
+            next += 1
+        }
+        const copies: Element[] = []
+        const afresh: Record<ElementId, LineEnd[]> = {}
+        for (const el of originals) {
+            const shifted = Shapes.moved({ element: el, dx: args.dx, dy: args.dy })
+            if (isErr(shifted)) return shifted
+            const now = { ...val(shifted), id: copy_id[el.id] }
+            if (now.type === "line") {
+                // an end on a box that is copied too is on that box's copy; any other end is looked up where it lands
+                const ends: LineEnd[] = []
+                if (now.from_box !== null && ids.includes(now.from_box)) now.from_box = copy_id[now.from_box]
+                else ends.push("p0")
+                if (now.to_box !== null && ids.includes(now.to_box)) now.to_box = copy_id[now.to_box]
+                else ends.push("p3")
+                afresh[now.id] = ends
+            }
+            copies.push(now)
+        }
+        // the copies on top, then every line of the snapshot linked again (a free end in reach of a copied box is on it)
+        const linked = relinked([...list, ...copies], afresh)
+        if (isErr(linked)) return linked
+        by_snapshot[current] = val(linked)
+        next_id = next
+        last_added = copies.map(el => el.id)
+        return OK
+    },
+    /* .effect: adds a copy of each of the elements <ids> to the current snapshot, shifted by <dx>, <dy> (Shapes.moved), each with the next id. The copies go after everything that is there (on top), in the order their originals were added, not the order of <ids>; an id named twice is copied once. A copy is its original in everything but its id and its place: color, width, text, label, label_off, file and the rest. last_added becomes the copies' ids, in that order */
+    /* .details: a copied line: an end that was on a box that is also one of <ids> is on the copy of that box (from_box, to_box name the copy), and the line is shifted as a whole, as a line moved with its boxes is (move). Any other end, free or on a box that is not copied, is looked up afresh where it lands (Links.linked with those ends, among the boxes of the snapshot, the copies included: on the box whose border is nearest, within reach, or free; a p3 that lands on a box is seated on it). Then the lines are linked again: a free end of another line that is now in reach of a copied box is on it, where it is */
+    /* .errors: <ids> is empty; one of <ids> is not in the current snapshot; <dx> or <dy> is not a finite number. Nothing is added and no id is used up when it is refused */
 
     /** reading **/
 
@@ -741,11 +815,13 @@ export const _module: _interface = {
     snapshots(args: null): YldResult<SnapshotInfo[]> {
         const out: SnapshotInfo[] = []
         for (const id of order) {
-            out.push({ id, name: names[id] })
+            let file: string | null = null
+            if (Object.hasOwn(files, String(id))) file = files[id]
+            out.push({ id, name: names[id], file })
         }
         return ok(out)
     },
-    /* .returns: id and name of every snapshot, in row order */
+    /* .returns: id, name and file of every snapshot, in row order; file is null for a snapshot that points at none */
 
     current_snapshot(args: null): YldResult<SnapshotId> {
         return ok(current)

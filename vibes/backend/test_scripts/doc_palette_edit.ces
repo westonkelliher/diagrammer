@@ -65,7 +65,7 @@ Doc.palette
 > ["#101010", "#ffffff", "#6b7280", "#c8640a", "#18914a", "#2f7cf6", "#7c4ddb", "#fde9a8", "#cfe0fc", "#ff8800", "#11223380", "#abcdef"]
 
 # never empty: the last color cannot be removed
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "snapshot_0"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 Doc.remove_color {"index": 0}
 Doc.palette
 > ["#ffffff"]

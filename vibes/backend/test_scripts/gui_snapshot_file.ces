@@ -1,0 +1,77 @@
+# Gui, +6: the file a snapshot points at. Run from backend/. Nothing here sends to external.ts: opening would start emacs,
+# so what open_snapshot_file would send is read (snapshot_file); what it is answered with is pointed_file_opened (gui_pointers).
+
+Gui.startup {"dir": "/tmp/diagrammer-test-dir"}
+Gui.page_load
+Gui.add_box {"x": 100, "y": 100, "w": 200, "h": 100}
+Gui.get_full_vsj
+> {"snapshots": {"order": [0], "by_id": {"0": {"name": "snapshot_0", "file": null}}}}
+
+# --- set_snapshot_file: one undo step. The path is kept as typed, without the space at either end. The thumbnail's picture is as it was
+Gui.set_snapshot_file {"id": 0, "path": "  docs/overview.md "}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/history/undo_label", "value": "set snapshot file"}, {"op": "replace", "path": "/snapshots/by_id/0/file", "value": "docs/overview.md"}]
+# where it points already: no step, nothing to patch
+Gui.set_snapshot_file {"id": 0, "path": "docs/overview.md"}
+Gui.get_pending_diff
+> []
+Gui.get_full_vsj
+> {"file": {"dirty": true}, "snapshots": {"by_id": {"0": {"name": "snapshot_0", "file": "docs/overview.md"}}}, "canvas": {"selected": [1]}}
+# a blank path: it points at no file; again: nothing
+Gui.set_snapshot_file {"id": 0, "path": "  "}
+Gui.get_pending_diff
+> [{"op": "replace", "path": "/snapshots/by_id/0/file", "value": null}]
+Gui.set_snapshot_file {"id": 0, "path": ""}
+Gui.get_pending_diff
+> []
+Gui.undo
+Gui.get_full_vsj
+> {"snapshots": {"by_id": {"0": {"file": "docs/overview.md"}}}, "history": {"undo_label": "set snapshot file", "redo_label": "set snapshot file"}}
+
+# a snapshot that is not shown: it is given the file, and the one shown stays. The new snapshot points at none
+Gui.new_snapshot
+Gui.set_snapshot_file {"id": 0, "path": "~/notes/to do.md"}
+Gui.get_full_vsj
+> {"snapshots": {"order": [0, 1], "current": 1, "by_id": {"0": {"file": "~/notes/to do.md"}, "1": {"name": "snapshot_1", "file": null}}}, "history": {"undo_label": "set snapshot file"}}
+
+# --- what open_snapshot_file sends: the file as it is stored, and the directory a path that is not absolute is taken from.
+# A diagram never saved: the diagrams' directory
+Gui.snapshot_file {"id": 0}
+> {"file": "~/notes/to do.md", "base": "/tmp/diagrammer-test-dir"}
+# a saved one: the directory of its file
+Gui.saved {"path": "/tmp/elsewhere/d/my diagram.json", "error": null}
+Gui.snapshot_file {"id": 0}
+> {"file": "~/notes/to do.md", "base": "/tmp/elsewhere/d"}
+Gui.saved {"path": "here.json", "error": null}
+Gui.snapshot_file {"id": 0}
+> {"file": "~/notes/to do.md", "base": "."}
+# a snapshot that points at no file: null, and opening it only tells so: no step, nothing else changes
+Gui.snapshot_file {"id": 1}
+> null
+Gui.open_snapshot_file {"id": 1}
+Gui.get_full_vsj
+> {"notif": {"text": "this snapshot points at no file", "kind": "info"}, "history": {"undo_label": "set snapshot file", "can_redo": false}, "snapshots": {"current": 1}}
+
+# what is no snapshot is a bug of the page
+Gui.set_snapshot_file {"id": 9, "path": "a.md"}
+! *
+Gui.open_snapshot_file {"id": 9}
+! *
+Gui.snapshot_file {"id": 9}
+! *
+
+# --- a file whose snapshots point at files opens with them; its directory is where their paths are taken from
+Gui.load_diagram {"diagram_fixture": "fixtures/snapshot_files.json", "hash": "344cfe0af407b0c2c88ab1930121f723ccfa2eed11b73e928d097c9e6f35cc12"}
+Gui.get_full_vsj
+> {"snapshots": {"order": [0, 1, 2], "current": 0, "by_id": {"0": {"name": "overview", "file": "docs/overview.md"}, "1": {"name": "the detail", "file": null}, "2": {"name": "notes", "file": "~/notes/to do.md"}}}, "file": {"dirty": false}}
+Gui.snapshot_file {"id": 0}
+> {"file": "docs/overview.md", "base": "fixtures"}
+Gui.snapshot_file {"id": 1}
+> null
+# a deleted snapshot's thumbnail goes, file and all; undo brings both back
+Gui.delete_snapshot {"id": 0}
+Gui.get_full_vsj
+> {"snapshots": {"order": [1, 2], "by_id": {"1": {"file": null}, "2": {"file": "~/notes/to do.md"}}}}
+Gui.undo
+Gui.get_full_vsj
+> {"snapshots": {"order": [0, 1, 2], "by_id": {"0": {"name": "overview", "file": "docs/overview.md"}}}}

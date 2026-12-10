@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. His words (vibes/backend/specs/gui.ts, proc2 RULINGS.md):
 // > 09-Dec-2026 pretty much anything where state changes for every pixel the mouse is registered as moving (like click drag) can be frontend state
 // > 03-Dec-2026 all GuiState must exist in 1 object.
@@ -6,6 +6,8 @@
 // So: ONE object, holding only what is in progress on the page. A gesture is here while the mouse is down (or the
 // text is being typed, or the dialog is open), ends in one event for the backend, and is gone when the answer is in.
 // Nothing here is a copy of the document, the selection, the tool or the color: those are read from the vsj.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): the
+// dialog snapshot-file. +7 (weston: "also make shift-d duplicate like the prototype"): a grab of copies (S-d).
 import type { ElementId, Point, SelectMode, Stroke, Oklch, PropName } from "./backend.ts"
 
 // a mouse drag on the canvas. One shape for every kind: a field a kind does not use keeps its starting value
@@ -25,8 +27,10 @@ export type Drag = {
     points: Stroke,              // brush: the stroke so far
 }
 
-// a grab (g): the selection follows the mouse without a button held, from where the mouse was when g was pressed
-export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean }
+// a grab (g): the selection follows the mouse without a button held, from where the mouse was when g was pressed.
+// copies (S-d, +7): ghost copies of the selection follow the mouse and the originals stay; confirmed, it is
+// duplicate_selection, cancelled nothing
+export type Grab = { start: Point, axis: "x" | "y" | null, sent: boolean, copies: boolean }
 
 // text being typed in the editor over the canvas. id null: a new text at x, y
 export type Typing = { id: ElementId | null, x: number, y: number, text: string, original: string, sent: boolean }
@@ -37,9 +41,9 @@ export type Typing = { id: ElementId | null, x: number, y: number, text: string,
 // what the four sliders write too), for the palette's swatch <index>, or a new color (index null); oklch: the four
 // sliders' values, kept with the text so a slider taken through gray keeps the hue it was at; clipped: the last
 // slider moved gave a color sRGB has not, and the chroma was lowered (+5). snapshot: one field (name) that renames
-// the snapshot <id> (+5)
+// the snapshot <id> (+5). snapshot-file: one field (name) for the file the snapshot <id> points at (+6)
 export type Dialog = {
-    kind: "open" | "save" | "discard" | "label" | "file" | "color" | "snapshot",
+    kind: "open" | "save" | "discard" | "label" | "file" | "color" | "snapshot" | "snapshot-file",
     filter: string, cursor: number, name: string, then: "new" | "open" | "file" | null, id: number | null, index: number | null, sent: boolean,
     oklch: Oklch | null, clipped: boolean,
 }

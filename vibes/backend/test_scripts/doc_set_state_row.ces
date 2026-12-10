@@ -1,9 +1,9 @@
 # Doc.set_state: a whole row of snapshots, checked (was Snapshots.set_all)
 
 # a good row is taken as it is: any order, any names, ids need not be 0..n
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {}}, "elements": {"by_snapshot": {"1": [], "4": []}, "next_id": 1}}}
 Doc.get_state
-> {"snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5}}
+> {"snapshots": {"order": [4, 1], "names": {"1": "before", "4": "after"}, "current": 1, "counter": 5, "files": {}}}
 Doc.snapshots
 > [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}]
 Doc.current_snapshot
@@ -15,21 +15,21 @@ Doc.snapshots
 > [{"id": 4, "name": "after"}, {"id": 1, "name": "before"}, {"id": 5, "name": "snapshot_5"}]
 
 # refused: no snapshot at all
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [], "names": {}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [], "names": {}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {}, "next_id": 1}}}
 ! *
 # refused: an id twice
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 0], "names": {"0": "a"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 0], "names": {"0": "a"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
 # refused: a name too few, a name too many
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a"}, "current": 0, "counter": 2}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a"}, "current": 0, "counter": 2, "files": {}}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
 ! *
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 2}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 2, "files": {}}, "elements": {"by_snapshot": {"0": []}, "next_id": 1}}}
 ! *
 # refused: a current that is not in the row
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 2, "counter": 3}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 2, "counter": 3, "files": {}}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
 ! *
 # refused: an id that is not below the counter
-Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 1}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
+Doc.set_state {"state": {"page": {"w": 1600, "h": 900}, "palette": ["#000000", "#ffffff"], "snapshots": {"order": [0, 1], "names": {"0": "a", "1": "b"}, "current": 0, "counter": 1, "files": {}}, "elements": {"by_snapshot": {"0": [], "1": []}, "next_id": 1}}}
 ! *
 # nothing changed when it was refused
 Doc.snapshots

@@ -1,9 +1,10 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The routes of server.ts without a browser: a server of its own on a free port, a
 // scratch diagrams directory (a temp dir with a copy of the v1 fixture), its session log in the temp dir too.
 // Checks the health route, the page's files, every one of the 33 events, what is refused, the files written and
 // read, pictures exported and a line's file opened (chrome and the terminal are the stubs of e2e/stubs: no browser
 // and no window is started), and that the session log replays under ceb. Prints PASS/FAIL per check; exits 1 on a failure.
+// +6 (a snapshot's file: set_snapshot_file, open_snapshot_file) and +7 (duplicate_selection): their routes, below.
 // usage: node test_server.mjs
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -344,6 +345,62 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     same("delete_snapshot of no such snapshot: 500 and { err }", [500, true], [none.status, typeof none.body.err === "string"])
 }
 
+// ---- +6, a snapshot points at a file (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)")
+{
+    await event("new_diagram")
+    await event("new_snapshot")
+    const target = path.join(dir, "notes.json")
+    const set = await event("set_snapshot_file", { id: 0, path: " notes.json " })
+    same("set_snapshot_file: the path as it was typed, trimmed, of a snapshot not shown; one step", [200, "notes.json", 1, "set snapshot file"],
+        [set.status, op_at(set.body.ok, "/snapshots/by_id/0/file").value, (await vsj()).snapshots.current, (await vsj()).history.undo_label])
+    const again = await event("set_snapshot_file", { id: 0, path: "notes.json" })
+    same("set_snapshot_file where it points already: answered, nothing to patch", [200, []], [again.status, again.body.ok])
+    const was = stubs().filter(s => s.stub === "opener").length
+    const opened = await event("open_snapshot_file", { id: 0 })
+    for (let i = 0; i < 100 && stubs().filter(s => s.stub === "opener").length === was; i++) await new Promise(r => setTimeout(r, 50))
+    same("open_snapshot_file: the opener is run with the file, from the diagrams directory (never saved), and the page is told; the snapshot shown stays",
+        [200, `opened ${target}`, { stub: "opener", file: target }, 1],
+        [opened.status, op_at(opened.body.ok, "/notif/text").value, stubs().filter(s => s.stub === "opener")[was], (await vsj()).snapshots.current])
+    await event("set_snapshot_file", { id: 0, path: "gone/nowhere.txt" })
+    const gone = await event("open_snapshot_file", { id: 0 })
+    await new Promise(r => setTimeout(r, 300))
+    same("open_snapshot_file of a file that is not there: told, nothing is run", [200, `no such file: ${path.join(dir, "gone", "nowhere.txt")}`, "danger", was + 1],
+        [gone.status, op_at(gone.body.ok, "/notif/text").value, (await vsj()).notif.kind, stubs().filter(s => s.stub === "opener").length])
+    const none = await event("open_snapshot_file", { id: 1 })
+    same("open_snapshot_file of a snapshot without a file: only told", [200, "this snapshot points at no file", "info", was + 1],
+        [none.status, op_at(none.body.ok, "/notif/text").value, (await vsj()).notif.kind, stubs().filter(s => s.stub === "opener").length])
+    const cleared = await event("set_snapshot_file", { id: 0, path: "  " })
+    same("set_snapshot_file with nothing: no file", [200, null], [cleared.status, (await vsj()).snapshots.by_id[0].file])
+    await event("set_snapshot_file", { id: 0, path: "notes.json" })
+    await event("save_as", { name: "snapfile" })
+    const file = JSON.parse(fs.readFileSync(path.join(dir, "snapfile.json"), "utf8"))
+    same("the file keeps the snapshot's file, after its name; a snapshot without one has no such key", [["id", "name", "file", "elements"], "notes.json", ["id", "name", "elements"]],
+        [Object.keys(file.snapshots[0]), file.snapshots[0].file, Object.keys(file.snapshots[1])])
+    await event("new_diagram")
+    await event("load_diagram", { name: "snapfile" })
+    same("opened again, it points there still", "notes.json", (await vsj()).snapshots.by_id[0].file)
+    const bad = await event("set_snapshot_file", { id: 9, path: "a.md" })
+    const bad_open = await event("open_snapshot_file", { id: 9 })
+    same("a snapshot that is not there: 500 and { err }", [500, 500], [bad.status, bad_open.status])
+    same("what open_snapshot_file sends is no route", 404, (await event("snapshot_file", { id: 0 })).status)
+}
+
+// ---- +7, the selection duplicated (weston: "also make shift-d duplicate like the prototype")
+{
+    await event("new_diagram")
+    await event("add_box", { x: 100, y: 100, w: 200, h: 100 })
+    const dup = await event("duplicate_selection", { dx: 0, dy: 300 })
+    const now = await vsj()
+    same("duplicate_selection: a copy, taken that far, alone selected, one step", [200, [1, 2], 400, [2], "duplicate 1 element"],
+        [dup.status, now.canvas.order, now.canvas.elements[2].y, now.canvas.selected, now.history.undo_label])
+    await event("select", { ids: [], mode: "set" })
+    const nothing = await event("duplicate_selection", { dx: 10, dy: 10 })
+    same("duplicate_selection with nothing selected: nothing to patch", [200, []], [nothing.status, nothing.body.ok])
+    await event("select", { ids: [1], mode: "set" })
+    const bad = await event("duplicate_selection", { dx: "far", dy: 0 })
+    same("duplicate_selection of a shift that is no number: 500 and { err }", [500, [1, 2]], [bad.status, (await vsj()).canvas.order])
+}
+
 // ---- the session log
 {
     const names = fs.readdirSync(logs).filter(f => f.endsWith(".ces"))
@@ -358,6 +415,8 @@ const op_at = (patch, at) => patch.find(op => op.path === at)
     const exported = calls.findIndex(l => l.startsWith("Gui.export "))
     const opened = calls.findIndex(l => l.startsWith("Gui.open_pointed_file "))
     same("an export and an opened file are answered in the log too", [true, true], [calls[exported + 1].startsWith("Gui.exported "), calls[opened + 1].startsWith("Gui.pointed_file_opened ")])
+    const snap_opened = calls.findIndex(l => l.startsWith("Gui.open_snapshot_file "))
+    same("a snapshot's file opened is answered in the log too", [true, true], [snap_opened >= 0, calls[snap_opened + 1].startsWith("Gui.pointed_file_opened ")])
     same("load_diagram is logged with the path and the hash", true, calls.some(l => /^Gui\.load_diagram \{"diagram_fixture":".*first\.json","hash":"[0-9a-f]{64}"\}$/.test(l)))
     same("a call that erred is a comment, with its err", [false, true], [calls.some(l => l.includes("hammer")), lines.some(l => l.startsWith("# Gui.take_tool") && l.includes("hammer"))])
     const replay = spawnSync("ceb", ["--test", ".", "--script", log], { cwd: BACKEND, encoding: "utf8" })

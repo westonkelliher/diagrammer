@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. draw(vsj, guiState): the whole page from the two things it has. Nothing else
 // writes the DOM. Each part builds its markup as a string and touches the DOM only when the string has changed,
 // so a draw on every mouse move costs little and a button is never replaced between its press and its click.
@@ -8,13 +8,17 @@
 // +5: the edit pane on the right of the canvas (Shapes.fields of the selected elements), the color dialog's four
 // sliders, the dialog that renames a snapshot. 09-Dec (weston): the × that deletes the snapshot shown, and the
 // keybind list in titled sections.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): a
+// thumbnail shows the name of the file its snapshot points at (a click opens it), the one shown has "+ file" or a
+// pencil (S-f), and the dialog snapshot-file. +7 (weston: "also make shift-d duplicate like the prototype"): a grab
+// of copies draws them, selected, where the originals stay; the key hint names S-d.
 import { Render, Shapes, TEXT_SIZE, val_of } from "./backend.ts"
 import type { Vsj, DgElement, DiagramFileInfo, Field } from "./backend.ts"
 import { combos_for, chord_text, get_context, path_of, bindings_of } from "../molten-key/command_pane/keys.ts"
 import type { Binding } from "../molten-key/command_pane/keys.ts"
 import { MOLTENKEY } from "../molten-key/command_pane/default_bindings.ts"
 import type { GuiState, Dialog } from "./gui_state.ts"
-import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, NEW_ID, SLIDERS, SLIDER_RANGE, slider_value, slider_track } from "./gesture.ts"
+import { shown_elements, landing_boxes, marquee_rect, selected_line, is_line_end, link_tags, typed_hex, NEW_ID, SLIDERS, SLIDER_RANGE, slider_value, slider_track, first_ghost_id } from "./gesture.ts"
 import { descriptions, keybind_sections } from "./commands.ts"
 
 function part(id: string): HTMLElement {
@@ -102,6 +106,39 @@ function draw_header(vsj: Vsj) {
 }
 
 // -- snapshots -- //
+const ICON_PENCIL = `<svg viewBox="0 0 12 12" width="10" height="10"><path d="M8 1.8l2.2 2.2-6 6H2V7.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+
+// the last part of a path: what follows its last "/", the whole of it when nothing does
+function last_part(file: string): string {
+    const parts = file.split("/")
+    const last = parts[parts.length - 1]
+    if (last === "") return file
+    return last
+}
+
+// the row under a thumbnail's name (+6): the name of the file its snapshot points at, a link; for the snapshot
+// shown also the button of its dialog (S-f): "+ file" while it points at none, a pencil beside the name once it
+// does. The row is there for every thumbnail, empty or not, so the strip keeps its height
+function snap_file_row(id: number, file: string | null, shown: boolean): string {
+    let html = `<div class="snap-file-row">`
+    if (file !== null) {
+        html += `<span class="snap-file" data-snap-file="${id}" title="${esc(file)} · click to open">${esc(last_part(file))}</span>`
+    }
+    if (shown) {
+        let cls = "snap-file-btn"
+        let text = "+ file"
+        let title = "point this snapshot at a file"
+        if (file !== null) {
+            cls += " edit"
+            text = ICON_PENCIL
+            title = "the file this snapshot points at"
+        }
+        html += `<button class="${cls}" data-cmd="edit-snapshot-file" title="${title}">${text}</button>${badge("edit-snapshot-file", false)}`
+    }
+    html += `</div>`
+    return html
+}
+
 function draw_strip(vsj: Vsj) {
     const order = vsj.snapshots.order
     const at = order.indexOf(vsj.snapshots.current)
@@ -120,7 +157,9 @@ function draw_strip(vsj: Vsj) {
             html += `<button class="snap-del" data-cmd="delete-snapshot" title="delete this snapshot (undo brings it back)">×${badge("delete-snapshot", true)}</button>`
         }
         html += `<svg viewBox="0 0 ${vsj.canvas.w} ${vsj.canvas.h}">${snap.svg}</svg>`
-        html += `<div class="snap-name" title="${esc(snap.name)} · double-click to rename">${esc(snap.name)}</div></div>`
+        html += `<div class="snap-name" title="${esc(snap.name)} · double-click to rename">${esc(snap.name)}</div>`
+        html += snap_file_row(id, snap.file ?? null, i === at)
+        html += `</div>`
     }
     html += `<button class="snap-new" data-cmd="new-snapshot" title="copy the snapshot shown">+${badge("new-snapshot", true)}</button>`
     const strip = part("snapstrip")
@@ -182,7 +221,14 @@ const TAG_H = 26
 function overlay(vsj: Vsj, gui: GuiState, elements: DgElement[]): string {
     let out = ""
     const selected: DgElement[] = []
+    // a grab of copies (+7): the copies are what is selected once it is confirmed, so they have the boxes
+    let ghost_from: number | null = null
+    if (gui.grab !== null && gui.grab.copies) ghost_from = first_ghost_id(vsj)
     for (const el of elements) {
+        if (ghost_from !== null) {
+            if (el.id >= ghost_from) selected.push(el)
+            continue
+        }
         if (!vsj.canvas.selected.includes(el.id)) continue
         if (gui.typing !== null && gui.typing.id === el.id) continue   // the editor has its own outline
         selected.push(el)
@@ -450,6 +496,14 @@ function dialog_buttons(confirm: string, danger: boolean, left: string = ""): st
         + `<button class="${cls}" data-cmd="dlg-confirm">${confirm} ${badge("dlg-confirm", false)}</button></div>`
 }
 
+// what a path a line or a snapshot points at that is not absolute is taken from, as markup: the folder of the
+// diagram's file, the diagrams' folder before it has one
+function pointed_base(vsj: Vsj): string {
+    if (vsj.file.path !== null) return `<span class="mono">${esc(vsj.file.path.slice(0, Math.max(1, vsj.file.path.lastIndexOf("/"))))}</span>`
+    if (vsj.diagrams.dir !== "") return `<span class="mono">${esc(vsj.diagrams.dir)}</span>`
+    return "the diagrams folder"
+}
+
 function draw_dialog(vsj: Vsj, gui: GuiState) {
     const back = part("dialog-back")
     const box = part("dialog")
@@ -471,12 +525,11 @@ function draw_dialog(vsj: Vsj, gui: GuiState) {
         shell = `<span class="label">line label</span><input id="dialog-input" class="input" placeholder="no label" spellcheck="false">`
             + `<span class="hint">left empty, the line has no label of its own</span>` + dialog_buttons("Set", false)
     } else if (dialog.kind === "file") {
-        // what a path that is not absolute is taken from: the folder of the diagram's file, the diagrams' folder before it has one
-        let base = "the diagrams folder"
-        if (vsj.file.path !== null) base = `<span class="mono">${esc(vsj.file.path.slice(0, Math.max(1, vsj.file.path.lastIndexOf("/"))))}</span>`
-        else if (vsj.diagrams.dir !== "") base = `<span class="mono">${esc(vsj.diagrams.dir)}</span>`
         shell = `<span class="label">file the line points at</span><input id="dialog-input" class="input" placeholder="no file" spellcheck="false">`
-            + `<span class="hint">a path: absolute, from ~, or from ${base}. Left empty: no file</span>` + dialog_buttons("Set", false)
+            + `<span class="hint">a path: absolute, from ~, or from ${pointed_base(vsj)}. Left empty: no file</span>` + dialog_buttons("Set", false)
+    } else if (dialog.kind === "snapshot-file") {
+        shell = `<span class="label">file this snapshot points at</span><input id="dialog-input" class="input" placeholder="no file" spellcheck="false">`
+            + `<span class="hint">a path: absolute, from ~, or from ${pointed_base(vsj)}. Left empty: no file</span>` + dialog_buttons("Set", false)
     } else if (dialog.kind === "snapshot") {
         shell = `<span class="label">snapshot name</span><input id="dialog-input" class="input" spellcheck="false">`
             + `<span class="hint">a new snapshot is still named snapshot_&lt;n&gt;</span>` + dialog_buttons("Rename", false)
@@ -657,7 +710,10 @@ function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
     if (context === "grab") {
         let axis = ""
         if (gui.grab !== null && gui.grab.axis !== null) axis = ` (${gui.grab.axis} axis)`
-        return esc(`grab${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
+        // a grab of copies (S-d) says so: what it confirms is a duplicate
+        let what = "grab"
+        if (gui.grab !== null && gui.grab.copies) what = "grab copies"
+        return esc(`${what}${axis} · x/y constrain · click/RET confirm · right-click/ESC cancel`)
     } else if (context === "text-edit") {
         return "RET done · S-RET new line · ESC done"
     } else if (context === "dialog") {
@@ -678,12 +734,12 @@ function key_hint(vsj: Vsj, gui: GuiState, context: string): string {
             keys.push(swing, keyed("straighten-line", "straighten"))
         } else {
             const line = selected_line(vsj)
-            keys.push(keyed("grab", "move"), keyed("delete", "delete"), keyed("edit-label", "edit label"), keyed("edit-file", "set file"))
+            keys.push(keyed("grab", "move"), keyed("duplicate", "duplicate"), keyed("delete", "delete"), keyed("edit-label", "edit label"), keyed("edit-file", "set file"))
             if (line !== null && line.file !== null) keys.push(keyed("open-file", "open file"))
             keys.push(keyed("straighten-line", "straighten"), swing)
         }
     } else {
-        keys.push(keyed("grab", "move"), keyed("delete", "delete"))
+        keys.push(keyed("grab", "move"), keyed("duplicate", "duplicate"), keyed("delete", "delete"))
         if (vsj.canvas.selected.length === 1) {
             const el = vsj.canvas.elements[vsj.canvas.selected[0]]
             if (el !== undefined && el.type === "text") keys.push(keyed("edit-text", "edit text"))

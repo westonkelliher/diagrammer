@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. diagrammer v2 end to end: the real page in headless chrome, driven with real mouse
 // and key events; after each step the DOM and the backend's state (asked of the server) are checked.
 // Then +2: lines know their boxes (an arrow follows a box that is dragged, grabbed or resized). The last part is
@@ -6,6 +6,8 @@
 // terminal are the stubs run.sh names: no browser and no window is started). Then the follow-up: an end is on the
 // box whose border is nearest, from / to shown on a selected line, the key hint, Shift+S, the palette edited. Last, +5
 // (weston's brainstorm): the edit pane, k, a snapshot renamed; a label dragged and the color dialog's four sliders are where those were.
+// Then +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): a
+// snapshot's file (S-f, the thumbnail's link, S-o) and +7 (weston: "also make shift-d duplicate like the prototype"): S-d.
 // run.sh starts the server on a scratch diagrams directory and stops it. Prints PASS/FAIL per check; exits 1 on a failure.
 // usage: node e2e.mjs <url> <diagrams dir>      the dir holds egstagram.json, a copy of a v1 file
 import fs from "node:fs"
@@ -710,7 +712,7 @@ await idle(page)
     await click_at(page, 1500, 100)
     same("nothing selected: no hint", ["", "canvas"], [await hint(), await text_of("#status-context")])
     await click_at(page, 900, 550)
-    same("a box selected: the hint names g and x", ["g move · x delete", "canvas"], [await hint(), await text_of("#status-context")])
+    same("a box selected: the hint names g and x", ["g move · D duplicate · x delete", "canvas"], [await hint(), await text_of("#status-context")])
     await key(page, "l")
     await drag(page, [[200, 200], [350, 200], [500, 200]])
     near("line 2 is drawn", [200, 200, 300, 200, 400, 200, 500, 200], points(await line()))
@@ -740,7 +742,7 @@ await idle(page)
 
     // the hint of one selected line, and Shift
     same("one line selected: the line context, four handles", ["line", [4, 2, 2]], [await text_of("#status-context"), await handles()])
-    same("the hint: the line's keys, each a key cap and a verb, Shift last and not lit (no open: it points at no file)", ["g move · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end", "Shift", 0, false],
+    same("the hint: the line's keys, each a key cap and a verb, Shift last and not lit (no open: it points at no file)", ["g move · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end", "Shift", 0, false],
         [await hint(), await page.locator("#status-hint .badge").last().textContent(), await count("#status-hint .badge.on"), (await gui()).shift])
     await page.keyboard.down("Shift")
     await page.waitForTimeout(50)
@@ -804,7 +806,7 @@ await idle(page)
 
     // Shift keeps what it meant: a shift click toggles, a shift marquee adds
     await click_at(page, 1200, 550, ["Shift"])   // the box, by its right edge
-    same("shift click on the box: added to the line; two selected: only what any selection has", [[1, 2], "g move · x delete"], [[...(await state()).canvas.selected].sort(), await hint()])
+    same("shift click on the box: added to the line; two selected: only what any selection has", [[1, 2], "g move · D duplicate · x delete"], [[...(await state()).canvas.selected].sort(), await hint()])
     await click_at(page, 1200, 550, ["Shift"])
     same("shift click again: out", [2], (await state()).canvas.selected)
     await page.keyboard.down("Shift")
@@ -844,7 +846,7 @@ await idle(page)
     same("RET: the line points at the file (the path as typed, trimmed), one step", ["egstagram.json", "undo: set file", null], [(await line()).file, await page.locator("#undo").getAttribute("title"), (await gui()).dialog])
     same("the label is a link now: underlined, the class file, the path as its title", ["reads from", "underline", "el lbl file", "egstagram.json"],
         [await label.locator("text").textContent(), await label.locator("text").getAttribute("text-decoration"), await label.getAttribute("class"), await label.locator("title").textContent()])
-    same("the pointer over it is a hand; the hint has o now", ["pointer", "g move · x delete · TAB edit label · f set file · o open file · S straighten · Shift swing: drag an end"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
+    same("the pointer over it is a hand; the hint has o now", ["pointer", "g move · D duplicate · x delete · TAB edit label · f set file · o open file · S straighten · Shift swing: drag an end"], [await label.evaluate(el => getComputedStyle(el).cursor), await hint()])
     await key(page, "Tab")
     await page.locator("#dialog-input").fill("")
     await key(page, "Enter")
@@ -1022,11 +1024,11 @@ await idle(page)
     same("two lines selected: no outline and no tag", [[4, 8], [], []], [[...(await state()).canvas.selected].sort(), await targets(), await tags()])
 
     // -- the key hint: first in the status bar, after the context chip
-    same("two selected: the hint is what any selection has", "g move · x delete", await hint())
+    same("two selected: the hint is what any selection has", "g move · D duplicate · x delete", await hint())
     await click_at(page, 1500, 100)
     same("nothing selected: no hint, and it takes no room", ["", false], [await hint(), await page.locator("#status-hint").isVisible()])
     await click_at(page, 1100, 400)         // box 2, by its bottom side
-    same("a box selected: g move · x delete, each key a key cap", ["g move · x delete", ["g", "x"]], [await hint(), await page.locator("#status-hint .badge").allTextContents()])
+    same("a box selected: g move · S-d duplicate · x delete, each key a key cap", ["g move · D duplicate · x delete", ["g", "D", "x"]], [await hint(), await page.locator("#status-hint .badge").allTextContents()])
     {
         const bar = await page.evaluate(() => {
             const r = (id) => document.getElementById(id).getBoundingClientRect()
@@ -1051,9 +1053,9 @@ await idle(page)
     await key(page, "Enter")
     await key(page, "v")
     await click_at(page, 920, 780)
-    same("a text selected: its TAB too", "g move · x delete · TAB edit text", await hint())
+    same("a text selected: its TAB too", "g move · D duplicate · x delete · TAB edit text", await hint())
     await click_at(page, 800, 300)          // line 8
-    same("a line selected: its keys", ["line", "g move · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end"], [await text_of("#status-context"), await hint()])
+    same("a line selected: its keys", ["line", "g move · D duplicate · x delete · TAB edit label · f set file · S straighten · Shift swing: drag an end"], [await text_of("#status-context"), await hint()])
     await key(page, "g")
     same("a grab shows its keys in the same place", [true, "status-context"], [(await hint()).startsWith("grab"), await page.locator("#status-hint").evaluate(h => h.previousElementSibling.id)])
     await key(page, "Escape")
@@ -1351,6 +1353,189 @@ await idle(page)
     await key(page, "Control+z")
     } catch (e) {
         check("+5: the checks ran to their end", false, e.message.split("\n")[0])
+        if ((await gui()).dialog !== null) await key(page, "Escape")
+    }
+    page.setDefaultTimeout(30000)
+}
+
+// ---- +6: a snapshot points at a file (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)")
+{
+    const dialog = async () => (await gui()).dialog
+    const field = page.locator("#dialog-input")
+    const undo_title = () => page.locator("#undo").getAttribute("title")
+    const snaps = async () => (await state()).snapshots
+    const last_toast = async () => (await page.locator(".toast").last().textContent()).trim()
+    const openers = () => {
+        const log = process.env.STUB_LOG ?? ""
+        if (log === "" || !fs.existsSync(log)) return []
+        return fs.readFileSync(log, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(l => l.stub === "opener").map(l => l.file)
+    }
+    const opened_files = async (n) => {
+        for (let i = 0; i < 100 && openers().length < n; i++) await page.waitForTimeout(50)
+        return openers()
+    }
+    const heights = () => page.locator(".snap").evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)))
+    const strip_h = async () => Math.round((await page.locator("#snapstrip").boundingBox()).height)
+    const target = path.join(dir, "egstagram.json")
+    page.setDefaultTimeout(3000)
+    try {
+    await key(page, "Alt+n")
+    if ((await dialog()) !== null) await key(page, "Enter")
+    const strip_before = await strip_h()
+    same("+6 the snapshot shown has a + file button with the key cap of S-f, and no link", ["+ file", "F", 0],
+        [(await text_of(".snap.sel .snap-file-btn")).trim(), (await text_of(".snap.sel .snap-file-row .badge")).trim(), await count(".snap-file")])
+    await key(page, "Shift+F")
+    same("S-f: the dialog of the snapshot's file, empty, in the dialog context", ["snapshot-file", 0, "", "dialog", "file this snapshot points at"],
+        [(await dialog()).kind, (await dialog()).id, await field.inputValue(), await text_of("#status-context"), (await text_of("#dialog .label")).trim()])
+    await field.fill("  egstagram.json ")
+    await key(page, "Enter")
+    same("RET: the snapshot points at the file (trimmed), one step, dirty", ["egstagram.json", "undo: set snapshot file", true, null],
+        [(await snaps()).by_id[0].file, await undo_title(), (await state()).file.dirty, await dialog()])
+    const link = page.locator(`.snap[data-snap="0"] .snap-file`)
+    same("the file's name under the thumbnail's name: underlined, a hand, its path in the title; the button is a pencil",
+        ["egstagram.json", "underline", "pointer", "egstagram.json · click to open", 1, 0],
+        [(await link.textContent()).trim(), await link.evaluate(e => getComputedStyle(e).textDecorationLine), await link.evaluate(e => getComputedStyle(e).cursor),
+            await link.getAttribute("title"), await count(".snap.sel .snap-file-btn.edit svg"), await count(".snap.sel .snap-file-btn:not(.edit)")])
+    same("the strip keeps its height", strip_before, await strip_h())
+
+    await key(page, "Shift+N")
+    same("a new snapshot points at no file; the other keeps its link, and only the one shown has the button", [null, "egstagram.json", 1, 1, 0],
+        [(await snaps()).by_id[1].file, (await snaps()).by_id[0].file, await count(".snap-file"), await count(`.snap[data-snap="1"] .snap-file-btn`), await count(`.snap[data-snap="0"] .snap-file-btn`)])
+    const h = await heights()
+    same("thumbnails with a file and without are as high", [2, true], [h.length, h[0] === h[1]])
+    same("and the strip as before", strip_before, await strip_h())
+
+    const was = openers().length
+    await link.click()
+    await idle(page)
+    same("a click on the file's name: the opener is run with it (from the diagrams directory: never saved), told, and that snapshot is not shown",
+        [target, `opened ${target}`, 1], [(await opened_files(was + 1))[was], await last_toast(), (await snaps()).current])
+    await key(page, "Shift+O")
+    same("S-o on a snapshot without a file: only told", ["this snapshot points at no file", was + 1], [await last_toast(), openers().length])
+    await page.locator(`.snap[data-snap="1"] .snap-file-btn`).click()
+    await idle(page)
+    same("+ file of the shown thumbnail: the dialog, empty", ["snapshot-file", 1, ""], [(await dialog()).kind, (await dialog()).id, await field.inputValue()])
+    await field.fill("x.md")
+    await key(page, "Escape")
+    same("ESC: nothing sent", [null, null, "undo: new snapshot"], [await dialog(), (await snaps()).by_id[1].file, await undo_title()])
+
+    await page.locator(`.snap[data-snap="0"] svg`).click()
+    await idle(page)
+    await key(page, "Shift+O")
+    same("S-o on the snapshot shown: its file is opened", [target, 0], [(await opened_files(was + 2))[was + 1], (await snaps()).current])
+    await page.locator(".snap.sel .snap-file-btn.edit").click()
+    await idle(page)
+    same("the pencil: the dialog, filled with the path and selected", ["snapshot-file", "egstagram.json", true],
+        [(await dialog()).kind, await field.inputValue(), await field.evaluate(e => e.selectionStart === 0 && e.selectionEnd === e.value.length)])
+    await field.fill("   ")
+    await key(page, "Enter")
+    same("a blank path: no file, the link gone, + file back, one step", [null, 0, "+ file", "undo: set snapshot file"],
+        [(await snaps()).by_id[0].file, await count(".snap-file"), (await text_of(".snap.sel .snap-file-btn")).trim(), await undo_title()])
+    await key(page, "Control+z")
+    same("undo: it points at the file again", ["egstagram.json", 1], [(await snaps()).by_id[0].file, await count(".snap-file")])
+
+    // kept in the file: saved, a new diagram, opened again
+    await key(page, "Control+s")
+    await field.fill("e2e_snapfile")
+    await key(page, "Enter")
+    const written = JSON.parse(fs.readFileSync(path.join(dir, "e2e_snapfile.json"), "utf8"))
+    same("saved: the snapshot's key file after its name; the other has none", [["id", "name", "file", "elements"], "egstagram.json", ["id", "name", "elements"]],
+        [Object.keys(written.snapshots[0]), written.snapshots[0].file, Object.keys(written.snapshots[1])])
+    await key(page, "Alt+n")
+    same("a new diagram: no file", [null, 0], [(await snaps()).by_id[0].file, await count(".snap-file")])
+    await key(page, "Control+o")
+    await page.keyboard.type("e2e_snapfile")
+    await key(page, "Enter")
+    same("opened again: it points at the file, and shows it", ["e2e_snapfile", "egstagram.json", null, "egstagram.json"],
+        [(await state()).file.name, (await snaps()).by_id[0].file, (await snaps()).by_id[1].file, (await text_of(`.snap[data-snap="0"] .snap-file`)).trim()])
+
+    // the keybind list: the two keys in the snapshots section
+    await key(page, "?")
+    const section = page.locator(".kb-sec", { hasText: "snapshots" })
+    same("the keybind list: S-f and S-o in the snapshots section", [true, true],
+        [(await section.textContent()).includes("file the snapshot shown points at…"), (await section.textContent()).includes("open the snapshot's file in emacs")])
+    await key(page, "?")
+    } catch (e) {
+        check("+6: the checks ran to their end", false, e.message.split("\n")[0])
+        if ((await gui()).dialog !== null) await key(page, "Escape")
+    }
+    page.setDefaultTimeout(30000)
+}
+
+// ---- +7: the selection duplicated (weston: "also make shift-d duplicate like the prototype"): S-d grabs ghost copies
+{
+    const dialog = async () => (await gui()).dialog
+    const undo_title = () => page.locator("#undo").getAttribute("title")
+    const hint = async () => (await text_of("#status-hint")).trim()
+    const bbox = (id) => page.evaluate(i => { const g = document.querySelector(`#diagram g.el[data-id="${i}"]`); if (g === null) return null; const b = g.getBBox(); return [b.x, b.y, b.width, b.height] }, id)
+    page.setDefaultTimeout(3000)
+    try {
+    await key(page, "Alt+n")
+    if ((await dialog()) !== null) await key(page, "Enter")
+    await key(page, "r")
+    await drag(page, [[200, 200], [300, 250], [400, 300]])          // box 1
+    await key(page, "r")
+    await drag(page, [[600, 200], [700, 250], [800, 300]])          // box 2
+    await key(page, "l")
+    await drag(page, [[400, 250], [500, 250], [600, 250]])          // line 3, box 1 to box 2
+    await key(page, "v")
+    await key(page, "a")
+    same("+7 three selected, the line on both boxes; the hint names S-d", [[1, 2, 3], 1, 2, "g move · D duplicate · x delete"],
+        [(await state()).canvas.selected, (await state()).canvas.elements[3].from_box, (await state()).canvas.elements[3].to_box, await hint()])
+    const box1 = await bbox(1)
+    const shown = await count("#diagram g.el")
+    await move_to(page, 500, 500)
+    await key(page, "Shift+D")
+    same("S-d: a grab of copies, the grab context, its hint", [true, true, "grab", true],
+        [(await gui()).grab !== null, (await gui()).grab.copies, await text_of("#status-context"), (await hint()).startsWith("grab copies · x/y constrain")])
+    await move_to(page, 500, 700)
+    {
+        const ghost = await bbox(4)
+        same("mouse moved: the backend has nothing new", [1, 2, 3], (await state()).canvas.order)
+        check("the originals stay where they are, the ghost copies follow the mouse (200 down)", JSON.stringify(await bbox(1)) === JSON.stringify(box1) && ghost !== null
+            && Math.abs(ghost[1] - box1[1] - 200) < 0.6 && Math.abs(ghost[0] - box1[0]) < 0.6, `box 1 ${JSON.stringify(await bbox(1))} (was ${JSON.stringify(box1)}), ghost ${JSON.stringify(ghost)}`)
+        same("three ghosts more on the canvas, and the selection boxes are theirs", [shown + 3, 3], [await count("#diagram g.el"), await count("#overlay .sel-box")])
+    }
+    await click_at(page, 500, 700)
+    {
+        const s = await state()
+        same("a click confirms: three copies 200 down, the copies alone selected, the copied line on the copied boxes, one step",
+            [[1, 2, 3, 4, 5, 6], [4, 5, 6], 400, 4, 5, "undo: duplicate 3 elements", null, 200],
+            [s.canvas.order, s.canvas.selected, s.canvas.elements[4].y, s.canvas.elements[6].from_box, s.canvas.elements[6].to_box, await undo_title(), (await gui()).grab, s.canvas.elements[1].y])
+    }
+    await key(page, "Control+z")
+    same("one undo: the copies are gone, the originals selected again", [[1, 2, 3], [1, 2, 3]], [(await state()).canvas.order, (await state()).canvas.selected])
+
+    await key(page, "Shift+D")
+    await move_to(page, 700, 800)
+    await key(page, "Escape")
+    same("ESC cancels: nothing added, no step", [[1, 2, 3], "undo: select", null], [(await state()).canvas.order, await undo_title(), (await gui()).grab])
+    await key(page, "Shift+D")
+    await move_to(page, 800, 800)
+    await page.mouse.down({ button: "right" })
+    await page.mouse.up({ button: "right" })
+    await idle(page)
+    same("the right button cancels: nothing added", [[1, 2, 3], null], [(await state()).canvas.order, (await gui()).grab])
+
+    await key(page, "Shift+D")
+    await key(page, "Enter")
+    same("RET where it began: copies on their originals, selected", [[1, 2, 3, 4, 5, 6], [4, 5, 6], 200, 200],
+        [(await state()).canvas.order, (await state()).canvas.selected, (await state()).canvas.elements[4].x, (await state()).canvas.elements[4].y])
+    await key(page, "Control+z")
+    await key(page, "Shift+D")
+    await key(page, "x")
+    await move_to(page, 1000, 900)
+    await key(page, " ")
+    {
+        const s = await state()
+        same("held to x, SPC confirms: the copies only go sideways", [[1, 2, 3, 4, 5, 6], 400, 200, "undo: duplicate 3 elements"],
+            [s.canvas.order, s.canvas.elements[4].x, s.canvas.elements[4].y, await undo_title()])
+    }
+    await key(page, "?")
+    same("the keybind list: S-d in the edit section", true, (await page.locator(".kb-sec", { hasText: "edit" }).first().textContent()).includes("duplicate selection and grab the copies"))
+    await key(page, "?")
+    } catch (e) {
+        check("+7: the checks ran to their end", false, e.message.split("\n")[0])
         if ((await gui()).dialog !== null) await key(page, "Escape")
     }
     page.setDefaultTimeout(30000)

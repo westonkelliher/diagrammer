@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-last_edited: 2026-12-09
+last_edited: 2026-12-10
 author: claude
 note: not reviewed by weston. diagrammer v2: the design calls that are claude's, one line each. Picture: design/index.html
 note: 09-Dec +1 dropped (weston); the lines section rewritten for +2 (TODO_plus2_links.md)
@@ -10,6 +10,7 @@ note: 09-Dec +4 designed (TODO_plus4_llm.md): the +4 section; export, fixture pa
 note: 09-Dec +5 designed (TODO_plus5_brainstorm.md): the +5 section; lines in +3 and the follow-up that +5 overrules are marked
 note: 09-Dec weston's "split up hotkeys into more sections. make sure we can delete a snapshot": two lines of the +5 section (delete a snapshot, keybind list)
 note: 09-Dec arrow seat (weston: the white round an arrow's end, his mark; the kickback's half head): the section at the end; lines it overrules are marked
+note: 10-Dec +6 (a snapshot points at a file), +7 (S-d duplicates) and the emacs window's place (weston's asks): the three sections at the end
 ---
 # v2 design calls
 
@@ -144,3 +145,19 @@ note: 09-Dec arrow seat (weston: the white round an arrow's end, his mark; the k
 - The numbers mean the head's vertex is at the inner edge of the box's stroke and the round tip line.width / 2 past it (6 into a 6-wide border at width 6, the coordinator's target picture).
 - The head's edge (`head_edge`): one closed path, filled and stroked line width + 6 (the halo stays 3 a side, 0.5x the stroke; it matched his picture by eye): barb, vertex, barb, then a quadratic from each barb's end into a point on the axis 0.75 reach above them, control the axis point level with the barbs' ends. Narrow along the line, a concave flare out to the barbs, the inside of the chevron filled.
 - The kickback's head is two points, the vertex and the barb away from the line; its edge stays the plain wide stroke (a fillet on half a head looked wrong).
+
+## +6 a snapshot points at a file (10-Dec; weston's: "associate a file to a snapshot as well (similar to the files on lines rn)"; the rest is claude's)
+- The file is the snapshot's own, as its name is: `Row.files` (only snapshots that point at one), in every undo Step. A new snapshot copies the elements, not the file. To weston: copy it too?
+- In the diagram's file: a `file` key after a snapshot's `name`, only when it has one, so every diagram without snapshot files is written byte for byte as before. Still version 2; bad or blank reads as none.
+- Set: `S-f` for the snapshot shown, or the small button on its thumbnail (`+ file`, then a pencil): a one-field dialog, blank clears. One undo step, "set snapshot file".
+- Shown: the file's name under the thumbnail's name, underlined. A plain click on it opens it (a line's label needs Shift: a plain click there selects the line); `S-o` opens the shown one's.
+- Opening is the line's path: the same `open_file` message and answer; a relative path is from the diagram's directory.
+- Llm: `set_snapshot_file` is exposed; `describe`'s first line says ` file "<path>"` after a snapshot's name.
+
+## +7 S-d duplicates (10-Dec; weston's: "make shift-d duplicate like the prototype"; the rest is claude's)
+- `S-d` grabs ghost copies of the selection; confirm (click, RET, SPC) is one step, "duplicate <n> elements", and the copies are selected. ESC leaves nothing (v1 added the copies first, so a cancel left them on their originals).
+- `Doc.duplicate(ids, dx, dy)`, not +1's `put_copies`: there is no clipboard, so it names what is in the snapshot. Copy / paste stay dropped.
+- A copied line is on the copies of its boxes when they were copied too; any other end is looked up where it lands, as for a line moved without its box.
+
+## the emacs window (10-Dec; weston's: "approximately centerd and taking up ~2/7ths width screen and 4/5ths height of screen")
+- `external.ts` places the terminal it opened: what is seen of it (its invisible shadow margin taken off) is 2/7 of the primary monitor wide, 4/5 high, centered; the terminal rounds down to whole character cells (measured: 28.3% x 78.8%). Found by diffing gnome-terminal's windows before and after; best effort (xdotool, X11), a failure is only logged. Not when `DIAGRAMMER_OPENER` is set.

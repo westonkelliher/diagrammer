@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. The page of diagrammer v2: plain TypeScript, no framework. It holds the vsj (the
 // backend's picture of everything: document, selection, tool, color, snapshots, file, history), lays the answers'
 // diffs over it, owns the one guiState object (gestures in progress, gui_state.ts), draws with draw(vsj, guiState),
@@ -8,6 +8,10 @@
 // +5: the edit pane (set_prop; its fields typed in are guiState, gui.pane), k (toggle_kickback), a line's label
 // dragged alone (move_label), a snapshot renamed (rename_snapshot), the color dialog's four sliders. 09-Dec: the
 // snapshot shown deleted (delete_snapshot: the × on its thumbnail, S-<delete>).
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on lines rn)"): S-f
+// or the thumbnail's "+ file" / pencil opens the dialog snapshot-file (set_snapshot_file); S-o or a click on the
+// file's name under a thumbnail opens it (open_snapshot_file). +7 (weston: "also make shift-d duplicate like the
+// prototype"): S-d grabs ghost copies of the selection; confirmed, duplicate_selection; cancelled, nothing.
 import { apply_patch } from "./patch.ts"
 import { draw, dialog_files, selected_fields, field_text } from "./draw.ts"
 import { new_gui_state, new_drag, context_of } from "./gui_state.ts"
@@ -213,10 +217,10 @@ function on_pane_click(target: Element): boolean {
     return true
 }
 
-// -- grab (g) -- //
-function start_grab() {
-    if (vsj === null || vsj.canvas.selected.length === 0 || gui.typing !== null || gui.drag !== null) return
-    gui.grab = { start: gui.mouse, axis: null, sent: false }
+// -- grab (g), and a grab of copies (S-d, +7) -- //
+function start_grab(copies: boolean) {
+    if (vsj === null || vsj.canvas.selected.length === 0 || gui.typing !== null || gui.drag !== null || gui.grab !== null) return
+    gui.grab = { start: gui.mouse, axis: null, sent: false, copies }
     refresh()
 }
 
@@ -224,6 +228,12 @@ function confirm_grab() {
     const grab = gui.grab
     if (grab === null || grab.sent) return
     const d = grab_delta(gui)
+    if (grab.copies) {
+        // the copies are made where they are, also where the grab began (they then lie on their originals)
+        grab.sent = true
+        fire("duplicate_selection", { dx: d.dx, dy: d.dy }, () => { if (gui.grab === grab) gui.grab = null })
+        return
+    }
     if (d.dx === 0 && d.dy === 0) {
         gui.grab = null
         refresh()
@@ -558,6 +568,19 @@ function open_color_dialog(index: number | null) {
     refresh()
 }
 
+// the dialog of the file the snapshot <id> points at, filled with its path (+6): S-f, or the thumbnail's button
+function open_snapshot_file_dialog(id: number) {
+    if (vsj === null) return
+    const snap = vsj.snapshots.by_id[id]
+    if (snap === undefined) return
+    settle_gestures()
+    const dialog = new_dialog("snapshot-file")
+    dialog.id = id
+    if (snap.file !== null && snap.file !== undefined) dialog.name = snap.file
+    gui.dialog = dialog
+    refresh()
+}
+
 // the dialog that renames the snapshot <id>, filled with its name (+5): a double click on a thumbnail's name, or F2
 function open_snapshot_dialog(id: number) {
     if (vsj === null) return
@@ -623,6 +646,10 @@ function confirm_dialog() {
     } else if (dialog.kind === "file") {
         dialog.sent = true
         fire("set_file", { id: dialog.id, path: dialog.name }, close)
+    } else if (dialog.kind === "snapshot-file") {
+        // the backend trims it and takes a blank path as no file; where it points already is no step
+        dialog.sent = true
+        fire("set_snapshot_file", { id: dialog.id, path: dialog.name }, close)
     } else if (dialog.kind === "snapshot") {
         // the backend trims it; a blank name is told by its notif
         dialog.sent = true
@@ -801,6 +828,9 @@ function run_command(command: string) {
     else if (command === "toggle-kickback") { settle_gestures(); fire("toggle_kickback", null, null) }
     else if (command === "rename-snapshot") open_snapshot_dialog(vsj.snapshots.current)
     else if (command === "delete-snapshot") { settle_gestures(); fire("delete_snapshot", { id: vsj.snapshots.current }, null) }
+    else if (command === "edit-snapshot-file") open_snapshot_file_dialog(vsj.snapshots.current)
+    else if (command === "open-snapshot-file") { settle_gestures(); fire("open_snapshot_file", { id: vsj.snapshots.current }, null) }
+    else if (command === "duplicate") start_grab(true)
     else if (command === "pane-commit") commit_pane()
     else if (command === "pane-cancel") cancel_pane()
     else if (command === "toggle-theme") {
@@ -817,7 +847,7 @@ function run_command(command: string) {
     else if (command === "tool-text") take_tool("text")
     else if (command === "tool-line") take_tool("line")
     else if (command === "tool-brush") take_tool("brush")
-    else if (command === "grab") start_grab()
+    else if (command === "grab") start_grab(false)
     else if (command === "select-all") fire("select_all", null, null)
     else if (command === "deselect-all") fire("select", { ids: [], mode: "set" }, null)
     else if (command === "select-invert") {
@@ -911,6 +941,12 @@ function on_click(e: MouseEvent) {
             gui.last_swatch = { time: now, index }
             pick_color(index)
         }
+        return
+    }
+    // the name of the file a snapshot points at, under its thumbnail (+6): a click opens it and does not show that snapshot
+    const snap_file = target.closest("[data-snap-file]")
+    if (snap_file !== null) {
+        if (e.detail < 2) fire("open_snapshot_file", { id: Number(snap_file.getAttribute("data-snap-file")) }, null)
         return
     }
     const snap = target.closest("[data-snap]")

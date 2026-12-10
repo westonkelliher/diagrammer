@@ -1,5 +1,5 @@
 # Vsj, +5: the four events of the brainstorm are allowed (the edit pane's set_prop, toggle_kickback, move_label on the canvas; rename_snapshot on the strip),
-# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot")
+# and delete_snapshot on the strip (09-Dec weston: "make sure we can delete a snapshot"). +6: the strip's list has set_snapshot_file and open_snapshot_file after them (vsj_plus6)
 
 Vsj.is_event_allowed {"event_name": "set_prop"}
 > true
@@ -17,5 +17,5 @@ Vsj.is_event_allowed {"event_name": "step_width"}
 Vsj.is_event_allowed {"event_name": "paste"}
 > false
 Vsj.get_full_vsj
-> {"snapshots": {"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"]},
-> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"]}}
+> {"snapshots": {"_events": ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"]},
+> "canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}

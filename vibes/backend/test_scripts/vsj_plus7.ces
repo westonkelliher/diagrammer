@@ -1,0 +1,12 @@
+# Vsj, +7: duplicate_selection is an event of the canvas (S-d). What else was +1's (the clipboard) is not
+
+Vsj.is_event_allowed {"event_name": "duplicate_selection"}
+> true
+Vsj.is_event_allowed {"event_name": "copy_selection"}
+> false
+Vsj.is_event_allowed {"event_name": "paste"}
+> false
+Vsj.is_event_allowed {"event_name": "nudge"}
+> false
+Vsj.get_full_vsj
+> {"canvas": {"_events": ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"]}}

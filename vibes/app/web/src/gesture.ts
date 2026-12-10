@@ -1,4 +1,4 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 // note: not reviewed by weston. What a gesture in progress comes to: pure functions of the vsj and the guiState.
 // draw.ts lays their result over the vsj's elements, and main.ts sends the same numbers when the gesture ends,
 // so what is let go of is what was on screen. The rules are v1's (prototype main.js: pointermove, applyGrab).
@@ -7,6 +7,8 @@
 // placed is shown on the box it would land on. Which end is on which box stays the backend's: nothing is kept here.
 // With Shift held a line's end takes the whole line with it: shown with Shapes.swung, the math Doc.swing_line stores.
 // +5: a line's label dragged alone (move_label); the color dialog's four OKLCH sliders (Shapes.from_oklch, to_oklch).
+// +7 (weston: "also make shift-d duplicate like the prototype"): a grab of copies (S-d) shows ghost copies of the
+// selection where Doc.duplicate will put them, the originals where they are (ghost_copies).
 import { Shapes, Links, DRAW_WIDTH, BOX_RADIUS, is_hex, val_of } from "./backend.ts"
 import type { Vsj, DgElement, ElementId, Box, Line, LinePoint, LineEnd, BoxChange, Point, Rect, Oklch } from "./backend.ts"
 import type { Drag, GuiState } from "./gui_state.ts"
@@ -166,6 +168,53 @@ function drawn_element(vsj: Vsj, drag: Drag): DgElement | null {
     }
 }
 
+// the first id the ghost copies of a grab of copies are drawn with: above every id of the canvas, so none is taken
+// (the copies get theirs from the backend when the grab is confirmed)
+export function first_ghost_id(vsj: Vsj): ElementId {
+    let top = 0
+    for (const id of vsj.canvas.order) top = Math.max(top, id)
+    return top + 1
+}
+
+// the copies a grab of copies (S-d) shows: the selected elements in the canvas's order, shifted by <dx>, <dy>, as
+// Doc.duplicate makes them: a copied line on the copies of its boxes that are copied too, its other ends looked up
+// where they land among the boxes there and the copied ones (Links.linked)
+export function ghost_copies(vsj: Vsj, dx: number, dy: number): DgElement[] {
+    const selected = vsj.canvas.selected
+    const copy_id: Record<ElementId, ElementId> = {}
+    let next = first_ghost_id(vsj)
+    const originals: DgElement[] = []
+    for (const id of vsj.canvas.order) {
+        const el = vsj.canvas.elements[id]
+        if (el === undefined || !selected.includes(id)) continue
+        originals.push(el)
+        copy_id[id] = next
+        next += 1
+    }
+    const copies: DgElement[] = []
+    const afresh: Record<ElementId, LineEnd[]> = {}
+    for (const el of originals) {
+        const now: DgElement = { ...val_of(Shapes.moved({ element: el, dx, dy })), id: copy_id[el.id] }
+        if (now.type === "line") {
+            const ends: LineEnd[] = []
+            if (now.from_box !== null && selected.includes(now.from_box)) now.from_box = copy_id[now.from_box]
+            else ends.push("p0")
+            if (now.to_box !== null && selected.includes(now.to_box)) now.to_box = copy_id[now.to_box]
+            else ends.push("p3")
+            afresh[now.id] = ends
+        }
+        copies.push(now)
+    }
+    const boxes = boxes_of(vsj)
+    for (const el of copies) {
+        if (el.type === "box") boxes.push(el)
+    }
+    return copies.map(el => {
+        if (el.type !== "line" || afresh[el.id].length === 0) return el
+        return val_of(Links.linked({ line: el, afresh: afresh[el.id], boxes }))
+    })
+}
+
 // the elements of the canvas, in order, with the gesture in progress laid over them: the moved ones moved, the
 // resized one resized, the lines on a moved or resized box following it, the one being drawn last. This is what
 // the canvas shows; the vsj itself is never changed
@@ -174,7 +223,12 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
     let moving: ElementId[] = []
     let dx = 0
     let dy = 0
-    if (gui.grab !== null) {
+    let ghosts: DgElement[] = []
+    if (gui.grab !== null && gui.grab.copies) {
+        // a grab of copies: the originals stay, their copies follow the mouse (+7)
+        const d = grab_delta(gui)
+        ghosts = ghost_copies(vsj, d.dx, d.dy)
+    } else if (gui.grab !== null) {
         moving = vsj.canvas.selected
         const d = grab_delta(gui)
         dx = d.dx
@@ -230,6 +284,8 @@ export function shown_elements(vsj: Vsj, gui: GuiState): DgElement[] {
             out[out.findIndex(el => el.id === line.id)] = line
         }
     }
+    // the copies go after everything that is there, as Doc.duplicate puts them
+    for (const ghost of ghosts) out.push(ghost)
     if (drag !== null) {
         const drawn = drawn_element(vsj, drag)
         if (drawn !== null) out.push(drawn)

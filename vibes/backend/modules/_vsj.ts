@@ -1,8 +1,12 @@
-// created: 2026-12-09, last_edited: 2026-12-09, author: claude
+// created: 2026-12-09, last_edited: 2026-12-10, author: claude
 //// Vsj Implementation //// (spec: specs/vsj.ts)
 // The visual state of the diagrammer: everything the page can draw without a roundtrip. A base and
 // a working copy, set by Gui's events and diffed into Json Patches for the page. The standard
 // protos and the base/working pair are grim's stocker's.
+// +6 (weston: "I want to be able to associate a file to a snapshot as well (similar to the files on
+// lines rn)"): a thumbnail carries the file its snapshot points at; the strip has set_snapshot_file and
+// open_snapshot_file. +7 (weston: "also make shift-d duplicate like the prototype"): the canvas has
+// duplicate_selection.
 import {
     type YldResult, type MutResult, type JsonPatch, OK, ok, err,
     isObj, isStr, isBool, isNum, isCount, isIdList, json_diff, has_event, file_name,
@@ -43,11 +47,12 @@ export type SnapStrip = {
     order: SnapshotId[],   // oldest on the left
     current: SnapshotId,
     by_id: Record<string, SnapThumb>,
-    _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"],
+    _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"],
 };
 export type SnapThumb = {
     name: string,
     svg: string,   // the inside of an <svg viewBox="0 0 w h">, from Render
+    file: string | null,   // the file the snapshot points at, as it is stored; null: none
 };
 
 export type PaletteBar = {
@@ -68,7 +73,7 @@ export type Canvas = {
     order: ElementId[],                  // the order added
     elements: Record<string, Element>,   // by id, so a change of one element is a small patch
     selected: ElementId[],
-    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"],
+    _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"],
 };
 
 export type Diagrams = {
@@ -89,10 +94,10 @@ export type { JsonPatchOp, JsonPatch } from "./_util.ts"
 var base: Vsj = {
     file: { name: null, path: null, dirty: false, _events: ["new_diagram", "list_diagrams", "load_diagram", "save", "save_as", "export"] },
     history: { can_undo: false, can_redo: false, undo_label: "", redo_label: "", _events: ["undo", "redo"] },
-    snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot"] },
+    snapshots: { order: [], current: 0, by_id: {}, _events: ["new_snapshot", "select_snapshot", "rename_snapshot", "delete_snapshot", "set_snapshot_file", "open_snapshot_file"] },
     palette: { colors: [], current: "#000000", _events: ["pick_color", "add_color", "change_color", "remove_color"] },
     tools: { tool: "move", _events: ["take_tool"] },
-    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label"] },
+    canvas: { w: 1600, h: 900, order: [], elements: {}, selected: [], _events: ["select", "select_touching", "select_all", "add_box", "add_text", "add_line", "add_brush", "move_selection", "resize_box", "set_line_point", "set_text", "delete_selection", "swing_line", "straighten_line", "set_label", "set_file", "open_pointed_file", "set_prop", "toggle_kickback", "move_label", "duplicate_selection"] },
     diagrams: { dir: "", files: [] },
     notif: { n: 0, text: "", kind: "info" },
 };
@@ -108,7 +113,7 @@ interface _interface {
     discard_diff(args: null): MutResult;
     show_file(args: { path: string | null, dirty: boolean }): MutResult;
     show_history(args: { can_undo: boolean, can_redo: boolean, undo_label: string, redo_label: string }): MutResult;
-    show_snapshots(args: { order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string> }): MutResult;
+    show_snapshots(args: { order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string>, files: Record<string, string> }): MutResult;
     show_palette(args: { colors: Hex[], current: Hex }): MutResult;
     show_tool(args: { tool: Tool }): MutResult;
     show_canvas(args: { w: number, h: number, elements: Element[], selected: ElementId[] }): MutResult;
@@ -185,22 +190,26 @@ export const _module: _interface = {
     },
     /* .effect: sets the four members of history in state.working */
 
-    show_snapshots(args: { order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string> }): MutResult {
+    show_snapshots(args: { order: SnapshotId[], current: SnapshotId, names: Record<string, string>, svgs: Record<string, string>, files: Record<string, string> }): MutResult {
         if (!isObj(args) || !isIdList(args.order)) return err("show_snapshots: order must be a list of snapshot ids")
         if (!isCount(args.current)) return err("show_snapshots: current must be a snapshot id")
         if (!isObj(args.names) || !isObj(args.svgs)) return err("show_snapshots: names and svgs must be objects by snapshot id")
+        if (!isObj(args.files)) return err("show_snapshots: files must be an object of paths by snapshot id")
         const by_id: Record<string, SnapThumb> = {}
         for (const id of args.order) {
             if (!isStr(args.names[id])) return err(`show_snapshots: names lacks snapshot ${id}`)
             if (!isStr(args.svgs[id])) return err(`show_snapshots: svgs lacks snapshot ${id}`)
-            by_id[id] = { name: args.names[id], svg: args.svgs[id] }
+            // an id <files> lacks points at no file
+            let file: string | null = null
+            if (Object.hasOwn(args.files, String(id)) && isStr(args.files[id])) file = args.files[id]
+            by_id[id] = { name: args.names[id], svg: args.svgs[id], file }
         }
         working.snapshots.order = [...args.order]
         working.snapshots.current = args.current
         working.snapshots.by_id = by_id
         return OK
     },
-    /* .effect: sets snapshots.order, snapshots.current and snapshots.by_id (name and svg of each id of <order>) in state.working */
+    /* .effect: sets snapshots.order, snapshots.current and snapshots.by_id (name, svg and file of each id of <order>) in state.working. <files> has the file of each snapshot that points at one, by id: an id of <order> it lacks gets file null */
     /* .errors: <names> or <svgs> lacks an id of <order> */
 
     show_palette(args: { colors: Hex[], current: Hex }): MutResult {
